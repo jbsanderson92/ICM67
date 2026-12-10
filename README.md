@@ -10,6 +10,11 @@
 >
 > A dedicated **Serial / Terminal Edition** is also planned for users running an **ESP32-S3 without any display**.  
 > **Please note: A FAT32 MicroSD card IS still required** across all editions (used for Tech 2 PCMCIA/EPROM images, diagnostic/telemetry logging, and configuration snapshots).
+>
+> **If you found this project useful and want to help fund future builds** —or just want to help me survive the "Why did we spend $200 on AI credits this month?" conversation with my girlfriend—**consider tossing a few bucks in the tip jar.** Every donation goes straight toward tokens and keeping me out of the doghouse.
+>
+> [![Donate via PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/donate/?business=KK8LANY5RT7ZC&no_recurring=0&item_name=to+support+more+3AM+projects&currency_code=USD)
+
 
 ---
 
