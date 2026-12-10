@@ -1,0 +1,2482 @@
+#include "icm2_emulator.h"
+#include <string.h>
+
+namespace {
+// ROM-corrected 14-node I-Bus diagnostic targets (openLAN93ng verified)
+const GocanNodeDef kIBusGocanNodes[] = {
+    { "CIM",  0x241U, 0x641U, 0x541U },
+    { "BCM",  0x242U, 0x642U, 0x542U },
+    { "DDM",  0x243U, 0x643U, 0x543U },
+    { "DSM",  0x244U, 0x644U, 0x544U },
+    { "ACC",  0x245U, 0x645U, 0x545U },
+    { "MIU",  0x246U, 0x646U, 0x546U },
+    { "PDM",  0x248U, 0x648U, 0x548U },
+    { "REC",  0x249U, 0x649U, 0x549U },
+    { "RLDM", 0x24AU, 0x64AU, 0x54AU },
+    { "RRDM", 0x24BU, 0x64BU, 0x54BU },
+    { "SDM",  0x24CU, 0x64CU, 0x54CU },
+    { "SRM",  0x24DU, 0x64DU, 0x54DU },
+    { "UEC",  0x24FU, 0x64FU, 0x54FU },
+    { "SPA",  0x25BU, 0x65BU, 0x55BU }
+};
+
+uint16_t doorCanId(uint8_t doorNode) {
+    switch (doorNode) {
+        case ICM_WIN_DDM:  return 0x243U;
+        case ICM_WIN_PDM:  return 0x248U;
+        case ICM_WIN_RLDM: return 0x24AU;
+        case ICM_WIN_RRDM: return 0x24BU;
+        default:           return 0x243U;
+    }
+}
+} // namespace
+
+bool Icm2Emulator::diagCanTxCb(uint16_t canId, const uint8_t data[8], uint8_t dlc, void* ctx) {
+    Icm2Emulator* self = static_cast<Icm2Emulator*>(ctx);
+    return (self && self->ibus_) ? self->ibus_->transmit(canId, data, dlc, true) : false;
+}
+
+void Icm2Emulator::obusEventCb(const IcmObusEventPayload& evt, void* ctx) {
+    Icm2Emulator* self = static_cast<Icm2Emulator*>(ctx);
+    if (self && self->router_) {
+        self->router_->send(ICM_NODE_S3_MASTER, ICM_MSG_OBUS_EVENT, ICM_FLAG_HIGH_PRIO, &evt, sizeof(evt));
+    }
+}
+
+void Icm2Emulator::chimeEventCb(const IcmChimePayload& evt, void* ctx) {
+    Icm2Emulator* self = static_cast<Icm2Emulator*>(ctx);
+    if (self && self->router_) {
+        self->router_->send(ICM_NODE_S3_MASTER, ICM_MSG_CHIME_EVENT, ICM_FLAG_NONE, &evt, sizeof(evt));
+    }
+}
+
+void Icm2Emulator::begin(IcmRouter* router, IBusDriver* ibus, RtcDs1339* rtc, ChimeDriver* chime) {
+    router_ = router;
+    ibus_   = ibus;
+    rtc_    = rtc;
+    chime_  = chime;
+
+    if (chime_) {
+        chime_->begin(chimeEventCb, this);
+    }
+    diag_.init(false, VIRTUAL_OBUS_NODE_MASK, diagCanTxCb, obusEventCb, this);
+    scanner_.init(ICM_BUS_IBUS, kIBusGocanNodes,
+                  sizeof(kIBusGocanNodes) / sizeof(kIBusGocanNodes[0]),
+                  diagCanTxCb, router_, this);
+
+    memset(vinBuf_, 0, sizeof(vinBuf_));
+    strncpy(vinBuf_, USER_VEHICLE_VIN, 17);
+    vinBuf_[17] = '\0';
+
+    loadMarriageNvs();
+    loadFakeCodesNvs();
+    strncpy(lastBroadcastVin_, vinBuf_, 17);
+    lastBroadcastVin_[17] = '\0';
+
+    uint8_t savedDbg = DEFAULT_DEBUG_BUS_MODE;
+    uint8_t savedTxf = DEFAULT_BUS_TX_FLAGS;
+    loadSavedBusCfg(savedDbg, savedTxf);
+    applyBusModeConfig(savedDbg, savedTxf, millis());
+    broadcastMarriageSync(ICM_MAR_ACT_STATUS);
+    broadcastFakeCodesSync();
+}
+
+void Icm2Emulator::loadSavedBusCfg(uint8_t& outDbgMode, uint8_t& outTxFlags) {
+    outDbgMode = DEFAULT_DEBUG_BUS_MODE;
+    outTxFlags = DEFAULT_BUS_TX_FLAGS;
+    Preferences p;
+    if (p.begin("icm2_c2", true)) {
+        outDbgMode = p.getUChar("dbg", DEFAULT_DEBUG_BUS_MODE);
+        outTxFlags = p.getUChar("txf", DEFAULT_BUS_TX_FLAGS);
+        p.end();
+    }
+    if (outDbgMode > ICM_DBG_MODE_MAX) outDbgMode = DEFAULT_DEBUG_BUS_MODE;
+    outTxFlags &= 0x7FU;
+}
+
+void Icm2Emulator::saveBusModeNvs() {
+    if (prefs_.begin("icm2_c2", false)) {
+        prefs_.putUChar("dbg", debugMode_);
+        prefs_.putUChar("txf", busTxFlags_);
+        prefs_.end();
+    }
+}
+
+void Icm2Emulator::loadFakeCodesNvs() {
+    fakeCodeA_ = 0U;
+    fakeCodeB_ = 0U;
+    if (prefs_.begin("icm2_c2", true)) {
+        fakeCodeA_ = prefs_.getUShort("fka", 0U);
+        fakeCodeB_ = prefs_.getUShort("fkb", 0U);
+        prefs_.end();
+    }
+    if (fakeCodeA_ == 0xFFFFU) fakeCodeA_ = 0U;
+    if (fakeCodeB_ == 0xFFFFU) fakeCodeB_ = 0U;
+}
+
+void Icm2Emulator::saveFakeCodesNvs() {
+    if (prefs_.begin("icm2_c2", false)) {
+        prefs_.putUShort("fka", fakeCodeA_);
+        prefs_.putUShort("fkb", fakeCodeB_);
+        prefs_.end();
+    }
+}
+
+uint16_t Icm2Emulator::effectiveFakeCodeA() const {
+    if (fakeCodeA_ != 0x0000U && fakeCodeA_ != 0xFFFFU) return fakeCodeA_;
+    if (married_ && marriageCodeA_ != 0x0000U && marriageCodeA_ != 0xFFFFU) return marriageCodeA_;
+    if (ICM2_MARRIAGE_SECRET != 0x0000U && ICM2_MARRIAGE_SECRET != 0xFFFFU) return ICM2_MARRIAGE_SECRET;
+    if (fakeCodeB_ != 0x0000U && fakeCodeB_ != 0xFFFFU) return fakeCodeB_;
+    return 0xA55AU;
+}
+
+uint16_t Icm2Emulator::effectiveFakeCodeB() const {
+    if (fakeCodeB_ != 0x0000U && fakeCodeB_ != 0xFFFFU) return fakeCodeB_;
+    if (tentativeCodeB_ != 0x0000U && tentativeCodeB_ != 0xFFFFU) return tentativeCodeB_;
+    if (married_ && marriageCodeB_ != 0x0000U && marriageCodeB_ != 0xFFFFU) return marriageCodeB_;
+    return effectiveFakeCodeA();
+}
+
+void Icm2Emulator::syncDiagMarriageState() {
+    const bool isFake = (debugMode_ == ICM_DBG_ON_FAKE);
+    diag_.setFakeMarriedMode(isFake);
+    diag_.setVin(vinBuf_);
+    if (isFake) {
+        diag_.setMarriageState(true, effectiveFakeCodeA(), effectiveFakeCodeB());
+    } else {
+        diag_.setMarriageState(married_, marriageCodeA_, marriageCodeB_);
+    }
+}
+
+void Icm2Emulator::applyBusModeConfig(uint8_t dbgMode, uint8_t txFlags, uint32_t nowMs) {
+    if (dbgMode > ICM_DBG_MODE_MAX) dbgMode = ICM_DBG_ON_PASSIVE;
+    txFlags &= 0x7FU;
+    const bool changed = (dbgMode != debugMode_) || (txFlags != busTxFlags_);
+    debugMode_  = dbgMode;
+    busTxFlags_ = txFlags;
+    if (changed) {
+        saveBusModeNvs();
+    }
+
+    if (debugMode_ != ICM_DBG_ON_FAKE) {
+        pendingFake045_ = false;
+    }
+
+    if (!isFullBusMode()) {
+        if (rtc_) {
+            rtc_->cancelPending0x670();
+        }
+        if (ibus_ && !ibus_->isListenOnly()) {
+            releaseAllLightingOverrides(nowMs);
+        } else {
+            comfortDir_ = 0U;
+            comfortPhaseOn_ = false;
+            blinkSessionActive_ = false;
+            chmslStrobeActive_ = false;
+            ovr300Active_ = ovr370Active_ = ovr091Active_ = false;
+        }
+    }
+
+    // Force immediate wake-frame sequence when entering ON - ESP Button / ON - FAKE / OFF while bus is awake
+    prevBusAwake_ = false;
+
+    if (ibus_) {
+        ibus_->setAllowHvWake(isHvWakeAllowed());
+        ibus_->setListenOnly(false); // Keep TWAI_MODE_NORMAL so explicit Window Controls ($AE) work in all modes
+    }
+    // On I-Bus, NEVER enable 0x251..0x25A O-Bus proxy (collides with ACM/SPA); only 0x247 when Virtual O-Bus is ON
+    diag_.setPermissions(isIbusDiagAllowed(), false);
+    syncDiagMarriageState();
+
+    forceTelemEmit_ = true;
+}
+
+namespace {
+struct PersistedMarriageV2 {
+    uint32_t magic;
+    uint8_t  married;
+    uint16_t codeA;
+    uint16_t codeB;
+    char     vin[18];
+    uint8_t  crc8;
+};
+constexpr uint32_t kMarMagicV2 = 0x494D5232UL; // 'IMR2'
+} // namespace
+
+void Icm2Emulator::broadcastMarriageSync(IcmMarriageSyncAction act) {
+    syncDiagMarriageState();
+    if (!router_) return;
+    IcmMarriageSyncPayload p{};
+    p.action  = static_cast<uint8_t>(act);
+    p.married = married_ ? 1U : 0U;
+    p.code_a  = marriageCodeA_;
+    p.code_b  = marriageCodeB_;
+    memcpy(p.vin, vinBuf_, 18);
+    router_->send(ICM_NODE_BROADCAST, ICM_MSG_MARRIAGE_SYNC, ICM_FLAG_HIGH_PRIO, &p, sizeof(p));
+}
+
+void Icm2Emulator::broadcastFakeCodesSync() {
+    if (!router_) return;
+    IcmMarriageSyncPayload p{};
+    p.action  = ICM_MAR_ACT_FAKE_CODES;
+    p.married = 1U;
+    p.code_a  = effectiveFakeCodeA();
+    p.code_b  = effectiveFakeCodeB();
+    memcpy(p.vin, vinBuf_, 18);
+    router_->send(ICM_NODE_C6_PBUS_HPD, ICM_MSG_MARRIAGE_SYNC, ICM_FLAG_HIGH_PRIO, &p, sizeof(p));
+}
+
+void Icm2Emulator::loadMarriageNvs() {
+    married_       = (ICM2_DEFAULT_MARRIED != 0);
+    marriageCodeA_ = ICM2_MARRIAGE_SECRET;
+    marriageCodeB_ = ICM2_MARRIAGE_RESPONSE;
+    if (married_ && marriageCodeA_ == 0U) {
+        marriageCodeA_ = 0xA55AU;
+    }
+
+    if (prefs_.begin("icm2_mar", true)) {
+        PersistedMarriageV2 m{};
+        const size_t n = prefs_.getBytes("mar_v2", &m, sizeof(m));
+        prefs_.end();
+        if (n == sizeof(PersistedMarriageV2) && m.magic == kMarMagicV2) {
+            const uint8_t crc = icm_crc8_j1850(reinterpret_cast<const uint8_t*>(&m), sizeof(m) - 1U);
+            if (crc == m.crc8) {
+                married_       = (m.married != 0U) && (m.codeA != 0x0000U) && (m.codeA != 0xFFFFU);
+                marriageCodeA_ = married_ ? m.codeA : 0U;
+                marriageCodeB_ = married_ ? m.codeB : 0U;
+                m.vin[17]      = '\0';
+                if (strlen(m.vin) >= 11U) {
+                    strncpy(vinBuf_, m.vin, 17);
+                    vinBuf_[17] = '\0';
+                }
+            }
+        }
+    }
+}
+
+void Icm2Emulator::saveMarriageNvs() {
+    PersistedMarriageV2 m{};
+    m.magic   = kMarMagicV2;
+    m.married = married_ ? 1U : 0U;
+    m.codeA   = marriageCodeA_;
+    m.codeB   = marriageCodeB_;
+    memcpy(m.vin, vinBuf_, 18);
+    m.crc8    = icm_crc8_j1850(reinterpret_cast<const uint8_t*>(&m), sizeof(m) - 1U);
+    if (prefs_.begin("icm2_mar", false)) {
+        prefs_.putBytes("mar_v2", &m, sizeof(m));
+        prefs_.end();
+    }
+}
+
+void Icm2Emulator::transmitFake045Now(uint32_t nowMs) {
+    (void)nowMs;
+    if (!isMarriageTxAllowed() || flashSafeMode_ || diag_.isCommMuted28() || !ibus_) return;
+
+    const uint16_t codeA = effectiveFakeCodeA();
+    uint8_t tx045[8] = {};
+    tx045[0] = 0x01U;
+    tx045[1] = 0x40U;
+    tx045[2] = static_cast<uint8_t>((codeA >> 8) & 0xFFU);
+    tx045[3] = static_cast<uint8_t>(codeA & 0xFFU);
+    tx045[5] = 0x00U;
+
+    if (ibus_->transmit(0x045U, tx045, 8U, true)) {
+        IcmMarryLogPayload respEvt{};
+        respEvt.event_type      = ICM_MARRY_EVT_ICM_045;
+        respEvt.bus_id          = ICM_BUS_IBUS;
+        respEvt.can_id          = 0x045U;
+        respEvt.sec_level       = 0xFFU;
+        respEvt.match_ok        = 1U;
+        memcpy(respEvt.key_or_resp, tx045, 8U);
+        memcpy(respEvt.raw_can, tx045, 8U);
+        if (router_) {
+            router_->send(ICM_NODE_S3_MASTER, ICM_MSG_MARRY_LOG, ICM_FLAG_HIGH_PRIO, &respEvt, sizeof(respEvt));
+        }
+    }
+}
+
+void Icm2Emulator::handlePeerMarriage0x04x(uint16_t id, const uint8_t* data, uint8_t dlc, uint32_t nowMs) {
+    (void)id;
+    if (!data || dlc < 4U) return;
+    // Sniff CodeA from sibling modules (0x041 BCM, 0x042 DDM, 0x043 MIU, 0x044 PDM)
+    // which CIM compares identically to 0x045's response word (01 <mask> <CodeA_Hi> <CodeA_Lo>).
+    if (data[0] != 0x01U || (data[1] & 0x0FU) == 0U) return;
+    const uint16_t peerA = static_cast<uint16_t>((static_cast<uint16_t>(data[2]) << 8) | data[3]);
+    if (peerA == 0x0000U || peerA == 0xFFFFU) return;
+
+    if (peerA != fakeCodeA_) {
+        fakeCodeA_ = peerA;
+        saveFakeCodesNvs();
+        syncDiagMarriageState();
+        broadcastFakeCodesSync();
+    }
+
+    if (pendingFake045_ && debugMode_ == ICM_DBG_ON_FAKE) {
+        pendingFake045_ = false;
+        transmitFake045Now(nowMs);
+    }
+}
+
+void Icm2Emulator::handleMarriage0x040(const uint8_t* data, uint8_t dlc, uint32_t nowMs) {
+    if (!data || dlc < 4U || (data[1] & 0x40U) == 0U) return;
+
+    const uint8_t  cmd   = data[0];
+    const uint16_t rxW23 = static_cast<uint16_t>((static_cast<uint16_t>(data[2]) << 8) | data[3]);
+    const bool learnArmed = (learnArmedUntilMs_ != 0U) && (static_cast<int32_t>(nowMs - learnArmedUntilMs_) < 0);
+    const bool isVirgin   = !married_ || (marriageCodeA_ == 0x0000U) || (marriageCodeA_ == 0xFFFFU);
+
+    IcmMarryLogPayload logEvt{};
+    logEvt.event_type = ICM_MARRY_EVT_ICM_040;
+    logEvt.bus_id     = ICM_BUS_IBUS;
+    logEvt.can_id     = 0x040U;
+    logEvt.sec_level  = 0xFFU;
+    memcpy(logEvt.seed_or_chal, data, (dlc > 8U) ? 8U : dlc);
+    memcpy(logEvt.raw_can, data, (dlc > 8U) ? 8U : dlc);
+
+    if (rxW23 != 0x0000U && rxW23 != 0xFFFFU) {
+        tentativeCodeB_ = rxW23;
+    }
+
+    // ON - FAKE mode: convince CIM that original married ICM2 is present while keeping DEBUG:OFF NVS untouched
+    if (debugMode_ == ICM_DBG_ON_FAKE) {
+        mismatchLockoutUntilMs_ = 0U;
+        if (cmd == 0x03U) {
+            if (rxW23 != 0x0000U && rxW23 != 0xFFFFU && rxW23 != fakeCodeA_) {
+                fakeCodeA_ = rxW23;
+                saveFakeCodesNvs();
+                syncDiagMarriageState();
+                broadcastFakeCodesSync();
+            }
+            logEvt.match_ok = 1U;
+            if (router_) {
+                router_->send(ICM_NODE_S3_MASTER, ICM_MSG_MARRY_LOG, ICM_FLAG_HIGH_PRIO, &logEvt, sizeof(logEvt));
+            }
+            return;
+        }
+        if (cmd != 0x00U && cmd != 0x01U && cmd != 0x02U) return;
+
+        if (rxW23 != 0x0000U && rxW23 != 0xFFFFU && rxW23 != fakeCodeB_) {
+            fakeCodeB_ = rxW23;
+            saveFakeCodesNvs();
+            syncDiagMarriageState();
+            broadcastFakeCodesSync();
+        }
+
+        logEvt.match_ok = 1U;
+        forceTelemEmit_ = true;
+        if (router_) {
+            router_->send(ICM_NODE_S3_MASTER, ICM_MSG_MARRY_LOG, ICM_FLAG_HIGH_PRIO, &logEvt, sizeof(logEvt));
+        }
+        if (!isMarriageTxAllowed()) return;
+
+        if (fakeCodeA_ != 0x0000U && fakeCodeA_ != 0xFFFFU) {
+            transmitFake045Now(nowMs);
+        } else {
+            // Brief window so 0x041..0x044 (BCM/DDM/MIU/PDM) can reveal CodeA on the first key-ON
+            pendingFake045_      = true;
+            pendingFake045DueMs_ = (nowMs + 22UL) | 1UL;
+        }
+        return;
+    }
+
+    // 1. CIM Secret Marriage / Divorce Code Write (0x040 b0 == 0x03)
+    if (cmd == 0x03U) {
+        if (!isMarriageTxAllowed()) return;
+        if (rxW23 == 0x0000U || rxW23 == 0xFFFFU) {
+            // Unconditional divorce even when currently married (1:1 stock ICM2 behavior)
+            married_                = false;
+            marriageCodeA_          = 0U;
+            marriageCodeB_          = 0U;
+            pendingCodeA_           = 0U;
+            learnArmedUntilMs_      = 0U;
+            mismatchLockoutUntilMs_ = 0U;
+            logEvt.match_ok         = 0U;
+            saveMarriageNvs();
+            broadcastMarriageSync(ICM_MAR_ACT_STATUS);
+            forceTelemEmit_ = true;
+        } else if (isVirgin || learnArmed) {
+            marriageCodeA_          = rxW23;
+            pendingCodeA_           = 0U;
+            mismatchLockoutUntilMs_ = 0U;
+            if (marriageCodeB_ == 0x0000U || marriageCodeB_ == 0xFFFFU || learnArmed) {
+                if (tentativeCodeB_ != 0x0000U && tentativeCodeB_ != 0xFFFFU) {
+                    marriageCodeB_ = tentativeCodeB_;
+                } else if (marriageCodeB_ == 0x0000U || marriageCodeB_ == 0xFFFFU) {
+                    marriageCodeB_ = rxW23;
+                }
+            }
+            married_                = true;
+            logEvt.match_ok         = 1U;
+            saveMarriageNvs();
+            broadcastMarriageSync(ICM_MAR_ACT_STATUS);
+            forceTelemEmit_ = true;
+        }
+        if (router_) {
+            router_->send(ICM_NODE_S3_MASTER, ICM_MSG_MARRY_LOG, ICM_FLAG_HIGH_PRIO, &logEvt, sizeof(logEvt));
+        }
+        return;
+    }
+
+    if (cmd != 0x00U && cmd != 0x01U && cmd != 0x02U) return;
+
+    uint8_t tx045[8] = {};
+    tx045[1] = 0x40U;
+    bool shouldTransmit = false;
+
+    if (learnArmed) {
+        if (rxW23 == 0x0000U || rxW23 == 0xFFFFU) {
+            if (cmd == 0x01U || cmd == 0x02U) {
+                married_                = false;
+                marriageCodeA_          = 0U;
+                marriageCodeB_          = 0U;
+                pendingCodeA_           = 0U;
+                learnArmedUntilMs_      = 0U;
+                mismatchLockoutUntilMs_ = 0U;
+                saveMarriageNvs();
+                broadcastMarriageSync(ICM_MAR_ACT_STATUS);
+            }
+            tx045[0] = 0x02U;
+            tx045[5] = 0x03U;
+            shouldTransmit = true;
+            logEvt.match_ok = 0U;
+        } else {
+            uint16_t effA = marriageCodeA_;
+            if (effA == 0x0000U || effA == 0xFFFFU) {
+                effA = (pendingCodeA_ != 0x0000U && pendingCodeA_ != 0xFFFFU) ? pendingCodeA_ : rxW23;
+            }
+            marriageCodeA_          = effA;
+            marriageCodeB_          = rxW23;
+            pendingCodeA_           = 0U;
+            married_                = true;
+            learnArmedUntilMs_      = 0U;
+            mismatchLockoutUntilMs_ = 0U;
+            saveMarriageNvs();
+            broadcastMarriageSync(ICM_MAR_ACT_STATUS);
+            tx045[0] = 0x01U;
+            tx045[2] = static_cast<uint8_t>((marriageCodeA_ >> 8) & 0xFFU);
+            tx045[3] = static_cast<uint8_t>(marriageCodeA_ & 0xFFU);
+            shouldTransmit = true;
+            logEvt.match_ok = 1U;
+        }
+    } else if (isVirgin) {
+        tx045[0] = 0x02U;
+        tx045[5] = 0x03U; // Exact factory Delivery Blank / Virgin ICM2 0x045 reply
+        shouldTransmit = true;
+        logEvt.match_ok = 0U;
+    } else {
+        if (mismatchLockoutUntilMs_ != 0U && static_cast<int32_t>(nowMs - mismatchLockoutUntilMs_) < 0) {
+            shouldTransmit = false;
+            logEvt.match_ok = 0U;
+        } else {
+            if (marriageCodeB_ == 0x0000U || marriageCodeB_ == 0xFFFFU) {
+                if (rxW23 != 0x0000U && rxW23 != 0xFFFFU) {
+                    marriageCodeB_ = rxW23;
+                    saveMarriageNvs();
+                    broadcastMarriageSync(ICM_MAR_ACT_STATUS);
+                }
+            }
+            if (rxW23 == 0x0000U || rxW23 == marriageCodeB_) {
+                tx045[0] = 0x01U;
+                tx045[2] = static_cast<uint8_t>((marriageCodeA_ >> 8) & 0xFFU);
+                tx045[3] = static_cast<uint8_t>(marriageCodeA_ & 0xFFU);
+                shouldTransmit = true;
+                logEvt.match_ok = 1U;
+            } else {
+                // Married to a different CIM -> enter 60s lockout and suppress 0x045
+                mismatchLockoutUntilMs_ = (nowMs + 60000UL) | 1UL;
+                shouldTransmit = false;
+                logEvt.match_ok = 0U;
+            }
+        }
+    }
+
+    forceTelemEmit_ = true;
+    if (router_) {
+        router_->send(ICM_NODE_S3_MASTER, ICM_MSG_MARRY_LOG, ICM_FLAG_HIGH_PRIO, &logEvt, sizeof(logEvt));
+    }
+
+    if (shouldTransmit && isMarriageTxAllowed() && !flashSafeMode_ && ibus_ && ibus_->transmit(0x045U, tx045, 8U, true)) {
+        IcmMarryLogPayload respEvt{};
+        respEvt.event_type      = ICM_MARRY_EVT_ICM_045;
+        respEvt.bus_id          = ICM_BUS_IBUS;
+        respEvt.can_id          = 0x045U;
+        respEvt.sec_level       = 0xFFU;
+        respEvt.match_ok        = logEvt.match_ok;
+        memcpy(respEvt.key_or_resp, tx045, 8U);
+        memcpy(respEvt.raw_can, tx045, 8U);
+        if (router_) {
+            router_->send(ICM_NODE_S3_MASTER, ICM_MSG_MARRY_LOG, ICM_FLAG_HIGH_PRIO, &respEvt, sizeof(respEvt));
+        }
+    }
+}
+
+void Icm2Emulator::onIBusFrame(const twai_message_t& msg, uint32_t nowMs) {
+    if (msg.extd) return;
+    const uint16_t id  = static_cast<uint16_t>(msg.identifier & 0x7FFU);
+    const uint8_t  dlc = (msg.data_length_code > 8U) ? 8U : msg.data_length_code;
+    const uint8_t* d   = msg.data;
+
+    if (!flashSafeMode_) {
+        if (diag_.handleRxFrame(id, d, dlc, nowMs)) {
+            return;
+        }
+        scanner_.onCanRx(id, d, dlc, nowMs);
+    }
+
+    if (id >= 0x570U && id <= 0x582U && dlc >= 1U) {
+        const uint8_t idx = static_cast<uint8_t>(id - 0x570U);
+        if ((d[0] >> 5) == 1U) nodeAliveMask_ |= (1UL << idx);
+        else                    nodeAliveMask_ &= ~(1UL << idx);
+        return;
+    }
+
+    switch (id) {
+        case 0x040U:
+            if (!flashSafeMode_) {
+                handleMarriage0x040(d, dlc, nowMs);
+            }
+            break;
+
+        case 0x041U:
+        case 0x042U:
+        case 0x043U:
+        case 0x044U:
+            if (!flashSafeMode_) {
+                handlePeerMarriage0x04x(id, d, dlc, nowMs);
+            }
+            break;
+
+        case 0x060U: {
+            last060Ms_ = nowMs;
+            if (dlc >= 2U) {
+                uint8_t prevMode = powerMode_;
+                key060_[0] = d[0];
+                key060_[1] = d[1];
+                key060_[2] = (dlc >= 3U) ? d[2] : 0U;
+                const uint16_t w = static_cast<uint16_t>((static_cast<uint16_t>(d[0]) << 8) | d[1]);
+                if (w == 0x0000U)      powerMode_ = ICM_PWR_SLEEP_OFF;
+                else if (w & 0x0080U)  powerMode_ = ICM_PWR_RUN_CRANK;
+                else if (w & 0x0040U)  powerMode_ = ICM_PWR_IGN_ON;
+                else if (w & 0x0020U)  powerMode_ = ICM_PWR_LOCK_ACC;
+                else if (w & 0x4000U)  powerMode_ = ICM_PWR_KEY_IN;
+                else                   powerMode_ = ICM_PWR_KEY_IN;
+
+                if (dlc >= 3U && d[2] > 0U) {
+                    // Factory CIM (0x060 b2): 3.0 V offset -> V_batt = (b2 + 30) * 0.1 V
+                    batteryMv_ = static_cast<uint16_t>((static_cast<uint16_t>(d[2]) + 30U) * 100U);
+                }
+                if (powerMode_ != prevMode) {
+                    if (powerMode_ >= ICM_PWR_IGN_ON && prevMode < ICM_PWR_IGN_ON) {
+                        ignOnSinceMs_ = nowMs;
+                    } else if (powerMode_ < ICM_PWR_IGN_ON) {
+                        ignOnSinceMs_ = 0U;
+                        srsFault070_  = false;
+                        parkBrake300_ = false;
+                    }
+                    if (prevMode >= ICM_PWR_IGN_ON && powerMode_ < ICM_PWR_IGN_ON && router_) {
+                        IcmCrankCmdPayload stopCmd{};
+                        stopCmd.action      = ICM_CRANK_STOP;
+                        stopCmd.hold_seq    = 0U;
+                        stopCmd.hold_ttl_ms = 0U;
+                        router_->send(ICM_NODE_C6_PBUS_HPD, ICM_MSG_CRANK_CMD, ICM_FLAG_HIGH_PRIO,
+                                      &stopCmd, sizeof(stopCmd));
+                    }
+                    if (powerMode_ == ICM_PWR_SLEEP_OFF) {
+                        keyOutStartMs_      = nowMs;
+                        serviceResetAck_    = false;
+                        espUserHeld_        = false;
+                        espOffActiveOnBus_  = false;
+                        espMinHoldUntilMs_  = 0U;
+                        espHardCapUntilMs_  = 0U;
+                        espReinforceTxAtMs_ = 0U;
+                        clearUserHeld_      = false;
+                        clearActiveOnBus_   = false;
+                        clearMinHoldUntilMs_= 0U;
+                        clearHardCapUntilMs_= 0U;
+                        customActiveOnBus_  = false;
+                        customHoldUntilMs_  = 0U;
+                        stalkPressDir_      = 0U;
+                        if (winActive_) {
+                            sendWindowAe(winDoorNode_, ICM_WIN_STOP);
+                            winActive_ = false;
+                        }
+                        releaseAllLightingOverrides(nowMs);
+                        scanner_.abort();
+                        if (rtc_) {
+                            rtc_->cancelPending0x670();
+                        }
+                        busAwake_     = false;
+                        prevBusAwake_ = false;
+                        emitPowerState(nowMs);
+                        emitTelemFull(nowMs);
+                    } else {
+                        sidSleeping_ = false;
+                    }
+                    emitLogFlush(1U);
+                }
+            }
+            break;
+        }
+
+        case 0x070U:
+            if (dlc >= 1U) {
+                absFault091_ = (d[0] & 0xA0U) == 0xA0U;
+            }
+            break;
+
+        case 0x090U:
+            last090Ms_ = nowMs;
+            if (dlc >= 1U) {
+                srsFault070_ = (powerMode_ >= ICM_PWR_IGN_ON) &&
+                               (ignOnSinceMs_ > 0U) &&
+                               (icm_elapsed_ms(nowMs, ignOnSinceMs_) >= 1200UL) &&
+                               ((d[0] & 0x40U) != 0U);
+                if (d[0] != ism090_) {
+                    ism090_ = d[0];
+                    emitLogFlush(1U);
+                }
+            }
+            break;
+
+        case 0x091U:
+            if (dlc >= 2U) {
+                ibusMil_       = (((d[0] >> 2) & 0x03U) == 1U) && engineRun108_;
+                chargeWarn140_ = ((d[1] & 0x10U) != 0U) && engineRun108_;
+            }
+            if (dlc >= 4U) {
+                memcpy(rawCim091_, d, 4U);
+                haveCim091_ = true;
+                const bool newBrake = (d[1] & 0x80U) != 0U;
+                brake091_ = newBrake;
+                if (newBrake && !driverBrake091_) {
+                    if (!flashSafeMode_ && (specialFlags_ & ICM_SPEC_CHMSL_3BLINK) != 0U && chmslArmed_ && busAwake_) {
+                        chmslStrobeActive_ = true;
+                        chmslStartMs_      = nowMs;
+                        chmslLastStep_     = 0xFFU;
+                        chmslArmed_        = false;
+                        forceTelemEmit_    = true;
+                    }
+                } else if (!newBrake && driverBrake091_) {
+                    chmslStrobeActive_ = false;
+                    chmslLastStep_     = 0xFFU;
+                    brakeReleasedMs_   = nowMs;
+                    chmslArmed_        = false;
+                    forceTelemEmit_    = true;
+                }
+                driverBrake091_ = newBrake;
+                if (!flashSafeMode_) {
+                    syncUnified091(nowMs, true);
+                }
+            } else if (dlc >= 2U) {
+                brake091_ = (d[1] & 0x80U) != 0U;
+            }
+            break;
+
+        case 0x108U: {
+            const bool prevRun = engineRun108_;
+            if (dlc >= 1U) {
+                engineRun108_ = (d[0] & 0x01U) != 0U;
+                if (!engineRun108_ && prevRun) {
+                    ibusMil_       = false;
+                    chargeWarn140_ = false;
+                }
+            }
+            if (dlc >= 4U) {
+                ibusRpm_ = ((d[0] & 0x40U) == 0U)
+                    ? static_cast<uint16_t>((static_cast<uint16_t>(d[2]) << 8) | d[3])
+                    : 0U;
+            }
+            if (dlc >= 6U) {
+                const uint16_t rawSpd128 = static_cast<uint16_t>((static_cast<uint16_t>(d[4]) << 8) | d[5]);
+                ibusSpeedKph10_ = ((d[0] & 0x08U) == 0U)
+                    ? static_cast<uint16_t>((static_cast<uint32_t>(rawSpd128) * 10UL + 64UL) >> 7)
+                    : 0U;
+            }
+            break;
+        }
+
+        case 0x140U:
+            last140Ms_ = nowMs;
+            if (dlc >= 1U) {
+                if (d[0] != ign140_) {
+                    ign140_ = d[0];
+                    emitLogFlush(1U);
+                }
+            }
+            break;
+
+        case 0x160U:
+            if (dlc >= 1U) {
+                gearboxWarn230_ = (d[0] & 0x11U) != 0U;
+            }
+            break;
+
+        case 0x170U:
+            if (dlc >= 2U) {
+                oilWarn170_ = (d[0] & 0x01U) != 0U;
+                if (d[1] > 0U && d[1] < 240U) {
+                    coolantC_ = static_cast<int16_t>(d[1]) - 40;
+                }
+            }
+            if (dlc >= 3U && d[2] == 0xFFU) {
+                if (serviceResetReq_) {
+                    serviceResetReq_ = false;
+                    serviceResetAck_ = true;
+                    dirty310_        = true;
+                    forceTelemEmit_  = true;
+                }
+            }
+            break;
+
+        case 0x180U:
+            if (dlc >= 2U) {
+                turboRaw180_ = static_cast<uint16_t>((static_cast<uint16_t>(d[0]) << 8) | d[1]);
+            }
+            break;
+
+        case 0x183U:
+            if (dlc >= 1U && ((d[0] >> 6) == 1U) && (d[0] & 0x20U) && chime_ && !ovr370Active_) {
+                chime_->trigger(ICM_CHIME_SPA_BEEP, 90U, d[0], (dlc >= 2U) ? d[1] : 0U);
+            }
+            break;
+
+        case 0x210U:
+            if (dlc >= 1U) {
+                const uint8_t newEsp = static_cast<uint8_t>((d[0] >> 5) & 0x03U);
+                if (!have210_ || newEsp != espInd210_) {
+                    have210_        = true;
+                    espInd210_      = newEsp;
+                    forceTelemEmit_ = true;
+                }
+            }
+            if (dlc >= 5U) {
+                lowBrakeFluid440_ = (d[4] & 0x02U) != 0U;
+            }
+            if (dlc >= 6U) {
+                variant210_    = static_cast<uint8_t>((d[4] >> 3) & 0x0FU);
+                rhdVehicle_    = (d[5] & 0x80U) != 0U;
+                lowCoolant440_ = (d[5] & 0x40U) != 0U;
+            }
+            break;
+
+        case 0x211U:
+            if (dlc >= 4U) {
+                handleBlink211(d, dlc, nowMs);
+            }
+            break;
+
+        case 0x230U:
+            if (dlc >= 1U) {
+                ibusGear230_ = static_cast<uint8_t>((d[0] >> 4) & 0x07U);
+            }
+            break;
+
+        case 0x290U:
+            if (dlc >= 5U) {
+                if (d[3] >= 0x10U) {
+                    instBrt_ = d[3];
+                    dirty460_ = true;
+                }
+                handleStalk290(d, dlc, nowMs);
+            }
+            break;
+
+        case 0x300U:
+            if (dlc >= 2U) {
+                rawBcm300_[0] = d[0];
+                rawBcm300_[1] = d[1];
+                haveBcm300_   = true;
+                parkBrake300_ = (d[1] & 0x08U) != 0U;
+                syncExtra300(nowMs, true);
+            }
+            break;
+
+        case 0x310U:
+            if (dlc >= 7U) {
+                unitCfg_        = d[0] & 0x30U;
+                moreAuxOn_      = (d[5] & 0x20U) != 0U;
+                doorLockMask_   = d[6] & 0xF0U;
+                forceTelemEmit_ = true;
+            }
+            break;
+
+        case 0x320U:
+            if (dlc >= 1U) {
+                const bool locked = (d[0] & 0x03U) != 0U;
+                if (locked != doorsLocked320_) {
+                    doorsLocked320_ = locked;
+                    forceTelemEmit_ = true;
+                }
+            }
+            break;
+
+        case 0x370U:
+            if (dlc >= 2U) {
+                const bool hl = (d[1] & 0x80U) != 0U;
+                if (hl != headlights370On_) {
+                    headlights370On_ = hl;
+                    dirty460_        = true;
+                    forceTelemEmit_  = true;
+                }
+                if (dlc >= 3U) {
+                    const uint8_t n = (dlc >= 4U) ? 4U : 3U;
+                    memcpy(rawUec370_, d, n);
+                    if (n == 3U) rawUec370_[3] = 0U;
+                    rawUec370Dlc_ = n;
+                    haveUec370_   = true;
+                    syncExtra370(nowMs, true);
+                }
+            }
+            break;
+
+        case 0x380U:
+            if (dlc >= 1U) {
+                brake380_ = (d[0] & 0x20U) != 0U;
+            }
+            break;
+
+        case 0x390U:
+            if (dlc >= 1U) {
+                hotWarn170_ = (d[0] & 0x02U) != 0U;
+            }
+            break;
+
+        case 0x440U:
+            break;
+
+        case 0x445U:
+            if (dlc >= 2U && d[1] > 0U && d[1] < 250U) {
+                ambientC_ = static_cast<int16_t>(d[1] / 2) - 40;
+            }
+            break;
+
+        case 0x460U:
+            if (dlc >= 5U) {
+                const bool np = (d[0] & 0x40U) != 0U;
+                if (np != nightPanelOn_) {
+                    nightPanelOn_   = np;
+                    forceTelemEmit_ = true;
+                }
+                if (d[4] >= 0x10U) {
+                    instBrt_ = d[4];
+                }
+            }
+            break;
+
+        case 0x490U:
+            if (dlc >= 2U) {
+                uint8_t m = 0U;
+                const bool drvOpen  = ((d[0] & 0x80U) == 0U) && (((d[1] >> 6) & 0x03U) == 2U);
+                const bool passOpen = ((d[0] & 0x40U) == 0U) && (((d[1] >> 4) & 0x03U) == 2U);
+                const bool rlOpen   = ((d[0] & 0x20U) == 0U) && (((d[1] >> 2) & 0x03U) == 2U);
+                const bool rrOpen   = ((d[0] & 0x10U) == 0U) && ((d[1] & 0x03U) == 2U);
+                const bool trkOpen  = ((d[0] & 0x08U) == 0U) && ((d[0] & 0x03U) == 2U);
+                if (rhdVehicle_) {
+                    if (passOpen) m |= 0x01U;
+                    if (drvOpen)  m |= 0x02U;
+                } else {
+                    if (drvOpen)  m |= 0x01U;
+                    if (passOpen) m |= 0x02U;
+                }
+                if (rlOpen)  m |= 0x04U;
+                if (rrOpen)  m |= 0x08U;
+                if (trkOpen) m |= 0x10U;
+                if (m != doorMask_) {
+                    if ((m & static_cast<uint8_t>(~doorMask_)) != 0U && chime_) {
+                        chime_->trigger(ICM_CHIME_DOOR_KEY, 140U, d[0], d[1]);
+                    }
+                    doorMask_       = m;
+                    forceTelemEmit_ = true;
+                }
+            }
+            break;
+
+        case 0x500U:
+            if (dlc >= 1U && (d[0] & 0x02U) && chime_ && !ovr370Active_) {
+                chime_->trigger(ICM_CHIME_SPA_BEEP, 90U, d[0], (dlc >= 2U) ? d[1] : 0U);
+            }
+            break;
+
+        case 0x520U:
+            if (!flashSafeMode_ && rtc_) {
+                rtc_->observeBcm0x520(d, dlc, nowMs);
+            }
+            break;
+
+        case 0x535U:
+            if (dlc >= 4U) {
+                lowFuel_ = (d[0] & 0x40U) != 0U;
+                const uint16_t usedRaw = static_cast<uint16_t>((static_cast<uint16_t>(d[1]) << 8) | d[2]);
+                usedFuelMl_ = static_cast<uint32_t>((usedRaw * 26ULL + 5ULL) / 10ULL);
+                remFuelPct_ = static_cast<int8_t>(d[3] <= 100U ? d[3] : 100U);
+            } else if (dlc == 3U) {
+                remFuelPct_ = static_cast<int8_t>((static_cast<uint16_t>(d[1]) * 100U) / 255U);
+                lowFuel_    = (remFuelPct_ <= 12);
+            }
+            break;
+
+        case 0x690U:
+            if (dlc >= 8U) {
+                memcpy(&vinBuf_[1], d, 8U);
+                haveVin690_ = true;
+            }
+            break;
+
+        case 0x700U:
+            if (dlc >= 8U) {
+                memcpy(&vinBuf_[9], d, 8U);
+                vinBuf_[17] = '\0';
+                haveVin700_ = true;
+            }
+            break;
+
+        default:
+            break;
+    }
+
+    if (haveVin690_ && haveVin700_ && (!vinSent_ || strncmp(vinBuf_, lastBroadcastVin_, 17) != 0)) {
+        vinSent_ = true;
+        strncpy(lastBroadcastVin_, vinBuf_, 17);
+        lastBroadcastVin_[17] = '\0';
+        diag_.setVin(vinBuf_);
+        if (router_) {
+            IcmVinPayload vp{};
+            memcpy(vp.vin, vinBuf_, 18);
+            router_->send(ICM_NODE_BROADCAST, ICM_MSG_VIN, ICM_FLAG_HIGH_PRIO, &vp, sizeof(vp));
+        }
+    }
+}
+
+bool Icm2Emulator::tx310Now(uint32_t nowMs) {
+    if (!ibus_ || !busAwake_ || flashSafeMode_ || diag_.isCommMuted28() || !isSidcControllerTxAllowed()) {
+        dirty310_ = true;
+        return false;
+    }
+    uint8_t f310[8] = { 0x00U, 0x00U, 0x00U, 0x42U, 0x40U, 0x00U, 0x00U, 0x00U };
+    if (hasCustom310_) {
+        memcpy(f310, custom310Image_, 8U);
+    }
+    f310[0] = static_cast<uint8_t>((f310[0] & ~0x31U) | (unitCfg_ & 0x30U) | (serviceResetReq_ ? 0x01U : 0x00U));
+    f310[1] = static_cast<uint8_t>((f310[1] & ~0x01U) | (espOffActiveOnBus_ ? 0x01U : 0x00U));
+    f310[5] = static_cast<uint8_t>((f310[5] & ~0xA0U) | (clearActiveOnBus_ ? 0x80U : 0x00U) | (moreAuxOn_ ? 0x20U : 0x00U));
+    f310[6] = static_cast<uint8_t>((f310[6] & ~0xF0U) | (doorLockMask_ & 0xF0U));
+    const bool sent = ibus_->transmit(0x310U, f310, 8U, true);
+    if (sent) {
+        dirty310_    = false;
+        last310TxMs_ = nowMs;
+    } else {
+        dirty310_    = true;
+    }
+    return sent;
+}
+
+bool Icm2Emulator::tx460Now(uint32_t nowMs) {
+    if (!ibus_ || !busAwake_ || flashSafeMode_ || diag_.isCommMuted28() || !isSidcControllerTxAllowed()) {
+        dirty460_ = true;
+        return false;
+    }
+    uint8_t f460[5] = {};
+    f460[0] = nightPanelOn_ ? 0x40U : 0x00U;
+    f460[1] = headlights370On_ ? instBrt_ : 0x00U;
+    f460[2] = headlights370On_ ? (nightPanelOn_ ? static_cast<uint8_t>(instBrt_ / 2U) : instBrt_) : 0x00U;
+    f460[3] = ambientLvl_;
+    f460[4] = nightPanelOn_ ? static_cast<uint8_t>(instBrt_ / 2U) : instBrt_;
+    const bool sent = ibus_->transmit(0x460U, f460, 5U, true);
+    if (sent) {
+        dirty460_    = false;
+        last460TxMs_ = nowMs;
+    } else {
+        dirty460_    = true;
+    }
+    return sent;
+}
+
+bool Icm2Emulator::tx740Now(uint32_t nowMs) {
+    if (!ibus_ || !busAwake_ || flashSafeMode_ || diag_.isCommMuted28() || !isSidcControllerTxAllowed()) {
+        dirty740_ = true;
+        return false;
+    }
+    uint8_t f740[6] = {};
+    const bool sent = ibus_->transmit(0x740U, f740, 6U, true);
+    if (sent) {
+        dirty740_    = false;
+        last740TxMs_ = nowMs;
+    } else {
+        dirty740_    = true;
+    }
+    return sent;
+}
+
+void Icm2Emulator::handleDashButtonCmd(const IcmDashButtonPayload& cmd, uint32_t nowMs) {
+    const uint16_t pulse = (cmd.pulse_ms >= 50U && cmd.pulse_ms <= 5000U) ? cmd.pulse_ms : 250U;
+    switch (cmd.button_id) {
+        case ICM_BTN_NONE_IDLE:
+            espUserHeld_   = false;
+            clearUserHeld_ = false;
+            if (espOffActiveOnBus_) {
+                if (espMinHoldUntilMs_ != 0U && static_cast<int32_t>(nowMs - espMinHoldUntilMs_) < 0) {
+                    espHardCapUntilMs_ = espMinHoldUntilMs_;
+                } else {
+                    espOffActiveOnBus_  = false;
+                    espMinHoldUntilMs_  = 0U;
+                    espHardCapUntilMs_  = 0U;
+                    espReinforceTxAtMs_ = 0U;
+                    tx310Now(nowMs);
+                }
+            }
+            if (clearActiveOnBus_) {
+                if (clearMinHoldUntilMs_ != 0U && static_cast<int32_t>(nowMs - clearMinHoldUntilMs_) < 0) {
+                    clearHardCapUntilMs_ = clearMinHoldUntilMs_;
+                } else {
+                    clearActiveOnBus_    = false;
+                    clearMinHoldUntilMs_ = 0U;
+                    clearHardCapUntilMs_ = 0U;
+                    tx310Now(nowMs);
+                }
+            }
+            if (customActiveOnBus_) {
+                customActiveOnBus_ = false;
+                customHoldUntilMs_ = 0U;
+                tx310Now(nowMs);
+            }
+            forceTelemEmit_ = true;
+            break;
+
+        case ICM_BTN_ESP_OFF: {
+            const uint32_t minDur = (pulse > 250U) ? pulse : 250UL;
+            if (cmd.action == ICM_BTN_ACT_MOMENTARY_PULSE) {
+                espUserHeld_        = false;
+                espOffActiveOnBus_  = true;
+                espMinHoldUntilMs_  = (nowMs + minDur) | 1UL;
+                espHardCapUntilMs_  = espMinHoldUntilMs_;
+                espReinforceTxAtMs_ = (nowMs + 90UL) | 1UL;
+                tx310Now(nowMs);
+            } else if (cmd.action == ICM_BTN_ACT_TOGGLE) {
+                espUserHeld_        = false;
+                espOffActiveOnBus_  = !espOffActiveOnBus_;
+                espMinHoldUntilMs_  = espOffActiveOnBus_ ? ((nowMs + 250UL) | 1UL) : 0U;
+                espHardCapUntilMs_  = espOffActiveOnBus_ ? ((nowMs + 4000UL) | 1UL) : 0U;
+                espReinforceTxAtMs_ = espOffActiveOnBus_ ? ((nowMs + 90UL) | 1UL) : 0U;
+                tx310Now(nowMs);
+            } else if (cmd.action == ICM_BTN_ACT_PRESS) {
+                const bool rising   = !espOffActiveOnBus_;
+                espUserHeld_        = true;
+                espOffActiveOnBus_  = true;
+                if (rising || espMinHoldUntilMs_ == 0U) {
+                    espMinHoldUntilMs_  = (nowMs + 250UL) | 1UL;
+                    espReinforceTxAtMs_ = (nowMs + 90UL) | 1UL;
+                }
+                espHardCapUntilMs_ = (nowMs + 4000UL) | 1UL;
+                tx310Now(nowMs);
+            } else {
+                espUserHeld_ = false;
+                if (espOffActiveOnBus_ && espMinHoldUntilMs_ != 0U && static_cast<int32_t>(nowMs - espMinHoldUntilMs_) < 0) {
+                    espHardCapUntilMs_ = espMinHoldUntilMs_;
+                } else {
+                    const bool wasActive = espOffActiveOnBus_;
+                    espOffActiveOnBus_  = false;
+                    espMinHoldUntilMs_  = 0U;
+                    espHardCapUntilMs_  = 0U;
+                    espReinforceTxAtMs_ = 0U;
+                    if (wasActive) tx310Now(nowMs);
+                }
+            }
+            forceTelemEmit_ = true;
+            break;
+        }
+
+        case ICM_BTN_NIGHT_PANEL:
+            if (cmd.action == ICM_BTN_ACT_TOGGLE) nightPanelOn_ = !nightPanelOn_;
+            else if (cmd.action == ICM_BTN_ACT_PRESS) nightPanelOn_ = true;
+            else if (cmd.action == ICM_BTN_ACT_RELEASE) nightPanelOn_ = false;
+            if (cmd.manual_dimmer >= 16U) {
+                instBrt_ = cmd.manual_dimmer;
+            }
+            tx460Now(nowMs);
+            forceTelemEmit_ = true;
+            break;
+
+        case ICM_BTN_BRT_UP:
+            if (cmd.action != ICM_BTN_ACT_RELEASE) {
+                if (cmd.manual_dimmer >= 16U) {
+                    instBrt_ = cmd.manual_dimmer;
+                } else {
+                    instBrt_ = (instBrt_ <= 239U) ? static_cast<uint8_t>(instBrt_ + 16U) : 255U;
+                }
+                tx460Now(nowMs);
+                forceTelemEmit_ = true;
+            }
+            break;
+
+        case ICM_BTN_BRT_DOWN:
+            if (cmd.action != ICM_BTN_ACT_RELEASE) {
+                if (cmd.manual_dimmer >= 16U) {
+                    instBrt_ = cmd.manual_dimmer;
+                } else {
+                    instBrt_ = (instBrt_ >= 51U) ? static_cast<uint8_t>(instBrt_ - 16U) : 35U;
+                }
+                tx460Now(nowMs);
+                forceTelemEmit_ = true;
+            }
+            break;
+
+        case ICM_BTN_CLEAR: {
+            const uint32_t minDur = (pulse > 200U) ? pulse : 200UL;
+            if (cmd.action == ICM_BTN_ACT_MOMENTARY_PULSE) {
+                clearUserHeld_       = false;
+                clearActiveOnBus_    = true;
+                clearMinHoldUntilMs_ = (nowMs + minDur) | 1UL;
+                clearHardCapUntilMs_ = clearMinHoldUntilMs_;
+                tx310Now(nowMs);
+            } else if (cmd.action == ICM_BTN_ACT_PRESS) {
+                const bool rising    = !clearActiveOnBus_;
+                clearUserHeld_       = true;
+                clearActiveOnBus_    = true;
+                if (rising || clearMinHoldUntilMs_ == 0U) {
+                    clearMinHoldUntilMs_ = (nowMs + 200UL) | 1UL;
+                }
+                clearHardCapUntilMs_ = (nowMs + 4000UL) | 1UL;
+                tx310Now(nowMs);
+            } else {
+                clearUserHeld_ = false;
+                if (clearActiveOnBus_ && clearMinHoldUntilMs_ != 0U && static_cast<int32_t>(nowMs - clearMinHoldUntilMs_) < 0) {
+                    clearHardCapUntilMs_ = clearMinHoldUntilMs_;
+                } else {
+                    const bool wasActive = clearActiveOnBus_;
+                    clearActiveOnBus_    = false;
+                    clearMinHoldUntilMs_ = 0U;
+                    clearHardCapUntilMs_ = 0U;
+                    if (wasActive) tx310Now(nowMs);
+                }
+            }
+            forceTelemEmit_ = true;
+            break;
+        }
+
+        case ICM_BTN_SELECT:
+            if (cmd.action == ICM_BTN_ACT_PRESS || cmd.action == ICM_BTN_ACT_MOMENTARY_PULSE) {
+                tx740Now(nowMs);
+            }
+            break;
+
+        case ICM_BTN_SERVICE_RESET:
+            if (cmd.action == ICM_BTN_ACT_TOGGLE) {
+                serviceResetReq_ = !serviceResetReq_;
+            } else {
+                serviceResetReq_ = (cmd.action != ICM_BTN_ACT_RELEASE);
+            }
+            if (serviceResetReq_) {
+                serviceResetAck_ = false;
+            }
+            tx310Now(nowMs);
+            forceTelemEmit_ = true;
+            break;
+
+        case ICM_BTN_CUSTOM_MENU: {
+            const uint32_t minDur = (pulse > 200U) ? pulse : 200UL;
+            if (cmd.action != ICM_BTN_ACT_RELEASE) {
+                customActiveOnBus_ = true;
+                customHoldUntilMs_ = (nowMs + minDur) | 1UL;
+                tx310Now(nowMs);
+                tx740Now(nowMs);
+            } else {
+                customActiveOnBus_ = false;
+                customHoldUntilMs_ = 0U;
+                tx310Now(nowMs);
+            }
+            forceTelemEmit_ = true;
+            break;
+        }
+
+        case ICM_BTN_MORE:
+            if (cmd.action == ICM_BTN_ACT_TOGGLE) {
+                moreAuxOn_ = !moreAuxOn_;
+            } else {
+                moreAuxOn_ = (cmd.action != ICM_BTN_ACT_RELEASE);
+            }
+            tx310Now(nowMs);
+            forceTelemEmit_ = true;
+            break;
+
+        default:
+            break;
+    }
+}
+
+void Icm2Emulator::handleCustom310Cmd(const IcmCustom310Payload& cmd, uint32_t nowMs) {
+    unitCfg_      = cmd.unit_cfg & 0x30U;
+    doorLockMask_ = cmd.door_lock_mask & 0xF0U;
+    memcpy(custom310Image_, cmd.frame_0x310, 8U);
+    hasCustom310_   = true;
+    tx310Now(nowMs);
+    forceTelemEmit_ = true;
+}
+
+void Icm2Emulator::sendWindowAe(uint8_t doorNode, uint8_t dir) {
+    if (!ibus_) return;
+    uint8_t tx[8] = {};
+    if (dir == ICM_WIN_STOP) {
+        // GMLAN $AE ReturnControlToECU: unconditionally clears override bits mid-travel
+        tx[0] = 0x02U;
+        tx[1] = 0xAEU;
+        tx[2] = 0x00U;
+    } else if (doorNode == ICM_WIN_DDM) {
+        // ROM-verified DDM (0x243) $AE CPID 0x01 virtual manual-stage switch bits (preserves anti-pinch & stall cutoff)
+        tx[0] = 0x06U;
+        tx[1] = 0xAEU;
+        tx[2] = 0x01U;
+        if (!rhdVehicle_) {
+            tx[3] = (dir == ICM_WIN_UP) ? 0x20U : 0x80U;
+            tx[5] = 0xE0U;
+        } else {
+            tx[3] = (dir == ICM_WIN_UP) ? 0x04U : 0x10U;
+            tx[5] = 0x1CU;
+        }
+    } else if (doorNode == ICM_WIN_PDM) {
+        // ROM-verified PDM (0x248) $AE CPID 0x01 virtual manual-stage switch bits (CAN[4] & CAN[6])
+        tx[0] = 0x06U;
+        tx[1] = 0xAEU;
+        tx[2] = 0x01U;
+        tx[4] = (dir == ICM_WIN_UP) ? 0x20U : 0x80U;
+        tx[6] = 0xE0U;
+    } else {
+        const uint8_t mask = (dir == ICM_WIN_UP) ? 0x01U : 0x02U;
+        tx[0] = 0x06U;
+        tx[1] = 0xAEU;
+        tx[2] = 0x01U;
+        tx[3] = mask;
+        tx[5] = mask;
+    }
+    ibus_->transmit(doorCanId(doorNode), tx, 8U, true);
+}
+
+void Icm2Emulator::sendWindowTesterPresent(uint8_t doorNode) {
+    if (!ibus_) return;
+    const uint8_t tx[8] = { 0x01U, 0x3EU, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U };
+    ibus_->transmit(doorCanId(doorNode), tx, 8U, true);
+}
+
+void Icm2Emulator::stopActiveWindow(uint32_t nowMs) {
+    if (winActive_) {
+        if (ibus_ && !diag_.isCommMuted28()) {
+            sendWindowAe(winDoorNode_, ICM_WIN_STOP);
+            winStopDoorNode_   = winDoorNode_;
+            winStopRepeatAtMs_ = (nowMs + 25UL) | 1UL;
+        } else {
+            winStopRepeatAtMs_ = 0U;
+        }
+        winActive_          = false;
+        winDir_             = ICM_WIN_STOP;
+        winConfirmAtMs_     = 0U;
+        winNextKeepAliveMs_ = 0U;
+    }
+}
+
+void Icm2Emulator::handleWindowCtrlCmd(const IcmWindowCtrlPayload& cmd, uint32_t nowMs) {
+    if (cmd.dir == ICM_WIN_STOP || !busAwake_ || flashSafeMode_ || diag_.isCommMuted28()) {
+        stopActiveWindow(nowMs);
+        return;
+    }
+    if (cmd.dir != ICM_WIN_UP && cmd.dir != ICM_WIN_DOWN) {
+        return;
+    }
+    const uint16_t ttl = (cmd.hold_ttl_ms >= 80U && cmd.hold_ttl_ms <= 500U) ? cmd.hold_ttl_ms : 350U;
+    const bool newEdge = !winActive_ || (winDoorNode_ != cmd.door_node) || (winDir_ != cmd.dir);
+    if (newEdge) {
+        if (winActive_) {
+            sendWindowAe(winDoorNode_, ICM_WIN_STOP);
+        }
+        winActive_          = true;
+        winDoorNode_        = cmd.door_node;
+        winDir_             = cmd.dir;
+        winStopRepeatAtMs_  = 0U;
+        sendWindowAe(winDoorNode_, winDir_);
+        winConfirmAtMs_     = (nowMs + 20UL) | 1UL;
+        winNextKeepAliveMs_ = (nowMs + 450UL) | 1UL;
+    }
+    winExpiresMs_ = nowMs + ttl;
+}
+
+void Icm2Emulator::setFlashSafeActive(bool en, uint32_t nowMs) {
+    if (en == flashSafeMode_) {
+        return;
+    }
+    flashSafeMode_ = en;
+    if (en) {
+        stopActiveWindow(nowMs);
+        releaseAllLightingOverrides(nowMs);
+        scanner_.abort();
+        pendingFake045_ = false;
+        if (rtc_) {
+            rtc_->cancelPending0x670();
+        }
+        if (ibus_) {
+            ibus_->setListenOnly(false);
+            ibus_->setFlashSafeMode(true);
+        }
+        diag_.setPermissions(false, false);
+    } else {
+        if (ibus_) {
+            ibus_->setFlashSafeMode(false);
+        }
+        diag_.setPermissions(isIbusDiagAllowed(), false);
+        syncDiagMarriageState();
+    }
+}
+
+void Icm2Emulator::onUartPacket(const IcmPacketHeader& hdr, const uint8_t* payload) {
+    const uint32_t nowMs = millis();
+    switch (hdr.msg_type) {
+        case ICM_MSG_HEARTBEAT:
+            if (hdr.payload_len == sizeof(IcmHeartbeatPayload)) {
+                IcmHeartbeatPayload hb{};
+                memcpy(&hb, payload, sizeof(hb));
+                if (hdr.src_node == ICM_NODE_S3_MASTER && ibus_) {
+                    const bool fs = (hb.status_flags & ICM_HB_FLG_FLASH_SAFE) != 0U;
+                    setFlashSafeActive(fs, nowMs);
+                    if (fs) {
+                        flashSafeLeaseMs_ = nowMs;
+                    }
+                    ibus_->setRawCanStreamEnabled((hb.status_flags & ICM_HB_FLG_STREAM_IBUS) != 0U, nowMs);
+                } else if (hdr.src_node == ICM_NODE_C6_PBUS_HPD) {
+                    c1HbPbusOk_ = (hb.status_flags & ICM_HB_FLG_BUS_OK) != 0U;
+                    lastC1HbMs_ = nowMs;
+                }
+            }
+            break;
+
+        case ICM_MSG_TELEM_PBUS:
+            if (hdr.payload_len == sizeof(IcmTelemPbusPayload)) {
+                IcmTelemPbusPayload p{};
+                memcpy(&p, payload, sizeof(p));
+                if (prevPbusRpm_ > 0U && p.rpm == 0U) {
+                    emitLogFlush(2U);
+                }
+                if (p.crank_status != lastPbusCrankSt_) {
+                    lastPbusCrankSt_ = p.crank_status;
+                    forceTelemEmit_  = true;
+                }
+                prevPbusRpm_     = p.rpm;
+                pbusTelem_       = p;
+                lastPbusTelemMs_ = nowMs;
+            }
+            break;
+
+        case ICM_MSG_SPECIAL_CFG:
+            if (hdr.payload_len == sizeof(IcmSpecialCfgPayload)) {
+                IcmSpecialCfgPayload sc{};
+                memcpy(&sc, payload, sizeof(sc));
+                specialFlags_ = sc.special_flags;
+                if ((sc.bus_tx_flags & ICM_BUSTX_CFG_VALID) != 0U) {
+                    applyBusModeConfig(sc.debug_mode, sc.bus_tx_flags, nowMs);
+                }
+                if ((specialFlags_ & ICM_SPEC_COMFORT_BLINKERS) == 0U && comfortDir_ != 0U) {
+                    if (comfortPhaseOn_ && isFullBusMode()) {
+                        sendComfort211(comfortDir_, false, nowMs);
+                    }
+                    comfortDir_       = 0U;
+                    comfortPhaseOn_   = false;
+                    comfortPulsesRem_ = 0U;
+                    if (isFullBusMode()) {
+                        updateUnifiedBlinkPhase(0x00U, false, last211HalfMs_, nowMs);
+                    }
+                }
+                if ((specialFlags_ & ICM_SPEC_CHMSL_3BLINK) == 0U) {
+                    chmslStrobeActive_ = false;
+                    chmslLastStep_     = 0xFFU;
+                }
+                if (isFullBusMode()) {
+                    syncExtra300(nowMs, false);
+                    syncExtra370(nowMs, false);
+                    syncUnified091(nowMs, false);
+                }
+                forceTelemEmit_ = true;
+            }
+            break;
+
+        case ICM_MSG_RTC_SET:
+            if (hdr.payload_len == sizeof(IcmRtcSetPayload) && rtc_) {
+                IcmRtcSetPayload r{};
+                memcpy(&r, payload, sizeof(r));
+                if (rtc_->setTime(r.year, r.month, r.day, r.hour, r.minute, r.second)) {
+                    if (r.sync_bcm_0x670 != 0U && isFullIcm2CloneTxAllowed()) {
+                        if (ibus_ && isHvWakeAllowed() && !flashSafeMode_ && !diag_.isCommMuted28()) {
+                            ibus_->wakeBusIfNeeded(nowMs);
+                        }
+                        rtc_->requestBcmSync0x670(true);
+                    }
+                    forceTelemEmit_ = true;
+                }
+                if (router_) {
+                    IcmRtcStatusPayload st{};
+                    rtc_->fillStatusPayload(st);
+                    router_->send(ICM_NODE_S3_MASTER, ICM_MSG_RTC_STATUS, ICM_FLAG_HIGH_PRIO, &st, sizeof(st));
+                }
+            }
+            break;
+
+        case ICM_MSG_ICM2_BUTTON:
+            if (hdr.payload_len == sizeof(IcmDashButtonPayload)) {
+                IcmDashButtonPayload btn{};
+                memcpy(&btn, payload, sizeof(btn));
+                if (btn.action != ICM_BTN_ACT_RELEASE && ibus_ && isHvWakeAllowed() && !flashSafeMode_ && !diag_.isCommMuted28()) {
+                    ibus_->wakeBusIfNeeded(nowMs);
+                }
+                handleDashButtonCmd(btn, nowMs);
+            }
+            break;
+
+        case ICM_MSG_ICM2_CUSTOM_310:
+            if (hdr.payload_len == sizeof(IcmCustom310Payload)) {
+                IcmCustom310Payload c{};
+                memcpy(&c, payload, sizeof(c));
+                if (ibus_ && isHvWakeAllowed() && !flashSafeMode_ && !diag_.isCommMuted28()) {
+                    ibus_->wakeBusIfNeeded(nowMs);
+                }
+                handleCustom310Cmd(c, nowMs);
+            }
+            break;
+
+        case ICM_MSG_WINDOW_CTRL:
+            if (hdr.payload_len == sizeof(IcmWindowCtrlPayload)) {
+                IcmWindowCtrlPayload w{};
+                memcpy(&w, payload, sizeof(w));
+                if (w.dir != ICM_WIN_STOP && ibus_ && isHvWakeAllowed() && !flashSafeMode_ && !diag_.isCommMuted28()) {
+                    ibus_->wakeBusIfNeeded(nowMs);
+                }
+                handleWindowCtrlCmd(w, nowMs);
+            }
+            break;
+
+        case ICM_MSG_CAN_FRAME:
+            if (hdr.payload_len == sizeof(IcmCanFramePayload) && ibus_) {
+                IcmCanFramePayload f{};
+                memcpy(&f, payload, sizeof(f));
+                if (f.bus_id == ICM_BUS_IBUS) {
+                    const bool isInj = (f.frame_flags & (ICM_CAN_FLAG_SLCAN_INJ | ICM_CAN_FLAG_HV_WAKE)) != 0U;
+                    if (isInj && ibus_->isListenOnly()) {
+                        ibus_->setListenOnly(false);
+                    }
+                    bool txOk = false;
+                    if ((f.frame_flags & ICM_CAN_FLAG_HV_WAKE) != 0U) {
+                        txOk = ibus_->sendWakePulse0x100(true);
+                    } else {
+                        if (!flashSafeMode_ && isHvWakeAllowed() && !diag_.isCommMuted28()) {
+                            ibus_->wakeBusIfNeeded(nowMs);
+                        }
+                        txOk = ibus_->transmit(f.can_id, f.data, f.dlc, false, !isInj, isInj ? 25U : 0U);
+                    }
+                    if ((f.frame_flags & ICM_CAN_FLAG_TX_ACK_REQ) != 0U && router_) {
+                        IcmCanTxAckPayload ack{};
+                        ack.bus_id = ICM_BUS_IBUS;
+                        ack.tx_ok  = txOk ? 1U : 0U;
+                        ack.can_id = f.can_id;
+                        ack.ticket = f.ts_ms;
+                        router_->send(ICM_NODE_S3_MASTER, ICM_MSG_CAN_TX_ACK, ICM_FLAG_HIGH_PRIO, &ack, sizeof(ack));
+                    }
+                    if (!flashSafeMode_ && isIbusDiagAllowed() && (f.can_id == 0x247U || f.can_id == 0x101U)) {
+                        diag_.handleRxFrame(f.can_id, f.data, (f.dlc > 8U) ? 8U : f.dlc, nowMs);
+                    }
+                }
+            }
+            break;
+
+        case ICM_MSG_DIAG_CMD:
+            if (hdr.payload_len == sizeof(IcmDiagCmdPayload)) {
+                IcmDiagCmdPayload cmd{};
+                memcpy(&cmd, payload, sizeof(cmd));
+                if ((cmd.bus_mask & 0x02U) != 0U) {
+                    if (ibus_ && isHvWakeAllowed() && !flashSafeMode_ && !diag_.isCommMuted28()) {
+                        ibus_->wakeBusIfNeeded(nowMs);
+                    }
+                    const bool pbusFresh = (lastPbusTelemMs_ > 0U) && (icm_elapsed_ms(nowMs, lastPbusTelemMs_) <= 2500UL);
+                    const uint16_t curRpm = pbusFresh ? pbusTelem_.rpm : ibusRpm_;
+                    if (cmd.cmd == ICM_DIAG_SCAN_ALL) {
+                        scanner_.startScan(cmd.status_mask, nowMs);
+                    } else if (cmd.cmd == ICM_DIAG_CLEAR_ALL) {
+                        scanner_.startClear(curRpm, nowMs);
+                    }
+                }
+            }
+            break;
+
+        case ICM_MSG_MARRIAGE_SYNC:
+            if (hdr.payload_len == sizeof(IcmMarriageSyncPayload) && hdr.src_node != ICM_NODE_C6_IBUS_RTC) {
+                if (debugMode_ == ICM_DBG_ON_FAKE) {
+                    break;
+                }
+                IcmMarriageSyncPayload ms{};
+                memcpy(&ms, payload, sizeof(ms));
+                if (ms.action == ICM_MAR_ACT_ARM_LEARN) {
+                    learnArmedUntilMs_ = (nowMs + 15000UL) | 1UL;
+                    forceTelemEmit_    = true;
+                } else if (ms.action == ICM_MAR_ACT_PROPOSE_CODES) {
+                    learnArmedUntilMs_ = (nowMs + 15000UL) | 1UL;
+                    if (ms.code_a != 0U && ms.code_a != 0xFFFFU) {
+                        pendingCodeA_ = ms.code_a;
+                        if (ms.code_b != 0U && ms.code_b != 0xFFFFU) {
+                            marriageCodeA_          = ms.code_a;
+                            marriageCodeB_          = ms.code_b;
+                            married_                = true;
+                            mismatchLockoutUntilMs_ = 0U;
+                            saveMarriageNvs();
+                            broadcastMarriageSync(ICM_MAR_ACT_STATUS);
+                        } else if (tentativeCodeB_ != 0U && tentativeCodeB_ != 0xFFFFU) {
+                            marriageCodeA_          = ms.code_a;
+                            marriageCodeB_          = tentativeCodeB_;
+                            married_                = true;
+                            mismatchLockoutUntilMs_ = 0U;
+                            saveMarriageNvs();
+                            broadcastMarriageSync(ICM_MAR_ACT_STATUS);
+                        }
+                    }
+                    forceTelemEmit_ = true;
+                } else if (ms.action == ICM_MAR_ACT_VIRGINIZE) {
+                    married_                = false;
+                    marriageCodeA_          = 0U;
+                    marriageCodeB_          = 0U;
+                    pendingCodeA_           = 0U;
+                    tentativeCodeB_         = 0U;
+                    learnArmedUntilMs_      = 0U;
+                    mismatchLockoutUntilMs_ = 0U;
+                    diag_.clearMarriageTokens();
+                    saveMarriageNvs();
+                    broadcastMarriageSync(ICM_MAR_ACT_STATUS);
+                    forceTelemEmit_         = true;
+                } else if (ms.action == ICM_MAR_ACT_SET_VIN) {
+                    ms.vin[17] = '\0';
+                    if (strlen(ms.vin) >= 11U) {
+                        strncpy(vinBuf_, ms.vin, 17);
+                        vinBuf_[17] = '\0';
+                        saveMarriageNvs();
+                        broadcastMarriageSync(ICM_MAR_ACT_STATUS);
+                        if (router_) {
+                            IcmVinPayload vp{};
+                            memcpy(vp.vin, vinBuf_, 18);
+                            router_->send(ICM_NODE_BROADCAST, ICM_MSG_VIN, ICM_FLAG_HIGH_PRIO, &vp, sizeof(vp));
+                        }
+                        forceTelemEmit_ = true;
+                    }
+                }
+            }
+            break;
+
+        default:
+            break;
+    }
+}
+
+void Icm2Emulator::updatePowerState(uint32_t nowMs) {
+    if (last060Ms_ > 0U && icm_elapsed_ms(nowMs, last060Ms_) > 2500UL) {
+        powerMode_ = ICM_PWR_SLEEP_OFF;
+    }
+    if (last090Ms_ > 0U && icm_elapsed_ms(nowMs, last090Ms_) > 2500UL) ism090_ = 0U;
+    if (last140Ms_ > 0U && icm_elapsed_ms(nowMs, last140Ms_) > 2500UL) ign140_ = 0U;
+    if (flashSafeMode_ && icm_elapsed_ms(nowMs, flashSafeLeaseMs_) > 3500UL) {
+        flashSafeMode_ = false;
+    }
+
+    const bool ibusAlive  = ibus_ && ibus_->isHealthy(nowMs);
+    const bool wakeSignal = (powerMode_ != ICM_PWR_SLEEP_OFF);
+
+    if (rtc_) {
+        const bool ibusJustWoke = (!prevIbusHealthy_ && ibusAlive);
+        const bool keyJustWoke  = (prevPowerModeForRtc_ == ICM_PWR_SLEEP_OFF && powerMode_ != ICM_PWR_SLEEP_OFF);
+        if (isFullIcm2CloneTxAllowed() && (ibusJustWoke || keyJustWoke)) {
+            rtc_->notifyBusWake(nowMs, powerMode_ != ICM_PWR_SLEEP_OFF);
+        }
+    }
+    prevIbusHealthy_     = ibusAlive;
+    prevPowerModeForRtc_ = powerMode_;
+
+    // Strict 8-second sleep compliance: halt all periodic I-Bus TX immediately when 0x060 == 00 00
+    busAwake_ = wakeSignal && ibusAlive && !diag_.isCommMuted28();
+
+    if (powerMode_ == ICM_PWR_SLEEP_OFF) {
+        if (doorMask_ != 0U) {
+            keyOutStartMs_ = nowMs;
+            sidSleeping_   = false;
+        } else {
+            if (keyOutStartMs_ == 0U) keyOutStartMs_ = nowMs;
+            if ((nowMs - keyOutStartMs_) >= 30000UL) {
+                sidSleeping_ = true;
+            }
+        }
+    } else {
+        keyOutStartMs_ = 0U;
+        sidSleeping_   = false;
+    }
+}
+
+void Icm2Emulator::servicePeriodicIcm2Tx(uint32_t nowMs) {
+    if (!ibus_) return;
+
+    // 1. Handle ESP OFF momentary/min-hold/reinforce/hard-cap timing cleanly (no 100 ms throttle)
+    if (espOffActiveOnBus_) {
+        const bool minElapsed = (espMinHoldUntilMs_ == 0U) || (static_cast<int32_t>(nowMs - espMinHoldUntilMs_) >= 0);
+        const bool capElapsed = (espHardCapUntilMs_ != 0U) && (static_cast<int32_t>(nowMs - espHardCapUntilMs_) >= 0);
+        if ((!espUserHeld_ && minElapsed) || capElapsed) {
+            espUserHeld_        = false;
+            espOffActiveOnBus_  = false;
+            espMinHoldUntilMs_  = 0U;
+            espHardCapUntilMs_  = 0U;
+            espReinforceTxAtMs_ = 0U;
+            tx310Now(nowMs);
+            forceTelemEmit_ = true;
+        } else if (espReinforceTxAtMs_ != 0U && static_cast<int32_t>(nowMs - espReinforceTxAtMs_) >= 0) {
+            espReinforceTxAtMs_ = 0U;
+            tx310Now(nowMs);
+        }
+    }
+
+    if (clearActiveOnBus_) {
+        const bool minElapsed = (clearMinHoldUntilMs_ == 0U) || (static_cast<int32_t>(nowMs - clearMinHoldUntilMs_) >= 0);
+        const bool capElapsed = (clearHardCapUntilMs_ != 0U) && (static_cast<int32_t>(nowMs - clearHardCapUntilMs_) >= 0);
+        if ((!clearUserHeld_ && minElapsed) || capElapsed) {
+            clearUserHeld_       = false;
+            clearActiveOnBus_    = false;
+            clearMinHoldUntilMs_ = 0U;
+            clearHardCapUntilMs_ = 0U;
+            tx310Now(nowMs);
+            forceTelemEmit_ = true;
+        }
+    }
+
+    if (customActiveOnBus_ && customHoldUntilMs_ != 0U && static_cast<int32_t>(nowMs - customHoldUntilMs_) >= 0) {
+        customActiveOnBus_ = false;
+        customHoldUntilMs_ = 0U;
+        tx310Now(nowMs);
+        forceTelemEmit_ = true;
+    }
+
+    if (!busAwake_ || flashSafeMode_ || diag_.isCommMuted28()) {
+        if (winActive_) {
+            if (!diag_.isCommMuted28()) {
+                sendWindowAe(winDoorNode_, ICM_WIN_STOP);
+            }
+            winActive_          = false;
+            winDir_             = ICM_WIN_STOP;
+            winConfirmAtMs_     = 0U;
+            winNextKeepAliveMs_ = 0U;
+            winStopRepeatAtMs_  = 0U;
+        }
+    } else if (winActive_) {
+        if (static_cast<int32_t>(nowMs - winExpiresMs_) >= 0) {
+            // 350 ms deadman watchdog expired without S3 hold refresh -> unconditional stop
+            stopActiveWindow(nowMs);
+        } else {
+            if (winConfirmAtMs_ != 0U && static_cast<int32_t>(nowMs - winConfirmAtMs_) >= 0) {
+                winConfirmAtMs_ = 0U;
+                sendWindowAe(winDoorNode_, winDir_);
+            }
+            if (winNextKeepAliveMs_ != 0U && static_cast<int32_t>(nowMs - winNextKeepAliveMs_) >= 0) {
+                winNextKeepAliveMs_ = (nowMs + 450UL) | 1UL;
+                sendWindowTesterPresent(winDoorNode_);
+            }
+        }
+    } else if (winStopRepeatAtMs_ != 0U && static_cast<int32_t>(nowMs - winStopRepeatAtMs_) >= 0) {
+        winStopRepeatAtMs_ = 0U;
+        sendWindowAe(winStopDoorNode_, ICM_WIN_STOP);
+    }
+
+    if (!busAwake_ || flashSafeMode_ || diag_.isCommMuted28() || !isSidcControllerTxAllowed()) {
+        espUserHeld_        = false;
+        espOffActiveOnBus_  = false;
+        espMinHoldUntilMs_  = 0U;
+        espHardCapUntilMs_  = 0U;
+        espReinforceTxAtMs_ = 0U;
+        clearUserHeld_      = false;
+        clearActiveOnBus_   = false;
+        clearMinHoldUntilMs_= 0U;
+        clearHardCapUntilMs_= 0U;
+        customActiveOnBus_  = false;
+        customHoldUntilMs_  = 0U;
+        prevBusAwake_       = false;
+        return;
+    }
+
+    // 0x670 BCM Master Clock Sync (only in full clone DEBUG: OFF mode)
+    if (isFullIcm2CloneTxAllowed() && rtc_) {
+        uint8_t f670[8] = {};
+        if (rtc_->pollPending0x670(f670, nowMs, busAwake_, diag_.isCommMuted28())) {
+            ibus_->transmit(0x670U, f670, 8U, true);
+        }
+    }
+
+    // 1. 0x627 GMLAN VNMF Node 0x07 (Init on wake, then 3000 ms while awake)
+    const bool justWoke = !prevBusAwake_;
+    if (justWoke || (nowMs - last627TxMs_) >= 3000UL) {
+        uint8_t f627[8] = {};
+        f627[0] = prevBusAwake_ ? 0x00U : 0x01U;
+        f627[1] = 0x01U;
+        ibus_->transmit(0x627U, f627, 8U, true);
+        last627TxMs_  = nowMs;
+        prevBusAwake_ = true;
+        if (justWoke) {
+            dirty310_ = true;
+            dirty460_ = true;
+            dirty740_ = true;
+        }
+    }
+
+    // 2. 0x460 Illumination, Dimmer & Night Panel (1000 ms + immediate change)
+    if (dirty460_ || (nowMs - last460TxMs_) >= 1000UL) {
+        tx460Now(nowMs);
+    }
+
+    // 3. 0x310 Virtual Dash Buttons, Service Reset & Customizations (3000 ms + immediate edge)
+    if (dirty310_ || (nowMs - last310TxMs_) >= 3000UL) {
+        tx310Now(nowMs);
+    }
+
+    // 4. 0x740 Dual-Bus Status (3000 ms + event)
+    if (dirty740_ || (nowMs - last740TxMs_) >= 3000UL) {
+        tx740Now(nowMs);
+    }
+
+    // 5. 0x135 Fast Variant Switch (100 ms when 0x210 b4[6:3] == 3, full clone DEBUG: OFF only)
+    if (isFullIcm2CloneTxAllowed() && variant210_ == 3U && (nowMs - last135TxMs_) >= 100UL) {
+        uint8_t f135[1] = { 0x00U };
+        ibus_->transmit(0x135U, f135, 1U, true);
+        last135TxMs_ = nowMs;
+    }
+}
+
+void Icm2Emulator::emitPowerState(uint32_t nowMs) {
+    if (!router_) return;
+
+    uint8_t pFlags = 0U;
+    if (powerMode_ != ICM_PWR_SLEEP_OFF) pFlags |= ICM_PWR_FLG_KEY_IN;
+    if (powerMode_ >= ICM_PWR_IGN_ON)    pFlags |= ICM_PWR_FLG_IGN_ON;
+    if (powerMode_ == ICM_PWR_RUN_CRANK || pbusTelem_.rpm > 0U || ibusRpm_ > 0U) {
+        pFlags |= ICM_PWR_FLG_ENGINE_RUN;
+    }
+    if (powerMode_ == ICM_PWR_SLEEP_OFF && pbusTelem_.rpm == 0U) {
+        pFlags |= ICM_PWR_FLG_TURTLE_ACTIVE;
+    }
+    if (sidSleeping_)          pFlags |= ICM_PWR_FLG_SID_SLEEPING;
+    if (diag_.isCommMuted28()) pFlags |= ICM_PWR_FLG_COMM_MUTED_28;
+
+    const bool changed = (powerMode_ != lastPowerModeEmitted_) || (pFlags != lastPowerFlagsEmitted_);
+    if (!changed && (nowMs - lastPowerEmitMs_) < 1000UL) return;
+
+    lastPowerModeEmitted_  = powerMode_;
+    lastPowerFlagsEmitted_ = pFlags;
+    lastPowerEmitMs_       = nowMs;
+
+    IcmPowerStatePayload p{};
+    p.power_mode = powerMode_;
+    memcpy(p.key_060, key060_, 3U);
+    p.ism_090 = ism090_;
+    p.ign_140 = ign140_;
+    if (powerMode_ == ICM_PWR_SLEEP_OFF && keyOutStartMs_ > 0U) {
+        uint32_t elapsedSec = (nowMs - keyOutStartMs_) / 1000UL;
+        p.key_out_rem_sec = (elapsedSec >= 30UL) ? 0U : static_cast<uint8_t>(30UL - elapsedSec);
+    } else {
+        p.key_out_rem_sec = 30U;
+    }
+    p.flags = pFlags;
+    router_->send(ICM_NODE_BROADCAST, ICM_MSG_POWER_STATE, ICM_FLAG_HIGH_PRIO, &p, sizeof(p));
+}
+
+uint16_t Icm2Emulator::computeTelltaleBits(bool ibusOk, bool pbusOk, int16_t coolantC, uint16_t rpm) const {
+    uint16_t tt = 0U;
+    const bool engRun = engineRun108_ || (rpm > 350U);
+
+    if ((ibusOk && ibusMil_) || (pbusOk && pbusTelem_.mil_on != 0U)) {
+        tt |= ICM_TT_CEL;
+    }
+    if ((ibusOk && gearboxWarn230_) || (pbusOk && pbusTelem_.trans_warn != 0U)) {
+        tt |= ICM_TT_TRANS;
+    }
+    if (ibusOk && srsFault070_) {
+        tt |= ICM_TT_SRS;
+    }
+    if (ibusOk && engRun && oilWarn170_) {
+        tt |= ICM_TT_OIL;
+    }
+    if (ibusOk && absFault091_) {
+        tt |= ICM_TT_ABS;
+    }
+    if (ibusOk && have210_) {
+        if (espInd210_ == 1U)      tt |= ICM_TT_ESP_OFF;
+        else if (espInd210_ == 2U) tt |= ICM_TT_ESP_FAULT;
+    }
+    if (ibusOk && engRun &&
+        (chargeWarn140_ || (batteryMv_ > 0U && (batteryMv_ < 11800U || batteryMv_ > 15200U)))) {
+        tt |= ICM_TT_BATT_CHG;
+    }
+    if (ibusOk && (powerMode_ >= ICM_PWR_IGN_ON) && parkBrake300_) {
+        tt |= ICM_TT_PARK_BRAKE;
+    }
+    if (ibusOk && lowBrakeFluid440_) {
+        tt |= ICM_TT_BRAKE_FLUID;
+    }
+    if (ibusOk && lowCoolant440_) {
+        tt |= ICM_TT_COOLANT_LOW;
+    }
+    if ((ibusOk && hotWarn170_) || (coolantC >= 115)) {
+        tt |= ICM_TT_COOLANT_HOT;
+    }
+    return tt;
+}
+
+void Icm2Emulator::emitTelemFull(uint32_t nowMs) {
+    if (!router_) return;
+    const uint32_t lastS3RxMs = router_->lastPortARxMs();
+    const bool s3Online = (lastS3RxMs > 0U) && (icm_elapsed_ms(nowMs, lastS3RxMs) <= 3500UL);
+
+    const bool blink211Act  = static_cast<int32_t>(nowMs - blink211UntilMs_) < 0;
+    const bool leftLampOn   = (blink211Act && leftBlink211_)  || ((comfortDir_ == 1U) && comfortPhaseOn_);
+    const bool rightLampOn  = (blink211Act && rightBlink211_) || ((comfortDir_ == 2U) && comfortPhaseOn_);
+    const bool blinkChanged = (leftLampOn != prevLeftLampOn_) || (rightLampOn != prevRightLampOn_);
+    if (blinkChanged) {
+        forceTelemEmit_ = true;
+    }
+
+    const bool pbusFresh   = (lastPbusTelemMs_ > 0U) && (icm_elapsed_ms(nowMs, lastPbusTelemMs_) <= 2500UL);
+    const bool c1HbFresh   = (lastC1HbMs_ > 0U) && (icm_elapsed_ms(nowMs, lastC1HbMs_) <= 3500UL);
+    const bool c1PortFresh = (router_ && router_->lastPortBRxMs() > 0U && icm_elapsed_ms(nowMs, router_->lastPortBRxMs()) <= 3500UL);
+    const bool c1Ok        = pbusFresh || c1HbFresh || c1PortFresh;
+    const bool ibusOk      = ibus_ && ibus_->isHealthy(nowMs);
+    const bool pbusOk      = (pbusFresh && (pbusTelem_.pbus_ok != 0U)) || (c1HbFresh && c1HbPbusOk_);
+    if (ibusOk != prevEmitIbusOk_ || pbusOk != prevEmitPbusOk_) {
+        prevEmitIbusOk_ = ibusOk;
+        prevEmitPbusOk_ = pbusOk;
+        forceTelemEmit_ = true;
+    }
+    if (!ibusOk) {
+        have210_          = false;
+        espInd210_        = 0U;
+        doorsLocked320_   = false;
+        serviceDue440_    = false;
+        srsFault070_      = false;
+        absFault091_      = false;
+        engineRun108_     = false;
+        ibusMil_          = false;
+        parkBrake300_     = false;
+        doorMask_         = 0U;
+        chargeWarn140_    = false;
+        oilWarn170_       = false;
+        hotWarn170_       = false;
+        gearboxWarn230_   = false;
+        lowCoolant440_    = false;
+        lowBrakeFluid440_ = false;
+    }
+    const bool pbusDataFresh   = pbusFresh && (pbusTelem_.pbus_ok != 0U);
+    const uint16_t curRpm      = pbusDataFresh ? pbusTelem_.rpm : (ibusOk ? ibusRpm_ : 0U);
+    const int16_t curCoolantC  = (coolantC_ > -60) ? coolantC_ : (pbusDataFresh ? pbusTelem_.coolant_c : -99);
+    const uint16_t telltales   = computeTelltaleBits(ibusOk, pbusDataFresh, curCoolantC, curRpm);
+    if (telltales != lastTelltales_) {
+        lastTelltales_  = telltales;
+        forceTelemEmit_ = true;
+    }
+
+    const uint32_t baseInterval = flashSafeMode_ ? 250UL : (s3Online ? 50UL : 500UL);
+    const uint32_t minInterval  = (!flashSafeMode_ && s3Online && blinkChanged)
+                                      ? 0UL
+                                      : ((!flashSafeMode_ && s3Online && forceTelemEmit_) ? 10UL : baseInterval);
+    if ((nowMs - lastTelemEmitMs_) < minInterval) return; // 20 Hz when S3 online, instant on blinker edge
+    lastTelemEmitMs_  = nowMs;
+    forceTelemEmit_   = false;
+    prevLeftLampOn_   = leftLampOn;
+    prevRightLampOn_  = rightLampOn;
+
+    IcmTelemFullPayload t{};
+    t.c6_1_link_ok = c1Ok ? 1U : 0U;
+    t.pbus_ok      = pbusOk ? 1U : 0U;
+    t.ibus_ok      = ibusOk ? 1U : 0U;
+    uint8_t dfb = 0U;
+    if (ibusOk && have210_ && espInd210_ == 1U) dfb |= ICM_DFB_ESP_210_OFF;
+    if (ibusOk && have210_ && espInd210_ == 2U) dfb |= ICM_DFB_ESP_210_FAULT;
+    if (serviceResetReq_)                       dfb |= ICM_DFB_SVC_REQ_ACTIVE;
+    if (ibusOk && serviceDue440_)               dfb |= ICM_DFB_SVC_DUE_440;
+    if ((unitCfg_ & 0x30U) == 0x20U)            dfb |= ICM_DFB_UNIT_IMPERIAL;
+    if ((doorLockMask_ & 0xF0U) == 0x10U)       dfb |= ICM_DFB_LOCK_DRV_FIRST;
+    if (moreAuxOn_)                             dfb |= ICM_DFB_MORE_AUX_ON;
+    if (ibusOk && doorsLocked320_)              dfb |= ICM_DFB_DOORS_LOCKED;
+    t.dash_fb_flags = dfb;
+    t.rpm           = curRpm;
+    t.speed_kph10   = pbusDataFresh ? pbusTelem_.speed_kph10 : (ibusOk ? ibusSpeedKph10_ : 0U);
+    t.coolant_c     = curCoolantC;
+    t.ambient_c     = ibusOk ? ambientC_ : -99;
+    t.atf_c         = pbusDataFresh ? pbusTelem_.atf_c : -99;
+    t.rem_fuel_pct  = ibusOk ? remFuelPct_ : -1;
+    t.used_fuel_ml  = ibusOk ? usedFuelMl_ : 0UL;
+
+    if (pbusDataFresh && pbusTelem_.boost_pct > 0U) {
+        t.boost_pct = pbusTelem_.boost_pct;
+    } else if (ibusOk && turboRaw180_ > 0U) {
+        if (t.rpm >= 600U && t.rpm <= 950U && (turboIdleBase_ == 0U || turboRaw180_ < turboIdleBase_)) {
+            turboIdleBase_ = turboRaw180_;
+        }
+        int32_t delta = static_cast<int32_t>(turboRaw180_) - static_cast<int32_t>(turboIdleBase_);
+        if (delta < 0) delta = 0;
+        if (static_cast<uint16_t>(delta) > turboPeakRaw_) turboPeakRaw_ = static_cast<uint16_t>(delta);
+        t.boost_pct = (turboPeakRaw_ > 0U) ? static_cast<uint8_t>(constrain((delta * 100L) / turboPeakRaw_, 0L, 100L)) : 0U;
+    }
+
+    t.door_mask  = ibusOk ? doorMask_ : 0U;
+    t.gear_prndm = pbusDataFresh ? pbusTelem_.gear_prndm : ibusGear230_;
+    t.inst_brt   = instBrt_;
+
+    if (rtc_) {
+        const RtcDateTime& dt = rtc_->current();
+        t.rtc_year  = dt.year;
+        t.rtc_month = dt.month;
+        t.rtc_day   = dt.day;
+        t.rtc_hour  = (rtc_->status() >= 1U) ? static_cast<int8_t>(dt.hour) : -1;
+        t.rtc_min   = (rtc_->status() >= 1U) ? static_cast<int8_t>(dt.minute) : -1;
+        t.rtc_sec   = (rtc_->status() >= 1U) ? static_cast<int8_t>(dt.second) : -1;
+        t.rtc_stat  = rtc_->status();
+    } else {
+        t.rtc_hour = -1;
+        t.rtc_min  = -1;
+        t.rtc_sec  = -1;
+    }
+
+    t.ign_060_word = static_cast<uint16_t>((static_cast<uint16_t>(key060_[0]) << 8) | key060_[1]);
+    t.ign_140_byte = ign140_;
+    t.battery_mv   = batteryMv_;
+    if (powerMode_ == ICM_PWR_SLEEP_OFF && keyOutStartMs_ > 0U) {
+        uint32_t el = (nowMs - keyOutStartMs_) / 1000UL;
+        t.key_out_rem_sec = (el >= 30UL) ? 0U : static_cast<uint8_t>(30UL - el);
+    } else {
+        t.key_out_rem_sec = 30U;
+    }
+    t.dtc_count = static_cast<uint8_t>(min<uint16_t>(255U,
+                        (c1Ok ? pbusTelem_.pbus_dtc_count : 0U) + scanner_.lastDtcCount()));
+
+    uint16_t sb = 0U;
+    if (lowFuel_)                                     sb |= ICM_TEL_LOW_FUEL;
+    if (haveCim091_ ? driverBrake091_ : brake380_)    sb |= ICM_TEL_BRAKE;
+    if (leftLampOn)                                   sb |= ICM_TEL_LEFT_BLINK;
+    if (rightLampOn)                                  sb |= ICM_TEL_RIGHT_BLINK;
+    if (comfortDir_ != 0U)                            sb |= ICM_TEL_COMFORT_BLINK;
+    if (nightPanelOn_)                                sb |= ICM_TEL_NIGHT_PANEL;
+    if (chmslStrobeActive_)                           sb |= ICM_TEL_CHMSL_ACT;
+    if (chmslStrobeActive_ ? ((chmslLastStep_ & 1U) == 0U) : ((sb & ICM_TEL_BRAKE) != 0U)) {
+        sb |= ICM_TEL_CHMSL_ON;
+    }
+    if (ibusMil_ || (pbusDataFresh && pbusTelem_.mil_on)) sb |= ICM_TEL_MIL_ON;
+    if (headlights370On_)                             sb |= ICM_TEL_HEADLIGHTS_ON;
+    if (powerMode_ == ICM_PWR_SLEEP_OFF && t.rpm == 0U) sb |= ICM_TEL_TURTLE_ACTIVE;
+    if (sidSleeping_)                                 sb |= ICM_TEL_SID_SLEEPING;
+    if (powerMode_ >= ICM_PWR_IGN_ON)                 sb |= ICM_TEL_IGN_ON;
+    if (isMarried())                                  sb |= ICM_TEL_MARRIED_045;
+    if ((ibusOk && have210_) ? (espInd210_ == 1U) : espOffActiveOnBus_) sb |= ICM_TEL_ESP_OFF_ACTIVE;
+    if (serviceResetAck_)                             sb |= ICM_TEL_SERVICE_ACK;
+    t.status_bits = sb;
+
+    t.total_drops = (ibus_ ? ibus_->dropCount() : 0UL) +
+                    (pbusFresh ? pbusTelem_.pbus_drops : 0UL) +
+                    router_->uartDrops() + router_->seqDrops();
+    t.boost_psi_x10 = pbusDataFresh ? pbusTelem_.boost_psi_x10 : 0;
+    t.crank_status  = pbusFresh ? pbusTelem_.crank_status : 0U;
+
+    const bool revFrom370 = ibusOk && haveUec370_ && ((rawUec370_[0] & 0x08U) != 0U);
+    const bool revFrom230 = (t.gear_prndm == 2U) || (ibusOk && ibusGear230_ == 2U);
+    const bool iatValid   = pbusDataFresh && ((pbusTelem_.ext_flags & ICM_EXT_IAT_VALID) != 0U);
+    const bool scanBusy   = scanner_.isBusy() || (pbusFresh && ((pbusTelem_.ext_flags & ICM_EXT_SCAN_BUSY) != 0U));
+    t.iat_c     = iatValid ? pbusTelem_.iat_c : -99;
+    t.ext_flags = ((revFrom370 || revFrom230) ? ICM_EXT_REVERSE_ACTIVE : 0U) |
+                  (iatValid ? ICM_EXT_IAT_VALID : 0U) |
+                  (scanBusy ? ICM_EXT_SCAN_BUSY : 0U);
+    t.telltale_bits = telltales;
+
+    router_->send(ICM_NODE_S3_MASTER, ICM_MSG_TELEM_FULL, ICM_FLAG_HIGH_PRIO, &t, sizeof(t));
+}
+
+void Icm2Emulator::emitLogFlush(uint8_t reason) {
+    if (!router_) return;
+    IcmLogFlushPayload f{ reason, 0U };
+    router_->send(ICM_NODE_S3_MASTER, ICM_MSG_LOG_FLUSH, ICM_FLAG_HIGH_PRIO, &f, sizeof(f));
+}
+
+void Icm2Emulator::updateUnifiedBlinkPhase(uint8_t dir211, bool phaseOn, uint16_t halfMs, uint32_t nowMs) {
+    const bool prevSession = blinkSessionActive_;
+    const bool prevPhase   = blinkPhaseOn_;
+
+    if (dir211 == 0xFCU || dir211 == 0xA8U || dir211 == 0x54U) {
+        blinkSessionActive_ = true;
+        blinkPhaseOn_       = phaseOn;
+        blinkDir_           = (dir211 == 0xFCU) ? 3U : ((dir211 == 0xA8U) ? 1U : 2U);
+        const uint32_t span = static_cast<uint32_t>(halfMs > 0U ? halfMs : 330U) * 2UL + 220UL;
+        blinkSessionExpMs_  = nowMs + span;
+    } else {
+        blinkPhaseOn_ = false;
+        if (blinkSessionActive_) {
+            const uint32_t span = static_cast<uint32_t>(halfMs > 0U ? halfMs : 330U) + 180UL;
+            blinkSessionExpMs_  = nowMs + span;
+            // End immediately if comfort finished and stalk/hazard are idle? Keep short grace for next BCM pulse
+        }
+    }
+
+    if (blinkSessionActive_ != prevSession || blinkPhaseOn_ != prevPhase) {
+        syncExtra300(nowMs, false);
+        syncExtra370(nowMs, false);
+        syncUnified091(nowMs, false);
+    }
+}
+
+void Icm2Emulator::sendComfort211(uint8_t dir, bool phaseOn, uint32_t nowMs) {
+    if (!ibus_ || !busAwake_ || diag_.isCommMuted28()) return;
+    uint8_t f211[4] = { 0x00U, 0x00U, 0x00U, last211B3_ };
+    if (phaseOn) {
+        f211[2] = (dir == 1U) ? 0xA8U : 0x54U;
+    }
+    ibus_->transmit(0x211U, f211, 4U, true);
+
+    if (phaseOn) {
+        leftBlink211_    = (dir == 1U);
+        rightBlink211_   = (dir == 2U);
+        blink211UntilMs_ = nowMs + last211HalfMs_;
+        if (chime_) {
+            chime_->trigger(ICM_CHIME_BLINK_CLICK, last211HalfMs_, f211[2], f211[3]);
+        }
+    } else {
+        leftBlink211_    = false;
+        rightBlink211_   = false;
+        blink211UntilMs_ = nowMs;
+    }
+    forceTelemEmit_ = true;
+}
+
+void Icm2Emulator::handleBlink211(const uint8_t* data, uint8_t dlc, uint32_t nowMs) {
+    (void)dlc;
+    const uint8_t  b2     = data[2];
+    const uint8_t  b3     = data[3];
+    const uint16_t rawDur = static_cast<uint16_t>((b3 >> 1) * 10U);
+    const uint16_t halfMs = (rawDur >= 200U && rawDur <= 600U) ? rawDur : 330U;
+
+    if (b3 >= 0x28U && b3 <= 0x78U) {
+        last211B3_     = b3;
+        last211HalfMs_ = halfMs;
+    }
+
+    if (b2 == 0xFCU) {
+        // Hazards activated -> cancel comfort blinkers cleanly and immediately
+        hazard211Active_ = true;
+        if (comfortDir_ != 0U) {
+            comfortDir_       = 0U;
+            comfortPhaseOn_   = false;
+            comfortPulsesRem_ = 0U;
+        }
+        leftBlink211_    = true;
+        rightBlink211_   = true;
+        blink211UntilMs_ = nowMs + halfMs;
+        last211OnEdgeMs_ = nowMs;
+        forceTelemEmit_  = true;
+        if (chime_) {
+            chime_->trigger(ICM_CHIME_BLINK_CLICK, halfMs, b2, b3);
+        }
+        updateUnifiedBlinkPhase(b2, true, halfMs, nowMs);
+        return;
+    }
+
+    hazard211Active_ = false;
+
+    if (b2 == 0xA8U || b2 == 0x54U) {
+        const uint8_t rxDir = (b2 == 0xA8U) ? 1U : 2U;
+        if (stalkPressDir_ == rxDir && stalkBcmBlinks_ < 250U) {
+            stalkBcmBlinks_++;
+        }
+        if (comfortDir_ != 0U && comfortDir_ != rxDir) {
+            comfortDir_       = 0U;
+            comfortPhaseOn_   = false;
+            comfortPulsesRem_ = 0U;
+        }
+        leftBlink211_    = (rxDir == 1U);
+        rightBlink211_   = (rxDir == 2U);
+        blink211UntilMs_ = nowMs + halfMs;
+        last211OnEdgeMs_ = nowMs;
+        forceTelemEmit_  = true;
+        if (chime_) {
+            chime_->trigger(ICM_CHIME_BLINK_CLICK, halfMs, b2, b3);
+        }
+        updateUnifiedBlinkPhase(b2, true, halfMs, nowMs);
+    } else {
+        leftBlink211_     = false;
+        rightBlink211_    = false;
+        blink211UntilMs_  = nowMs;
+        last211OffEdgeMs_ = nowMs;
+        forceTelemEmit_   = true;
+        updateUnifiedBlinkPhase(0x00U, false, halfMs, nowMs);
+    }
+    forceTelemEmit_ = true;
+}
+
+void Icm2Emulator::handleStalk290(const uint8_t* data, uint8_t dlc, uint32_t nowMs) {
+    (void)dlc;
+    const bool newLeft  = (data[4] & 0x40U) != 0U;
+    const bool newRight = (data[4] & 0x80U) != 0U;
+    leftStalk_  = newLeft;
+    rightStalk_ = newRight;
+
+    const uint8_t newDir = (newLeft && !newRight) ? 1U : ((newRight && !newLeft) ? 2U : 0U);
+    const uint8_t prevDir = stalkPressDir_;
+
+    if (newDir != 0U && prevDir == 0U) {
+        stalkPressDir_     = newDir;
+        stalkPressStartMs_ = nowMs;
+        stalkBcmBlinks_    = 0U;
+        suppressTapArm_    = false;
+
+        if (comfortDir_ != 0U) {
+            if (newDir != comfortDir_) {
+                // Opposite turn stalk tapped -> immediate clean cancel
+                if (comfortPhaseOn_) {
+                    sendComfort211(comfortDir_, false, nowMs);
+                }
+                comfortDir_       = 0U;
+                comfortPhaseOn_   = false;
+                comfortPulsesRem_ = 0U;
+                suppressTapArm_   = true;
+                updateUnifiedBlinkPhase(0x00U, false, last211HalfMs_, nowMs);
+                forceTelemEmit_   = true;
+            } else {
+                // Same stalk re-engaged -> yield cleanly back to BCM
+                comfortDir_       = 0U;
+                comfortPhaseOn_   = false;
+                comfortPulsesRem_ = 0U;
+                forceTelemEmit_   = true;
+            }
+        }
+    } else if (newDir != 0U && prevDir != 0U && newDir != prevDir) {
+        // Direct switch between L and R without center dwell
+        if (comfortDir_ != 0U && newDir != comfortDir_) {
+            if (comfortPhaseOn_) {
+                sendComfort211(comfortDir_, false, nowMs);
+            }
+            comfortDir_       = 0U;
+            comfortPhaseOn_   = false;
+            comfortPulsesRem_ = 0U;
+            updateUnifiedBlinkPhase(0x00U, false, last211HalfMs_, nowMs);
+            forceTelemEmit_   = true;
+        }
+        stalkPressDir_     = newDir;
+        stalkPressStartMs_ = nowMs;
+        stalkBcmBlinks_    = 0U;
+        suppressTapArm_    = false;
+    } else if (newDir == 0U && prevDir != 0U) {
+        const uint32_t heldMs = nowMs - stalkPressStartMs_;
+        if (!flashSafeMode_ &&
+            (specialFlags_ & ICM_SPEC_COMFORT_BLINKERS) != 0U &&
+            busAwake_ && !diag_.isCommMuted28() &&
+            !suppressTapArm_ && !hazard211Active_ &&
+            heldMs <= COMFORT_TAP_MAX_MS &&
+            stalkBcmBlinks_ < COMFORT_TARGET_BLINKS) {
+            comfortDir_       = prevDir;
+            comfortPulsesRem_ = static_cast<uint8_t>(COMFORT_TARGET_BLINKS - stalkBcmBlinks_);
+
+            if (blinkSessionActive_ && blinkPhaseOn_ && blinkDir_ == prevDir) {
+                comfortPhaseOn_    = true;
+                const uint32_t tgt = last211OnEdgeMs_ + last211HalfMs_;
+                nextComfortEdgeMs_ = (static_cast<int32_t>(tgt - nowMs) > 20) ? tgt : (nowMs + 20UL);
+            } else if (!blinkPhaseOn_ && last211OffEdgeMs_ != 0U &&
+                       (nowMs - last211OffEdgeMs_) < (last211HalfMs_ + 150UL) &&
+                       blinkDir_ == prevDir) {
+                comfortPhaseOn_    = false;
+                const uint32_t tgt = last211OffEdgeMs_ + last211HalfMs_;
+                nextComfortEdgeMs_ = (static_cast<int32_t>(tgt - nowMs) > 20) ? tgt : (nowMs + 20UL);
+            } else {
+                comfortPulsesRem_--;
+                comfortPhaseOn_    = true;
+                nextComfortEdgeMs_ = nowMs + last211HalfMs_;
+                sendComfort211(comfortDir_, true, nowMs);
+                updateUnifiedBlinkPhase((comfortDir_ == 1U) ? 0xA8U : 0x54U, true, last211HalfMs_, nowMs);
+            }
+            forceTelemEmit_ = true;
+        }
+        stalkPressDir_  = 0U;
+        stalkBcmBlinks_ = 0U;
+        suppressTapArm_ = false;
+    }
+}
+
+void Icm2Emulator::syncExtra300(uint32_t nowMs, bool fromRx300) {
+    (void)nowMs;
+    if (!ibus_ || !haveBcm300_ || diag_.isCommMuted28()) return;
+
+    const bool masterEn = busAwake_ && !flashSafeMode_ && ((specialFlags_ & ICM_SPEC_EXTRA_MASTER) != 0U) && blinkSessionActive_;
+    uint8_t wantMask = 0U;
+    if (masterEn && (specialFlags_ & ICM_SPEC_EXTRA_FRONT_FOG) != 0U && (rawBcm300_[0] & 0x08U) == 0U) {
+        wantMask |= 0x08U;
+    }
+    if (masterEn && (specialFlags_ & ICM_SPEC_EXTRA_REAR_FOG) != 0U && (rawBcm300_[0] & 0x10U) == 0U) {
+        wantMask |= 0x10U;
+    }
+
+    if (wantMask != 0U) {
+        const bool wantOn = blinkPhaseOn_;
+        if (wantOn) {
+            if (!ovr300Active_ || !lastOvr300On_ || fromRx300) {
+                uint8_t tx[2] = { static_cast<uint8_t>(rawBcm300_[0] | wantMask), rawBcm300_[1] };
+                ibus_->transmit(0x300U, tx, 2U, true);
+                ovr300Active_ = true;
+                lastOvr300On_ = true;
+            }
+        } else if (ovr300Active_ && lastOvr300On_) {
+            ibus_->transmit(0x300U, rawBcm300_, 2U, true);
+            ovr300Active_ = false;
+            lastOvr300On_ = false;
+        }
+    } else if (ovr300Active_) {
+        ibus_->transmit(0x300U, rawBcm300_, 2U, true);
+        ovr300Active_ = false;
+        lastOvr300On_ = false;
+    }
+}
+
+void Icm2Emulator::syncExtra370(uint32_t nowMs, bool fromRx370) {
+    (void)nowMs;
+    if (!ibus_ || !haveUec370_ || diag_.isCommMuted28()) return;
+
+    const bool masterEn = busAwake_ && !flashSafeMode_ && ((specialFlags_ & ICM_SPEC_EXTRA_MASTER) != 0U) && blinkSessionActive_;
+    const bool wantRev  = masterEn && ((specialFlags_ & ICM_SPEC_EXTRA_REAR_REVERSE) != 0U) &&
+                          ((rawUec370_[0] & 0x08U) == 0U);
+
+    if (wantRev) {
+        const bool wantOn = blinkPhaseOn_;
+        if (wantOn) {
+            if (!ovr370Active_ || !lastOvr370On_ || fromRx370) {
+                uint8_t tx[4] = {};
+                memcpy(tx, rawUec370_, rawUec370Dlc_);
+                tx[0] |= 0x08U;
+                ibus_->transmit(0x370U, tx, rawUec370Dlc_, true);
+                ovr370Active_ = true;
+                lastOvr370On_ = true;
+            }
+        } else if (ovr370Active_ && lastOvr370On_) {
+            ibus_->transmit(0x370U, rawUec370_, rawUec370Dlc_, true);
+            ovr370Active_ = false;
+            lastOvr370On_ = false;
+        }
+    } else if (ovr370Active_) {
+        ibus_->transmit(0x370U, rawUec370_, rawUec370Dlc_, true);
+        ovr370Active_ = false;
+        lastOvr370On_ = false;
+    }
+}
+
+void Icm2Emulator::syncUnified091(uint32_t nowMs, bool fromRx091) {
+    if (!ibus_ || !haveCim091_ || diag_.isCommMuted28()) return;
+
+    if (!busAwake_ || flashSafeMode_) {
+        chmslStrobeActive_ = false;
+        chmslLastStep_     = 0xFFU;
+        if (ovr091Active_) {
+            uint8_t tx[4] = {};
+            memcpy(tx, rawCim091_, 4U);
+            tx[1] &= static_cast<uint8_t>(~0x80U);
+            ibus_->transmit(0x091U, tx, 4U, true);
+            ovr091Active_ = false;
+            lastOvr091On_ = false;
+        }
+        return;
+    }
+
+    if (driverBrake091_) {
+        // Real brake pedal pressed: CHMSL 3-blink only (never fight real pedal with EXTRA brake)
+        if (chmslStrobeActive_) {
+            const uint32_t step = (nowMs - chmslStartMs_) / CHMSL_3BLINK_PULSE_MS;
+            if (step < 6UL) {
+                const bool wantOn = ((step & 1UL) == 0UL);
+                const bool needTx = (step != chmslLastStep_) || (fromRx091 && !wantOn);
+                chmslLastStep_ = static_cast<uint8_t>(step);
+                if (needTx) {
+                    uint8_t tx[4] = {};
+                    memcpy(tx, rawCim091_, 4U);
+                    tx[1] = wantOn ? static_cast<uint8_t>(tx[1] | 0x80U)
+                                   : static_cast<uint8_t>(tx[1] & static_cast<uint8_t>(~0x80U));
+                    ibus_->transmit(0x091U, tx, 4U, true);
+                    ovr091Active_   = !wantOn;
+                    lastOvr091On_   = wantOn;
+                    forceTelemEmit_ = true;
+                }
+                return;
+            }
+            chmslStrobeActive_ = false;
+            chmslLastStep_     = 0xFFU;
+            uint8_t tx[4] = {};
+            memcpy(tx, rawCim091_, 4U);
+            tx[1] |= 0x80U;
+            ibus_->transmit(0x091U, tx, 4U, true);
+            ovr091Active_   = false;
+            lastOvr091On_   = true;
+            forceTelemEmit_ = true;
+            return;
+        }
+        if (ovr091Active_) {
+            uint8_t tx[4] = {};
+            memcpy(tx, rawCim091_, 4U);
+            tx[1] |= 0x80U;
+            ibus_->transmit(0x091U, tx, 4U, true);
+            ovr091Active_ = false;
+            lastOvr091On_ = true;
+        }
+        return;
+    }
+
+    // Driver NOT pressing brake pedal
+    chmslStrobeActive_ = false;
+    chmslLastStep_     = 0xFFU;
+
+    const bool masterEn       = ((specialFlags_ & ICM_SPEC_EXTRA_MASTER) != 0U) && blinkSessionActive_;
+    const bool wantExtraBrake = masterEn && ((specialFlags_ & ICM_SPEC_EXTRA_REAR_BRAKE) != 0U);
+
+    if (wantExtraBrake) {
+        const bool wantOn = blinkPhaseOn_;
+        if (wantOn) {
+            if (!ovr091Active_ || !lastOvr091On_ || fromRx091) {
+                uint8_t tx[4] = {};
+                memcpy(tx, rawCim091_, 4U);
+                tx[1] |= 0x80U;
+                ibus_->transmit(0x091U, tx, 4U, true);
+                ovr091Active_ = true;
+                lastOvr091On_ = true;
+            }
+        } else if (ovr091Active_ && lastOvr091On_) {
+            uint8_t tx[4] = {};
+            memcpy(tx, rawCim091_, 4U);
+            tx[1] &= static_cast<uint8_t>(~0x80U);
+            ibus_->transmit(0x091U, tx, 4U, true);
+            ovr091Active_ = false;
+            lastOvr091On_ = false;
+        }
+    } else if (ovr091Active_) {
+        uint8_t tx[4] = {};
+        memcpy(tx, rawCim091_, 4U);
+        tx[1] &= static_cast<uint8_t>(~0x80U);
+        ibus_->transmit(0x091U, tx, 4U, true);
+        ovr091Active_ = false;
+        lastOvr091On_ = false;
+    }
+}
+
+void Icm2Emulator::releaseAllLightingOverrides(uint32_t nowMs) {
+    (void)nowMs;
+    comfortDir_         = 0U;
+    comfortPhaseOn_     = false;
+    comfortPulsesRem_   = 0U;
+    blinkSessionActive_ = false;
+    blinkPhaseOn_       = false;
+    blinkDir_           = 0U;
+    chmslStrobeActive_  = false;
+    chmslLastStep_      = 0xFFU;
+    if (ibus_ && busAwake_ && !diag_.isCommMuted28()) {
+        if (ovr300Active_ && haveBcm300_) ibus_->transmit(0x300U, rawBcm300_, 2U, true);
+        if (ovr370Active_ && haveUec370_) ibus_->transmit(0x370U, rawUec370_, rawUec370Dlc_, true);
+        if (ovr091Active_ && haveCim091_) {
+            uint8_t tx[4] = {};
+            memcpy(tx, rawCim091_, 4U);
+            if (!driverBrake091_) tx[1] &= static_cast<uint8_t>(~0x80U);
+            ibus_->transmit(0x091U, tx, 4U, true);
+        }
+    }
+    ovr300Active_ = lastOvr300On_ = false;
+    ovr370Active_ = lastOvr370On_ = false;
+    ovr091Active_ = lastOvr091On_ = false;
+}
+
+void Icm2Emulator::serviceComfortAndLighting(uint32_t nowMs) {
+    // 1. Stop-and-go CHMSL re-arm cooldown (~6s off brake OR > 5 mph)
+    if (!driverBrake091_ && !chmslArmed_) {
+        const bool pbusFresh = (lastPbusTelemMs_ > 0U) && ((nowMs - lastPbusTelemMs_) <= 2500UL) && (pbusTelem_.pbus_ok != 0U);
+        const uint16_t speedKph10 = pbusFresh ? pbusTelem_.speed_kph10 : ibusSpeedKph10_;
+        const bool timeOk  = (brakeReleasedMs_ != 0U) && ((nowMs - brakeReleasedMs_) >= CHMSL_REARM_OFF_BRAKE_MS);
+        const bool speedOk = (speedKph10 > CHMSL_REARM_SPEED_KPH10);
+        if (timeOk || speedOk) {
+            chmslArmed_ = true;
+        }
+    }
+
+    if (!isFullBusMode() || !busAwake_ || flashSafeMode_ || diag_.isCommMuted28()) {
+        if (comfortDir_ != 0U || blinkSessionActive_ || chmslStrobeActive_ || ovr300Active_ || ovr370Active_ || ovr091Active_) {
+            releaseAllLightingOverrides(nowMs);
+        }
+        return;
+    }
+
+    // 2. Comfort blinkers state machine (operational 0x211)
+    if (comfortDir_ != 0U) {
+        if ((specialFlags_ & ICM_SPEC_COMFORT_BLINKERS) == 0U || hazard211Active_) {
+            if (comfortPhaseOn_) {
+                sendComfort211(comfortDir_, false, nowMs);
+            }
+            comfortDir_       = 0U;
+            comfortPhaseOn_   = false;
+            comfortPulsesRem_ = 0U;
+            updateUnifiedBlinkPhase(0x00U, false, last211HalfMs_, nowMs);
+            forceTelemEmit_   = true;
+        } else if (static_cast<int32_t>(nowMs - nextComfortEdgeMs_) >= 0) {
+            if (comfortPhaseOn_) {
+                comfortPhaseOn_ = false;
+                sendComfort211(comfortDir_, false, nowMs);
+                updateUnifiedBlinkPhase(0x00U, false, last211HalfMs_, nowMs);
+                if (comfortPulsesRem_ == 0U) {
+                    comfortDir_     = 0U;
+                    forceTelemEmit_ = true;
+                } else {
+                    nextComfortEdgeMs_ = nowMs + last211HalfMs_;
+                }
+            } else {
+                if (comfortPulsesRem_ > 0U) {
+                    comfortPulsesRem_--;
+                    comfortPhaseOn_    = true;
+                    nextComfortEdgeMs_ = nowMs + last211HalfMs_;
+                    sendComfort211(comfortDir_, true, nowMs);
+                    updateUnifiedBlinkPhase((comfortDir_ == 1U) ? 0xA8U : 0x54U, true, last211HalfMs_, nowMs);
+                } else {
+                    comfortDir_     = 0U;
+                    forceTelemEmit_ = true;
+                }
+            }
+        }
+    }
+
+    // 3. Expire blink session cleanly when BCM/comfort stops transmitting 0x211
+    if (blinkSessionActive_ && comfortDir_ == 0U &&
+        static_cast<int32_t>(nowMs - blinkSessionExpMs_) >= 0) {
+        blinkSessionActive_ = false;
+        blinkPhaseOn_       = false;
+        blinkDir_           = 0U;
+        syncExtra300(nowMs, false);
+        syncExtra370(nowMs, false);
+        syncUnified091(nowMs, false);
+    }
+
+    // 4. Advance CHMSL 3-blink strobe steps (110 ms pulses)
+    if (chmslStrobeActive_) {
+        syncUnified091(nowMs, false);
+    }
+}
+
+void Icm2Emulator::tick(uint32_t nowMs) {
+    if (flashSafeMode_ && icm_elapsed_ms(nowMs, flashSafeLeaseMs_) > 3500UL) {
+        setFlashSafeActive(false, nowMs);
+    }
+    if (pendingFake045_ && static_cast<int32_t>(nowMs - pendingFake045DueMs_) >= 0) {
+        pendingFake045_ = false;
+        if (debugMode_ == ICM_DBG_ON_FAKE) {
+            transmitFake045Now(nowMs);
+        }
+    }
+    diag_.tick(nowMs);
+    scanner_.tick(nowMs);
+    if (chime_) {
+        chime_->tick(nowMs);
+    }
+    updatePowerState(nowMs);
+    serviceComfortAndLighting(nowMs);
+    servicePeriodicIcm2Tx(nowMs);
+    if ((nowMs - lastMarriageSyncMs_) >= 2000UL) {
+        lastMarriageSyncMs_ = nowMs;
+        broadcastMarriageSync(ICM_MAR_ACT_STATUS);
+        if (fakeCodeA_ != 0U || fakeCodeB_ != 0U) {
+            broadcastFakeCodesSync();
+        }
+    }
+    emitPowerState(nowMs);
+    emitTelemFull(nowMs);
+}

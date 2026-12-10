@@ -1,0 +1,24 @@
+# Proprietary ROM / PCMCIA dumps (users supply their own legally obtained files on SD)
+*.bin
+*.gbf
+*.rom
+*.img
+
+# Personal / vehicle logs & CSV dumps
+/logs/
+logs/
+*.csv
+
+# Build & IDE artifacts
+build/
+.arduino/
+*.elf
+*.hex
+*.map
+*.o
+*.d
+
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini

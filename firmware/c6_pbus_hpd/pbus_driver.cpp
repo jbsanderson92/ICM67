@@ -1,0 +1,1394 @@
+#include "pbus_driver.h"
+#include <math.h>
+#include <string.h>
+
+namespace {
+const GocanNodeDef kPBusGocanNodes[] = {
+    { "ECM", 0x7E0U, 0x7E8U, 0x5E8U },
+    { "TCM", 0x7E1U, 0x7E9U, 0x5E9U },
+    { "ESP", 0x243U, 0x643U, 0x543U },
+    { "CIM", 0x241U, 0x641U, 0x541U }
+};
+
+int16_t decodeT8BoostMeter301Byte1(uint8_t b1) {
+    // Inverse piecewise map of B207r BoostMeterCal in 0.1 PSI units:
+    // 0..48 -> -2.9..0.0 PSI, 48..199 -> 0.0..+14.5 PSI, 199..255 -> +14.5..+20.3 PSI
+    float psi = 0.0f;
+    if (b1 <= 48U) {
+        psi = -2.9f + (static_cast<float>(b1) * (2.9f / 48.0f));
+    } else if (b1 <= 199U) {
+        psi = static_cast<float>(b1 - 48U) * (14.5f / 151.0f);
+    } else {
+        psi = 14.5f + (static_cast<float>(b1 - 199U) * (5.8f / 56.0f));
+    }
+    return static_cast<int16_t>(lroundf(psi * 10.0f));
+}
+} // namespace
+
+bool PBusDriver::diagCanTxCb(uint16_t canId, const uint8_t data[8], uint8_t dlc, void* ctx) {
+    PBusDriver* self = static_cast<PBusDriver*>(ctx);
+    return self ? self->transmit(canId, data, dlc, true) : false;
+}
+
+void PBusDriver::obusEventCb(const IcmObusEventPayload& evt, void* ctx) {
+    PBusDriver* self = static_cast<PBusDriver*>(ctx);
+    if (self && self->router_) {
+        self->router_->send(ICM_NODE_S3_MASTER, ICM_MSG_OBUS_EVENT, ICM_FLAG_HIGH_PRIO, &evt, sizeof(evt));
+    }
+}
+
+void PBusDriver::marriageSyncCb(const IcmMarriageSyncPayload& syncEvt, void* ctx) {
+    PBusDriver* self = static_cast<PBusDriver*>(ctx);
+    if (!self) return;
+    if (syncEvt.action == ICM_MAR_ACT_VIRGINIZE) {
+        self->marMarried_ = false;
+        self->marCodeA_   = 0U;
+        self->marCodeB_   = 0U;
+        self->diag_.clearMarriageTokens();
+        self->saveMarriageNvs(true);
+    } else if (syncEvt.action == ICM_MAR_ACT_SET_VIN) {
+        strncpy(self->marVin_, syncEvt.vin, 17);
+        self->marVin_[17] = '\0';
+        self->saveMarriageNvs(true);
+    }
+    if (self->router_) {
+        self->router_->send(ICM_NODE_BROADCAST, ICM_MSG_MARRIAGE_SYNC, ICM_FLAG_HIGH_PRIO, &syncEvt, sizeof(syncEvt));
+    }
+}
+
+void PBusDriver::didChangedCb(void* ctx) {
+    PBusDriver* self = static_cast<PBusDriver*>(ctx);
+    if (self) {
+        self->saveMarriageNvs(true);
+    }
+}
+
+bool PBusDriver::installTwaiDriver(bool listenOnly) {
+    digitalWrite(PIN_C6_1_PBUS_TX, HIGH);
+    pinMode(PIN_C6_1_PBUS_TX, OUTPUT);
+    pinMode(PIN_C6_1_PBUS_RX, INPUT_PULLUP);
+
+    twai_general_config_t g = TWAI_GENERAL_CONFIG_DEFAULT(
+        static_cast<gpio_num_t>(PIN_C6_1_PBUS_TX),
+        static_cast<gpio_num_t>(PIN_C6_1_PBUS_RX),
+        listenOnly ? TWAI_MODE_LISTEN_ONLY : TWAI_MODE_NORMAL);
+    g.rx_queue_len = 256;
+    g.tx_queue_len = 32;
+
+    twai_timing_config_t t = TWAI_TIMING_CONFIG_500KBITS();
+#if SOC_TWAI_CLK_SUPPORT_XTAL
+    t.clk_src = TWAI_CLK_SRC_XTAL;
+#endif
+    twai_filter_config_t f = TWAI_FILTER_CONFIG_ACCEPT_ALL();
+    if (twai_driver_install(&g, &t, &f) != ESP_OK) {
+        twaiReady_  = false;
+        listenOnly_ = listenOnly;
+        return false;
+    }
+    twaiReady_  = (twai_start() == ESP_OK);
+    listenOnly_ = listenOnly;
+    busOff_     = false;
+    twaiState_  = twaiReady_ ? static_cast<uint8_t>(TWAI_STATE_RUNNING) : 0xFFU;
+    return twaiReady_;
+}
+
+void PBusDriver::setListenOnly(bool listenOnly) {
+    if (twaiReady_ && listenOnly == listenOnly_) {
+        return;
+    }
+    if (twaiReady_) {
+        twai_stop();
+        twai_driver_uninstall();
+        twaiReady_ = false;
+    }
+    installTwaiDriver(listenOnly);
+}
+
+void PBusDriver::loadBusModeNvs() {
+    debugMode_  = DEFAULT_DEBUG_BUS_MODE;
+    busTxFlags_ = DEFAULT_BUS_TX_FLAGS;
+    if (prefs_.begin("icm2_p1", true)) {
+        debugMode_  = prefs_.getUChar("dbg", DEFAULT_DEBUG_BUS_MODE);
+        busTxFlags_ = prefs_.getUChar("txf", DEFAULT_BUS_TX_FLAGS);
+        prefs_.end();
+    }
+    if (debugMode_ > ICM_DBG_MODE_MAX) debugMode_ = DEFAULT_DEBUG_BUS_MODE;
+    busTxFlags_ &= 0x7FU;
+}
+
+void PBusDriver::saveBusModeNvs() {
+    if (prefs_.begin("icm2_p1", false)) {
+        prefs_.putUChar("dbg", debugMode_);
+        prefs_.putUChar("txf", busTxFlags_);
+        prefs_.end();
+    }
+}
+
+namespace {
+struct PersistedPbusMarriageV1 {
+    uint32_t            magic;
+    uint8_t             married;
+    uint16_t            codeA;
+    uint16_t            codeB;
+    char                vin[18];
+    IcmPersistedDiagDids dids;
+    uint8_t             crc8;
+};
+constexpr uint32_t kPbusMarMagic = 0x504D4152UL; // 'PMAR'
+PersistedPbusMarriageV1 s_lastSavedPbusMar{};
+} // namespace
+
+void PBusDriver::loadMarriageNvs() {
+    marMarried_ = (ICM2_DEFAULT_MARRIED != 0);
+    marCodeA_   = ICM2_MARRIAGE_SECRET;
+    marCodeB_   = ICM2_MARRIAGE_RESPONSE;
+    if (marMarried_ && marCodeA_ == 0U) {
+        marCodeA_ = 0xA55AU;
+    }
+    memset(marVin_, 0, sizeof(marVin_));
+    strncpy(marVin_, USER_VEHICLE_VIN, 17);
+    marVin_[17]  = '\0';
+    hasSavedMar_ = false;
+
+    if (prefs_.begin("icm2_p1", true)) {
+        PersistedPbusMarriageV1 m{};
+        const size_t n = prefs_.getBytes("mar_p1", &m, sizeof(m));
+        prefs_.end();
+        if (n == sizeof(PersistedPbusMarriageV1) && m.magic == kPbusMarMagic) {
+            const uint8_t crc = icm_crc8_j1850(reinterpret_cast<const uint8_t*>(&m), sizeof(m) - 1U);
+            if (crc == m.crc8) {
+                marMarried_ = (m.married != 0U) && (m.codeA != 0x0000U) && (m.codeA != 0xFFFFU);
+                marCodeA_   = marMarried_ ? m.codeA : 0U;
+                marCodeB_   = marMarried_ ? m.codeB : 0U;
+                m.vin[17]   = '\0';
+                if (strlen(m.vin) >= 11U) {
+                    strncpy(marVin_, m.vin, 17);
+                    marVin_[17] = '\0';
+                }
+                diag_.importDids(m.dids);
+                s_lastSavedPbusMar = m;
+                hasSavedMar_       = true;
+            }
+        }
+    }
+    diag_.setVin(marVin_);
+    syncDiagMarriageState();
+}
+
+void PBusDriver::syncDiagMarriageState() {
+    const bool isFake = (debugMode_ == ICM_DBG_ON_FAKE);
+    diag_.setFakeMarriedMode(isFake);
+    if (isFake) {
+        uint16_t effA = fakeCodeA_;
+        if (effA == 0x0000U || effA == 0xFFFFU) {
+            effA = (marMarried_ && marCodeA_ != 0x0000U && marCodeA_ != 0xFFFFU)
+                       ? marCodeA_
+                       : ((ICM2_MARRIAGE_SECRET != 0x0000U && ICM2_MARRIAGE_SECRET != 0xFFFFU)
+                              ? ICM2_MARRIAGE_SECRET
+                              : 0xA55AU);
+        }
+        uint16_t effB = fakeCodeB_;
+        if (effB == 0x0000U || effB == 0xFFFFU) {
+            effB = (marMarried_ && marCodeB_ != 0x0000U && marCodeB_ != 0xFFFFU) ? marCodeB_ : effA;
+        }
+        diag_.setMarriageState(true, effA, effB);
+    } else {
+        diag_.setMarriageState(marMarried_, marCodeA_, marCodeB_);
+    }
+}
+
+void PBusDriver::saveMarriageNvs(bool force) {
+    PersistedPbusMarriageV1 m{};
+    m.magic   = kPbusMarMagic;
+    m.married = marMarried_ ? 1U : 0U;
+    m.codeA   = marCodeA_;
+    m.codeB   = marCodeB_;
+    memcpy(m.vin, marVin_, 18);
+    diag_.exportDids(m.dids);
+    m.crc8    = icm_crc8_j1850(reinterpret_cast<const uint8_t*>(&m), sizeof(m) - 1U);
+
+    if (!force && hasSavedMar_ && memcmp(&m, &s_lastSavedPbusMar, sizeof(m)) == 0) {
+        return;
+    }
+    if (prefs_.begin("icm2_p1", false)) {
+        prefs_.putBytes("mar_p1", &m, sizeof(m));
+        prefs_.end();
+        s_lastSavedPbusMar = m;
+        hasSavedMar_       = true;
+    }
+}
+
+void PBusDriver::applyBusModeConfig(uint8_t dbgMode, uint8_t txFlags, uint32_t nowMs) {
+    if (dbgMode > ICM_DBG_MODE_MAX) dbgMode = ICM_DBG_ON_PASSIVE;
+    txFlags &= 0x7FU;
+    const bool changed = (dbgMode != debugMode_) || (txFlags != busTxFlags_);
+    debugMode_  = dbgMode;
+    busTxFlags_ = txFlags;
+    if (changed) {
+        saveBusModeNvs();
+    }
+
+    // Keep P-Bus TWAI in TWAI_MODE_NORMAL with strict software TX gating so user-initiated GoCAN works in all modes
+    if (debugMode_ != ICM_DBG_OFF && debugMode_ != ICM_DBG_ON_FAKE) {
+        stopCrankNow(nowMs, false);
+    }
+    if ((busTxFlags_ & ICM_BUSTX_T8_CARD7_POLL) == 0U) {
+        t8State_ = T8_POLL_IDLE;
+    }
+    setListenOnly(false);
+    const bool allowObus = (busTxFlags_ & ICM_BUSTX_VIRTUAL_OBUS) != 0U;
+    diag_.setPermissions(allowObus, allowObus);
+    syncDiagMarriageState();
+}
+
+bool PBusDriver::begin(IcmRouter* router) {
+    router_            = router;
+    rawStreamEnabled_  = false;
+    flashSafeMode_     = false;
+    rawStreamLeaseMs_  = 0;
+    haveCc2F0Shadow_   = false;
+    haveCc301Shadow_   = false;
+    haveCc320Shadow_   = false;
+    baroKpa_           = 101.3f;
+    passiveBoostPsiX10_= 0;
+    iatC_              = -99;
+    lastExtTesterMs_   = 0;
+    last301Ms_         = 0;
+    lastIatMs_         = 0;
+    uiBusModeFlags_    = 0U;
+    lastUiBusModeMs_   = 0U;
+    wasCard7PollAllowed_ = false;
+    t8State_           = T8_POLL_IDLE;
+    t8CurItem_         = T8_ITEM_IGN;
+    t8NextSlot_        = 0U;
+    t8ReqAddr_         = 0UL;
+    t8ReqLen_          = 0U;
+    t8ReqIsObd0E_      = false;
+    t8LastPollTxMs_    = 0U;
+    t8ReqStartMs_      = 0U;
+    t8IsoExpLen_       = 0U;
+    t8IsoRxLen_        = 0U;
+    t8IsoNextSeq_      = 1U;
+    t8TimeoutStreak_   = 0U;
+    t8ErrNotified_     = false;
+    memset(&t8Live_, 0, sizeof(t8Live_));
+    if (T8_ADDR_KNKDET_CNT == 0UL) t8Live_.flags |= ICM_T8_LIVE_KNK_UNCFG;
+    if (T8_ADDR_MISSF_CNT == 0UL)  t8Live_.flags |= ICM_T8_LIVE_MIS_UNCFG;
+    t8LiveDirty_       = false;
+    lastT8EmitMs_      = 0U;
+    batch_.bus_id      = ICM_BUS_PBUS;
+    batch_.count       = 0U;
+    twaiState_         = 0xFFU;
+    twaiBusErr_        = 0U;
+    prevHealthy_       = false;
+    for (uint8_t i = 0; i < 4U; i++) {
+        lastRxIds_[i] = 0xFFFFU;
+    }
+    telem_.coolant_c   = -99;
+    telem_.atf_c       = -99;
+    telem_.iat_c       = -99;
+    telem_.ext_flags   = 0U;
+    telem_.trans_warn  = 0U;
+    telem_.boost_psi_x10 = 0;
+    telem_.crank_status  = 0U;
+
+    specialFlags_              = 0U;
+    lastS3HbMs_                = 0U;
+    lastPowerStateMs_          = 0U;
+    last110ValidMs_            = 0U;
+    haveCim140_                = false;
+    lastCim140Ms_              = 0U;
+    crankCtr140_               = 0U;
+    crankActive_               = false;
+    requireStopBeforeNextHold_ = false;
+    forceTelemEmit_            = false;
+    crankStartMs_              = 0U;
+    lastCrankCmdMs_            = 0U;
+    crankHoldTtlMs_            = PUSH_START_CMD_TTL_MS;
+    crankCooldownUntilMs_      = 0U;
+    lastCrank140TxMs_          = 0U;
+    havePowerState_            = false;
+    synthActive_               = false;
+    synthBatchCount_           = ICM_CAN_BATCH_MAX_RECORDS;
+    synthIntervalMs_           = 20U;
+    synthSeq_                  = 0U;
+    synthEndMs_                = 0U;
+    synthLastTxMs_             = 0U;
+
+    // Recessive boot safety before twai_driver_install
+#ifdef PIN_OPT_C6_1_STARTER_RELAY
+    digitalWrite(PIN_OPT_C6_1_STARTER_RELAY, LOW);
+    pinMode(PIN_OPT_C6_1_STARTER_RELAY, OUTPUT);
+#endif
+    digitalWrite(PIN_C6_1_PBUS_TX, HIGH);
+    pinMode(PIN_C6_1_PBUS_TX, OUTPUT);
+    pinMode(PIN_C6_1_PBUS_RX, INPUT_PULLUP);
+
+    diag_.init(true, VIRTUAL_OBUS_NODE_MASK, diagCanTxCb, obusEventCb, this, marriageSyncCb);
+    diag_.setDidChangedCallback(didChangedCb);
+    loadMarriageNvs();
+    scanner_.init(ICM_BUS_PBUS, kPBusGocanNodes,
+                  sizeof(kPBusGocanNodes) / sizeof(kPBusGocanNodes[0]),
+                  diagCanTxCb, router_, this);
+
+    loadBusModeNvs();
+    const bool allowObus = (busTxFlags_ & ICM_BUSTX_VIRTUAL_OBUS) != 0U;
+    diag_.setPermissions(allowObus, allowObus);
+    syncDiagMarriageState();
+    return installTwaiDriver(false);
+}
+
+void PBusDriver::setRawCanStreamEnabled(bool en, uint32_t nowMs) {
+    rawStreamEnabled_ = en;
+    if (en) {
+        rawStreamLeaseMs_ = nowMs;
+    } else {
+        batch_.count = 0U;
+    }
+}
+
+void PBusDriver::setFlashSafeMode(bool en, uint32_t nowMs) {
+    if (en) {
+        flashSafeLeaseMs_ = nowMs;
+    }
+    if (en == flashSafeMode_) {
+        return;
+    }
+    flashSafeMode_ = en;
+    if (en) {
+        stopCrankNow(nowMs, false);
+        scanner_.abort();
+        synthActive_ = false;
+        t8State_     = T8_POLL_IDLE;
+        setListenOnly(false);
+        diag_.setPermissions(false, false);
+    } else {
+        const bool allowObus = (busTxFlags_ & ICM_BUSTX_VIRTUAL_OBUS) != 0U;
+        diag_.setPermissions(allowObus, allowObus);
+        syncDiagMarriageState();
+    }
+}
+
+bool PBusDriver::ensureTwaiRunning() {
+    if (!twaiReady_) return false;
+    twai_status_info_t st{};
+    if (twai_get_status_info(&st) != ESP_OK) {
+        return false;
+    }
+    if (st.state == TWAI_STATE_BUS_OFF) {
+        twai_initiate_recovery();
+        twai_get_status_info(&st);
+    } else if (st.state == TWAI_STATE_STOPPED) {
+        twai_start();
+        twai_get_status_info(&st);
+    }
+    twaiState_  = static_cast<uint8_t>(st.state);
+    twaiTxErr_  = (st.tx_error_counter > 255U) ? 255U : static_cast<uint8_t>(st.tx_error_counter);
+    twaiRxErr_  = (st.rx_error_counter > 255U) ? 255U : static_cast<uint8_t>(st.rx_error_counter);
+    twaiBusErr_ = st.bus_error_count;
+    busOff_     = (st.state == TWAI_STATE_BUS_OFF);
+    return (st.state == TWAI_STATE_RUNNING) && !busOff_;
+}
+
+void PBusDriver::emitCheckControlEdgeIfNeeded(uint16_t canId, const uint8_t* data, uint8_t dlc, uint32_t nowMs) {
+    if (!router_ || !data) return;
+    bool changed = false;
+    if (canId == 0x2F0U && dlc >= 3U) {
+        const uint8_t cur[3] = {
+            static_cast<uint8_t>(data[0] & 0x02U),
+            static_cast<uint8_t>(data[1] & 0x20U),
+            static_cast<uint8_t>(data[2] & 0x20U)
+        };
+        if (!haveCc2F0Shadow_ || memcmp(cur, lastCc2F0_, 3U) != 0) {
+            haveCc2F0Shadow_ = true;
+            memcpy(lastCc2F0_, cur, 3U);
+            changed = true;
+        }
+    } else if (canId == 0x301U && dlc >= 1U) {
+        if (!haveCc301Shadow_ || data[0] != lastCc301Byte0_) {
+            haveCc301Shadow_ = true;
+            lastCc301Byte0_  = data[0];
+            changed = true;
+        }
+    } else if (canId == 0x320U && dlc >= 4U) {
+        if (!haveCc320Shadow_ || (data[3] & 0x0FU) != (lastCc320Byte3_ & 0x0FU)) {
+            haveCc320Shadow_ = true;
+            lastCc320Byte3_  = data[3];
+            changed = true;
+        }
+    }
+    if (!changed) return;
+
+    IcmCanFramePayload f{};
+    f.bus_id      = ICM_BUS_PBUS;
+    f.frame_flags = ICM_CAN_FLAG_NONE;
+    f.can_id      = canId;
+    f.ts_ms       = nowMs;
+    f.dlc         = (dlc > 8U) ? 8U : dlc;
+    memcpy(f.data, data, f.dlc);
+    router_->send(ICM_NODE_S3_MASTER, ICM_MSG_CAN_FRAME, ICM_FLAG_NONE, &f, sizeof(f));
+}
+
+void PBusDriver::appendLogBatch(uint16_t canId, const uint8_t* data, uint8_t dlc, bool selfTx, uint32_t nowMs) {
+    if (!router_) return;
+    if (!rawStreamEnabled_) {
+        batch_.count = 0U;
+        if (!selfTx) {
+            emitCheckControlEdgeIfNeeded(canId, data, dlc, nowMs);
+        }
+        return;
+    }
+    if (batch_.count == 0U) {
+        batch_.bus_id     = ICM_BUS_PBUS;
+        batch_.base_ts_ms = nowMs;
+        batchStartMs_     = nowMs;
+    }
+    const uint32_t delta = nowMs - batch_.base_ts_ms;
+    IcmPackedCanRecord& rec = batch_.records[batch_.count++];
+    rec.dt_ms        = (delta > 0xFFFFUL) ? 0xFFFFU : static_cast<uint16_t>(delta);
+    const uint8_t n  = (dlc > 8U) ? 8U : dlc;
+    rec.id_dlc_flags = ICM_PACK_CAN_META(canId, n, selfTx);
+    memset(rec.data, 0, sizeof(rec.data));
+    if (n > 0U && data != nullptr) {
+        memcpy(rec.data, data, n);
+    }
+
+    const bool isDiagFrame = (canId >= 0x500U) || (canId <= 0x10FU) || (canId >= 0x240U && canId <= 0x25FU);
+    if (batch_.count >= ICM_CAN_BATCH_MAX_RECORDS || (flashSafeMode_ && isDiagFrame)) {
+        flushLogBatch();
+    }
+}
+
+void PBusDriver::flushLogBatch() {
+    if (!router_ || batch_.count == 0U) return;
+    const uint8_t payloadLen = static_cast<uint8_t>(6U + (batch_.count * sizeof(IcmPackedCanRecord)));
+    const uint8_t flags      = flashSafeMode_ ? ICM_FLAG_HIGH_PRIO : ICM_FLAG_NONE;
+    if (!router_->send(ICM_NODE_S3_MASTER, ICM_MSG_CAN_LOG_BATCH, flags, &batch_, payloadLen)) {
+        dropCount_ += batch_.count;
+    }
+    batch_.count = 0U;
+}
+
+void PBusDriver::decodePBusFrame(const twai_message_t& msg, uint32_t nowMs) {
+    const uint16_t id  = static_cast<uint16_t>(msg.identifier & 0x7FFU);
+    const uint8_t  dlc = (msg.data_length_code > 8U) ? 8U : msg.data_length_code;
+    const uint8_t* d   = msg.data;
+
+    // Back off background PID 0x0B MAP polling whenever an external OBD/Tech2 tester is on P-Bus
+    if (id == 0x7DFU || id == 0x7E0U || id == 0x7E1U || id == 0x101U || (id >= 0x240U && id <= 0x25FU)) {
+        lastExtTesterMs_ = nowMs;
+    }
+
+    if (!flashSafeMode_) {
+        if (diag_.handleRxFrame(id, d, dlc, nowMs)) {
+            return;
+        }
+        scanner_.onCanRx(id, d, dlc, nowMs);
+    }
+
+    switch (id) {
+        case 0x110U: // T8 RPM: 16-bit BE (b1<<8)|b2 when b0[7] valid (NO /4, never 0x280!)
+            if (dlc >= 3U && (d[0] & 0x80U)) {
+                telem_.rpm     = static_cast<uint16_t>((static_cast<uint16_t>(d[1]) << 8) | d[2]);
+                last110ValidMs_ = nowMs;
+                if (crankActive_ && telem_.rpm > PUSH_START_RPM_CUTOFF) {
+                    stopCrankNow(nowMs, true);
+                }
+            }
+            if (dlc >= 4U) {
+                telem_.throttle_pct = static_cast<uint8_t>((static_cast<uint16_t>(d[3]) * 100U) / 255U);
+            }
+            break;
+
+        case 0x120U: // T8 torque frame (not boost)
+            break;
+
+        case 0x140U: // CIM Ignition & Crank Auth (cache rolling counter/payload for PUSH START)
+            if (dlc == 8U) {
+                memcpy(rawCim140_, d, 8U);
+                haveCim140_   = true;
+                lastCim140Ms_ = nowMs;
+                crankCtr140_  = d[0] & 0x03U;
+#if PUSH_START_PBUS_CRANK_ENABLE
+                if (crankActive_) {
+                    sendCrank140Frame(true, nowMs);
+                }
+#endif
+            }
+            break;
+
+        case 0x280U: // ESP 4x 15-bit wheel speeds (average valid wheels -> 0.1 km/h)
+            if (dlc >= 8U) {
+                uint32_t sum = 0;
+                uint8_t  cnt = 0;
+                for (uint8_t i = 0; i < 4U; i++) {
+                    const uint8_t hi = d[i * 2U];
+                    const uint8_t lo = d[i * 2U + 1U];
+                    if (hi & 0x80U) {
+                        const uint16_t w = static_cast<uint16_t>((static_cast<uint16_t>(hi & 0x7FU) << 8) | lo);
+                        sum += w;
+                        cnt++;
+                    }
+                }
+                if (cnt > 0U) {
+                    telem_.speed_kph10 = static_cast<uint16_t>(sum / cnt);
+                }
+            }
+            break;
+
+        case 0x300U:
+            if (dlc >= 7U) {
+                telem_.fuel_raw_300 = d[6];
+            }
+            break;
+
+        case 0x301U:
+            // d[0] & 0x08U is W[10] "Tighten fuel filler cap." (not Check Engine MIL)
+            if (dlc >= 2U) {
+                passiveBoostPsiX10_ = decodeT8BoostMeter301Byte1(d[1]);
+                last301Ms_          = nowMs;
+            }
+            if (dlc >= 8U) {
+                // In.p_AirAmbient in B207r 0x301: 0.5 kPa/LSB in d[7] (fallback d[6] if d[7] == 0)
+                const uint8_t rawBaro = (d[7] != 0U) ? d[7] : d[6];
+                const float baro = static_cast<float>(rawBaro) * 0.5f;
+                if (baro >= 65.0f && baro <= 115.0f) {
+                    baroKpa_ = baro;
+                }
+            }
+            break;
+
+        case 0x7E8U: // Trionic 8 response: passive 0x41 0x0F IAT + Card-7-gated 0x7E0/$23 reply handler
+            if (dlc >= 4U && d[0] >= 0x03U && d[1] == 0x41U && d[2] == 0x0FU) {
+                iatC_      = static_cast<int16_t>(d[3]) - 40;
+                lastIatMs_ = nowMs;
+            }
+            if (t8State_ != T8_POLL_IDLE) {
+                handleT8CanReply7E8(d, dlc, nowMs);
+            }
+            break;
+
+        case 0x320U:
+            if (dlc >= 4U) {
+                telem_.trans_warn = (d[3] & 0x01U) ? 1U : 0U;
+            }
+            if (dlc >= 6U) {
+                telem_.gear_prndm = static_cast<uint8_t>((d[5] >> 2) & 0x3FU);
+            }
+            break;
+
+        case 0x380U:
+            if (dlc >= 8U) {
+                telem_.esp_flags = d[7];
+            }
+            break;
+
+        case 0x510U:
+            if (dlc >= 2U && d[1] > 0U && d[1] < 240U) {
+                telem_.coolant_c = static_cast<int16_t>(d[1]) - 40;
+            }
+            break;
+
+        case 0x518U:
+            if (dlc >= 2U && d[1] > 0U && d[1] < 240U) {
+                telem_.atf_c = static_cast<int16_t>(d[1]) - 40;
+            }
+            break;
+
+        default:
+            break;
+    }
+}
+
+void PBusDriver::poll(uint32_t nowMs) {
+    if (!twaiReady_) return;
+
+    if (rawStreamEnabled_ && icm_elapsed_ms(nowMs, rawStreamLeaseMs_) > 3500UL) {
+        rawStreamEnabled_ = false;
+        batch_.count      = 0U;
+    }
+    if (flashSafeMode_ && icm_elapsed_ms(nowMs, flashSafeLeaseMs_) > 3500UL) {
+        setFlashSafeMode(false, nowMs);
+    }
+
+    twai_message_t msg{};
+    while (twai_receive(&msg, 0) == ESP_OK) {
+        if (!msg.extd) {
+            rxFrames_++;
+            lastRxMs_ = nowMs;
+            const uint16_t id  = static_cast<uint16_t>(msg.identifier & 0x7FFU);
+            lastRxIds_[3] = lastRxIds_[2];
+            lastRxIds_[2] = lastRxIds_[1];
+            lastRxIds_[1] = lastRxIds_[0];
+            lastRxIds_[0] = id;
+            if (!prevHealthy_ && !busOff_) {
+                prevHealthy_    = true;
+                forceTelemEmit_ = true;
+            }
+            const uint8_t  dlc = (msg.data_length_code > 8U) ? 8U : msg.data_length_code;
+            appendLogBatch(id, msg.data, dlc, false, nowMs);
+            decodePBusFrame(msg, nowMs);
+        }
+    }
+
+    const uint32_t batchWaitMs = flashSafeMode_ ? 4UL : 15UL;
+    if (batch_.count > 0U && (nowMs - batchStartMs_) >= batchWaitMs) {
+        flushLogBatch();
+    }
+
+    if ((nowMs - lastStatusMs_) >= 100UL) {
+        lastStatusMs_ = nowMs;
+        twai_status_info_t st{};
+        if (twai_get_status_info(&st) == ESP_OK) {
+            const uint8_t prevState = twaiState_;
+            twaiState_  = static_cast<uint8_t>(st.state);
+            twaiTxErr_  = (st.tx_error_counter > 255U) ? 255U : static_cast<uint8_t>(st.tx_error_counter);
+            twaiRxErr_  = (st.rx_error_counter > 255U) ? 255U : static_cast<uint8_t>(st.rx_error_counter);
+            twaiBusErr_ = st.bus_error_count;
+            busOff_     = (st.state == TWAI_STATE_BUS_OFF);
+            if (st.state == TWAI_STATE_BUS_OFF && prevState != TWAI_STATE_BUS_OFF) {
+                twai_initiate_recovery();
+            } else if (st.state == TWAI_STATE_STOPPED) {
+                twai_start();
+            }
+        }
+        if (prevHealthy_ && !isHealthy(nowMs)) {
+            prevHealthy_    = false;
+            forceTelemEmit_ = true;
+        }
+    }
+}
+
+bool PBusDriver::transmit(uint16_t canId, const uint8_t* data, uint8_t dlc, bool selfTx, bool logToStream, uint32_t timeoutMs) {
+    if (!twaiReady_ || listenOnly_) return false;
+    if (busOff_ || twaiState_ != TWAI_STATE_RUNNING) {
+        if (!ensureTwaiRunning()) return false;
+    }
+    twai_message_t tx{};
+    tx.identifier       = canId & 0x7FFU;
+    tx.data_length_code = (dlc > 8U) ? 8U : dlc;
+    if (tx.data_length_code > 0U && data != nullptr) {
+        memcpy(tx.data, data, tx.data_length_code);
+    }
+    const TickType_t ticks = (timeoutMs > 0U) ? pdMS_TO_TICKS(timeoutMs) : 0;
+    if (twai_transmit(&tx, ticks) != ESP_OK) {
+        dropCount_++;
+        return false;
+    }
+    txFrames_++;
+    if (logToStream) {
+        appendLogBatch(static_cast<uint16_t>(tx.identifier), tx.data, tx.data_length_code, selfTx, millis());
+    }
+    return true;
+}
+
+void PBusDriver::notifyS3Heartbeat(uint32_t nowMs) {
+    lastS3HbMs_ = nowMs;
+}
+
+void PBusDriver::sendCrank140Frame(bool crankReq, uint32_t nowMs) {
+#if PUSH_START_PBUS_CRANK_ENABLE
+    if (!twaiReady_) return;
+    uint8_t tx140[8] = { 0xC0U, 0x03U, 0x20U, 0xFCU, 0xE0U, 0x00U, 0x00U, 0x00U };
+    if (haveCim140_ && (nowMs - lastCim140Ms_) <= 500UL) {
+        memcpy(tx140, rawCim140_, 8U);
+    }
+    crankCtr140_ = static_cast<uint8_t>((crankCtr140_ + 1U) & 0x03U);
+    const uint8_t b0Hi = (tx140[0] & 0xC0U) ? (tx140[0] & 0xFCU) : 0xC0U;
+    tx140[0] = static_cast<uint8_t>(b0Hi | crankCtr140_);
+    if (crankReq) {
+        const uint8_t baseB1 = (tx140[1] == 0U) ? 0x03U : tx140[1];
+        tx140[1] = static_cast<uint8_t>(baseB1 | PUSH_START_140_CRANK_MASK);
+    } else {
+        tx140[1] = static_cast<uint8_t>(tx140[1] & static_cast<uint8_t>(~PUSH_START_140_CRANK_MASK));
+    }
+    const uint8_t sum = static_cast<uint8_t>(tx140[0] + tx140[1] + tx140[2] + tx140[3] +
+                                             tx140[5] + tx140[6] + tx140[7]);
+    tx140[4] = static_cast<uint8_t>(0xBFU - sum);
+    transmit(0x140U, tx140, 8U, true, false);
+    lastCrank140TxMs_ = nowMs;
+#else
+    (void)crankReq;
+    (void)nowMs;
+#endif
+}
+
+void PBusDriver::stopCrankNow(uint32_t nowMs, bool enterCooldown) {
+#ifdef PIN_OPT_C6_1_STARTER_RELAY
+    digitalWrite(PIN_OPT_C6_1_STARTER_RELAY, LOW);
+#endif
+    if (crankActive_) {
+        crankActive_    = false;
+        forceTelemEmit_ = true;
+        sendCrank140Frame(false, nowMs);
+    }
+    if (enterCooldown) {
+        crankCooldownUntilMs_      = nowMs + PUSH_START_COOLDOWN_MS;
+        requireStopBeforeNextHold_ = true;
+        forceTelemEmit_            = true;
+    }
+}
+
+void PBusDriver::serviceCrankActuation(uint32_t nowMs) {
+    if (!crankActive_) return;
+
+#if defined(PIN_OPT_C6_1_STARTER_RELAY) && (PIN_OPT_C6_1_STARTER_RELAY >= 0)
+    digitalWrite(PIN_OPT_C6_1_STARTER_RELAY, HIGH);
+#endif
+
+#if PUSH_START_PBUS_CRANK_ENABLE
+    if (lastCrank140TxMs_ == 0U || (nowMs - lastCrank140TxMs_) >= 20UL) {
+        sendCrank140Frame(true, nowMs);
+    }
+#endif
+}
+
+void PBusDriver::handleCrankCmd(const IcmCrankCmdPayload& cmd, uint32_t nowMs) {
+    if (cmd.action == ICM_CRANK_STOP) {
+        requireStopBeforeNextHold_ = false;
+        stopCrankNow(nowMs, false);
+        return;
+    }
+    if (cmd.action != ICM_CRANK_HOLD) return;
+    if (requireStopBeforeNextHold_) return;
+
+    lastCrankCmdMs_ = nowMs;
+    crankHoldTtlMs_ = (cmd.hold_ttl_ms >= 100U && cmd.hold_ttl_ms <= 400U)
+                          ? cmd.hold_ttl_ms
+                          : static_cast<uint16_t>(PUSH_START_CMD_TTL_MS);
+
+    if (crankActive_) {
+        return;
+    }
+
+    const bool pushEnabled  = !listenOnly_ && (debugMode_ == ICM_DBG_OFF || debugMode_ == ICM_DBG_ON_FAKE) &&
+                              !flashSafeMode_ && ((specialFlags_ & ICM_SPEC_PUSH_START) != 0U);
+    const bool keyOnFresh   = (powerMode_ >= ICM_PWR_IGN_ON) && (lastPowerStateMs_ != 0U) &&
+                              (icm_elapsed_ms(nowMs, lastPowerStateMs_) <= 1800UL);
+    const bool s3LinkFresh  = (lastS3HbMs_ != 0U) && (icm_elapsed_ms(nowMs, lastS3HbMs_) <= 1200UL);
+    const bool pbus110Fresh = isHealthy(nowMs) && (last110ValidMs_ != 0U) &&
+                              (icm_elapsed_ms(nowMs, last110ValidMs_) <= 500UL);
+    const bool rpmZero      = (telem_.rpm == 0U);
+    const bool cooldownDone = (crankCooldownUntilMs_ == 0U) ||
+                              (static_cast<int32_t>(nowMs - crankCooldownUntilMs_) >= 0);
+
+    if (!pushEnabled || !keyOnFresh || !s3LinkFresh || !pbus110Fresh || !rpmZero || !cooldownDone) {
+        return;
+    }
+
+    crankActive_      = true;
+    crankStartMs_     = nowMs;
+    lastCrank140TxMs_ = 0U;
+    forceTelemEmit_   = true;
+    serviceCrankActuation(nowMs);
+}
+
+void PBusDriver::serviceCrank(uint32_t nowMs) {
+    if (crankCooldownUntilMs_ != 0U && static_cast<int32_t>(nowMs - crankCooldownUntilMs_) >= 0) {
+        crankCooldownUntilMs_ = 0U;
+    }
+    if (!crankActive_) {
+#ifdef PIN_OPT_C6_1_STARTER_RELAY
+        digitalWrite(PIN_OPT_C6_1_STARTER_RELAY, LOW);
+#endif
+        return;
+    }
+
+    const bool pushEnabled  = !listenOnly_ && (debugMode_ == ICM_DBG_OFF || debugMode_ == ICM_DBG_ON_FAKE) &&
+                              !flashSafeMode_ && ((specialFlags_ & ICM_SPEC_PUSH_START) != 0U);
+    const bool keyOnFresh   = (powerMode_ >= ICM_PWR_IGN_ON) && (lastPowerStateMs_ != 0U) &&
+                              (icm_elapsed_ms(nowMs, lastPowerStateMs_) <= 1800UL);
+    const bool s3LinkFresh  = (lastS3HbMs_ != 0U) && (icm_elapsed_ms(nowMs, lastS3HbMs_) <= 1200UL);
+    const bool holdAlive    = (icm_elapsed_ms(nowMs, lastCrankCmdMs_) <= crankHoldTtlMs_);
+    const bool pbus110Fresh = isHealthy(nowMs) && (last110ValidMs_ != 0U) &&
+                              (icm_elapsed_ms(nowMs, last110ValidMs_) <= 500UL);
+
+    if (!pushEnabled || !keyOnFresh || !s3LinkFresh || !holdAlive || !pbus110Fresh) {
+        stopCrankNow(nowMs, false);
+        return;
+    }
+    if (telem_.rpm > PUSH_START_RPM_CUTOFF || (nowMs - crankStartMs_) >= PUSH_START_MAX_CRANK_MS) {
+        stopCrankNow(nowMs, true);
+        return;
+    }
+
+    serviceCrankActuation(nowMs);
+}
+
+void PBusDriver::onUartPacket(const IcmPacketHeader& hdr, const uint8_t* payload) {
+    const uint32_t nowMs = millis();
+    switch (hdr.msg_type) {
+        case ICM_MSG_HEARTBEAT:
+            if (hdr.src_node == ICM_NODE_S3_MASTER && hdr.payload_len == sizeof(IcmHeartbeatPayload)) {
+                IcmHeartbeatPayload hb{};
+                memcpy(&hb, payload, sizeof(hb));
+                notifyS3Heartbeat(nowMs);
+                setRawCanStreamEnabled((hb.status_flags & ICM_HB_FLG_STREAM_PBUS) != 0U, nowMs);
+                setFlashSafeMode((hb.status_flags & ICM_HB_FLG_FLASH_SAFE) != 0U, nowMs);
+            }
+            break;
+
+        case ICM_MSG_UI_BUS_MODE:
+            if (hdr.payload_len == sizeof(IcmUiBusModePayload)) {
+                IcmUiBusModePayload bm{};
+                memcpy(&bm, payload, sizeof(bm));
+                uiBusModeFlags_  = bm.mode_flags;
+                lastUiBusModeMs_ = nowMs;
+                if ((uiBusModeFlags_ & ICM_UIBUS_POLL_T8_CARD7) == 0U && t8State_ != T8_POLL_IDLE) {
+                    t8State_ = T8_POLL_IDLE;
+                }
+            }
+            break;
+
+        case ICM_MSG_POWER_STATE:
+            if (hdr.payload_len == sizeof(IcmPowerStatePayload)) {
+                IcmPowerStatePayload p{};
+                memcpy(&p, payload, sizeof(p));
+                havePowerState_   = true;
+                powerMode_        = p.power_mode;
+                lastPowerStateMs_ = nowMs;
+                if (powerMode_ < ICM_PWR_IGN_ON && crankActive_) {
+                    stopCrankNow(nowMs, false);
+                }
+                if (powerMode_ == ICM_PWR_SLEEP_OFF) {
+                    scanner_.abort();
+                }
+            }
+            break;
+
+        case ICM_MSG_SYNTH_BURST_CTRL:
+            if (hdr.payload_len == sizeof(IcmSynthBurstCtrlPayload)) {
+                IcmSynthBurstCtrlPayload sb{};
+                memcpy(&sb, payload, sizeof(sb));
+                if (sb.magic == 0x5354U && sb.enable != 0U && !flashSafeMode_) {
+                    synthBatchCount_ = (sb.frames_per_batch >= 1U && sb.frames_per_batch <= ICM_CAN_BATCH_MAX_RECORDS)
+                                           ? sb.frames_per_batch
+                                           : ICM_CAN_BATCH_MAX_RECORDS;
+                    synthIntervalMs_ = (sb.interval_ms >= 5U && sb.interval_ms <= 200U) ? sb.interval_ms : 20U;
+                    const uint32_t durMs = (sb.duration_ms >= 200U && sb.duration_ms <= 10000U) ? sb.duration_ms : 5000U;
+                    synthSeq_      = 0U;
+                    synthEndMs_    = nowMs + durMs;
+                    synthLastTxMs_ = 0U;
+                    synthActive_   = true;
+                } else {
+                    synthActive_ = false;
+                }
+            }
+            break;
+
+        case ICM_MSG_SPECIAL_CFG:
+            if (hdr.payload_len == sizeof(IcmSpecialCfgPayload)) {
+                IcmSpecialCfgPayload cfg{};
+                memcpy(&cfg, payload, sizeof(cfg));
+                specialFlags_ = cfg.special_flags;
+                if ((cfg.bus_tx_flags & ICM_BUSTX_CFG_VALID) != 0U) {
+                    applyBusModeConfig(cfg.debug_mode, cfg.bus_tx_flags, nowMs);
+                }
+                if ((specialFlags_ & ICM_SPEC_PUSH_START) == 0U && crankActive_) {
+                    stopCrankNow(nowMs, false);
+                }
+            }
+            break;
+
+        case ICM_MSG_CRANK_CMD:
+            if (hdr.payload_len == sizeof(IcmCrankCmdPayload)) {
+                IcmCrankCmdPayload cmd{};
+                memcpy(&cmd, payload, sizeof(cmd));
+                handleCrankCmd(cmd, nowMs);
+            }
+            break;
+
+        case ICM_MSG_VIN:
+            if (hdr.payload_len == sizeof(IcmVinPayload)) {
+                IcmVinPayload v{};
+                memcpy(&v, payload, sizeof(v));
+                diag_.setVin(v.vin);
+            }
+            break;
+
+        case ICM_MSG_MARRIAGE_SYNC:
+            if (hdr.payload_len == sizeof(IcmMarriageSyncPayload)) {
+                IcmMarriageSyncPayload ms{};
+                memcpy(&ms, payload, sizeof(ms));
+                if (ms.action == ICM_MAR_ACT_FAKE_CODES) {
+                    fakeCodeA_ = ms.code_a;
+                    fakeCodeB_ = ms.code_b;
+                    syncDiagMarriageState();
+                } else if (ms.action == ICM_MAR_ACT_STATUS || ms.action == ICM_MAR_ACT_VIRGINIZE) {
+                    if (debugMode_ == ICM_DBG_ON_FAKE && ms.action == ICM_MAR_ACT_VIRGINIZE) {
+                        break;
+                    }
+                    const bool newMar = (ms.married != 0U) && (ms.action != ICM_MAR_ACT_VIRGINIZE);
+                    const uint16_t newA = newMar ? ms.code_a : 0U;
+                    const uint16_t newB = newMar ? ms.code_b : 0U;
+                    bool changed = (newMar != marMarried_) || (newA != marCodeA_) || (newB != marCodeB_);
+                    marMarried_ = newMar;
+                    marCodeA_   = newA;
+                    marCodeB_   = newB;
+                    if (!marMarried_ && ms.action == ICM_MAR_ACT_VIRGINIZE) {
+                        diag_.clearMarriageTokens();
+                    }
+                    ms.vin[17] = '\0';
+                    if (strlen(ms.vin) >= 11U && strncmp(marVin_, ms.vin, 17) != 0) {
+                        strncpy(marVin_, ms.vin, 17);
+                        marVin_[17] = '\0';
+                        changed = true;
+                    }
+                    diag_.setVin(marVin_);
+                    syncDiagMarriageState();
+                    if (changed || ms.action == ICM_MAR_ACT_VIRGINIZE) {
+                        saveMarriageNvs(ms.action == ICM_MAR_ACT_VIRGINIZE);
+                    }
+                }
+            }
+            break;
+
+        case ICM_MSG_CAN_FRAME:
+            if (hdr.payload_len == sizeof(IcmCanFramePayload)) {
+                IcmCanFramePayload f{};
+                memcpy(&f, payload, sizeof(f));
+                if (f.bus_id == ICM_BUS_PBUS) {
+                    const bool isInj = (f.frame_flags & ICM_CAN_FLAG_SLCAN_INJ) != 0U;
+                    if (isInj && listenOnly_) {
+                        setListenOnly(false);
+                    }
+                    const bool txOk = transmit(f.can_id, f.data, f.dlc, false, !isInj, isInj ? 15U : 0U);
+                    if ((f.frame_flags & ICM_CAN_FLAG_TX_ACK_REQ) != 0U && router_) {
+                        IcmCanTxAckPayload ack{};
+                        ack.bus_id = ICM_BUS_PBUS;
+                        ack.tx_ok  = txOk ? 1U : 0U;
+                        ack.can_id = f.can_id;
+                        ack.ticket = f.ts_ms;
+                        router_->send(ICM_NODE_S3_MASTER, ICM_MSG_CAN_TX_ACK, ICM_FLAG_HIGH_PRIO, &ack, sizeof(ack));
+                    }
+                    if (!flashSafeMode_ && (busTxFlags_ & ICM_BUSTX_VIRTUAL_OBUS) != 0U &&
+                        (f.can_id == 0x101U || f.can_id == 0x247U || (f.can_id >= 0x251U && f.can_id <= 0x25AU))) {
+                        diag_.handleRxFrame(f.can_id, f.data, (f.dlc > 8U) ? 8U : f.dlc, nowMs);
+                    }
+                }
+            }
+            break;
+
+        case ICM_MSG_DIAG_CMD:
+            if (hdr.payload_len == sizeof(IcmDiagCmdPayload) && !listenOnly_) {
+                IcmDiagCmdPayload cmd{};
+                memcpy(&cmd, payload, sizeof(cmd));
+                if ((cmd.bus_mask & 0x01U) != 0U) {
+                    if (cmd.cmd == ICM_DIAG_SCAN_ALL) {
+                        scanner_.startScan(cmd.status_mask, nowMs);
+                    } else if (cmd.cmd == ICM_DIAG_CLEAR_ALL) {
+                        scanner_.startClear(telem_.rpm, nowMs);
+                    }
+                }
+            }
+            break;
+
+        default:
+            break;
+    }
+}
+
+void PBusDriver::serviceSynthBurst(uint32_t nowMs) {
+    if (!synthActive_ || !router_) return;
+    if (flashSafeMode_ || static_cast<int32_t>(nowMs - synthEndMs_) >= 0) {
+        synthActive_ = false;
+        return;
+    }
+    if (synthLastTxMs_ != 0U && (nowMs - synthLastTxMs_) < synthIntervalMs_) {
+        return;
+    }
+    synthLastTxMs_ = nowMs;
+
+    IcmCanLogBatchPayload b{};
+    b.bus_id     = ICM_BUS_PBUS;
+    b.count      = synthBatchCount_;
+    b.base_ts_ms = nowMs;
+    for (uint8_t i = 0U; i < b.count; i++) {
+        IcmPackedCanRecord& r = b.records[i];
+        r.dt_ms        = 0U;
+        r.id_dlc_flags = ICM_PACK_CAN_META(0x7FEU, 8U, true);
+        r.data[0]      = 'S';
+        r.data[1]      = 'E';
+        r.data[2]      = 'L';
+        r.data[3]      = 'F';
+        r.data[4]      = static_cast<uint8_t>(synthSeq_ >> 8);
+        r.data[5]      = static_cast<uint8_t>(synthSeq_ & 0xFFU);
+        r.data[6]      = i;
+        r.data[7]      = 0xA5U;
+        synthSeq_++;
+    }
+    const uint8_t payloadLen = static_cast<uint8_t>(6U + (b.count * sizeof(IcmPackedCanRecord)));
+    router_->send(ICM_NODE_S3_MASTER, ICM_MSG_CAN_LOG_BATCH, ICM_FLAG_NONE, &b, payloadLen);
+}
+
+void PBusDriver::emitT8LiveIfNeeded(uint32_t nowMs, bool force) {
+    if (!router_) return;
+    if (!force && !t8LiveDirty_ && (nowMs - lastT8EmitMs_) < 200UL) return;
+    lastT8EmitMs_ = nowMs;
+    t8LiveDirty_  = false;
+    router_->send(ICM_NODE_S3_MASTER, ICM_MSG_TELEM_T8_LIVE, ICM_FLAG_HIGH_PRIO, &t8Live_, sizeof(t8Live_));
+}
+
+void PBusDriver::handleT8CanReply7E8(const uint8_t* d, uint8_t dlc, uint32_t nowMs) {
+    if (!d || dlc < 2U || t8State_ == T8_POLL_IDLE) return;
+
+    // GMLAN / OBD Negative Response (0x7F)
+    if (d[0] >= 0x03U && d[1] == 0x7FU) {
+        const uint8_t expectedSid = t8ReqIsObd0E_ ? 0x01U : 0x23U;
+        if (dlc >= 4U && d[2] == expectedSid) {
+            if (d[3] == 0x78U) {
+                // ResponsePending: extend non-blocking timeout once
+                t8ReqStartMs_ = nowMs;
+                return;
+            }
+            t8State_ = T8_POLL_IDLE;
+            t8Live_.last_nrc = d[3];
+            t8TimeoutStreak_++;
+            if (!t8ErrNotified_) {
+                t8ErrNotified_ = true;
+                t8Live_.flags |= ICM_T8_LIVE_POLL_ERR;
+                t8Live_.err_seq++;
+                t8LiveDirty_ = true;
+            }
+            emitT8LiveIfNeeded(nowMs, true);
+        }
+        return;
+    }
+
+    auto commitCompletedBuffer = [&](const uint8_t* buf, uint8_t len) {
+        t8TimeoutStreak_ = 0U;
+        t8ErrNotified_   = false;
+        t8Live_.last_nrc = 0x00U;
+        t8Live_.flags   &= static_cast<uint8_t>(~ICM_T8_LIVE_POLL_ERR);
+
+        if (t8CurItem_ == T8_ITEM_IGN) {
+            if (len >= 2U) {
+                const uint16_t raw16 = static_cast<uint16_t>((static_cast<uint16_t>(buf[0]) << 8) | buf[1]);
+                const float val = T8_SIGNED_IGNPROT_FIOFFSET
+                                      ? static_cast<float>(static_cast<int16_t>(raw16))
+                                      : static_cast<float>(raw16);
+                t8Live_.ign_deg_x10 = static_cast<int16_t>(lroundf(val * T8_SCALE_IGNPROT_FIOFFSET * 10.0f));
+            } else if (len == 1U) {
+                const float val = T8_SIGNED_IGNPROT_FIOFFSET
+                                      ? static_cast<float>(static_cast<int8_t>(buf[0]))
+                                      : static_cast<float>(buf[0]);
+                t8Live_.ign_deg_x10 = static_cast<int16_t>(lroundf(val * T8_SCALE_IGNPROT_FIOFFSET * 10.0f));
+            }
+            t8Live_.flags = static_cast<uint8_t>((t8Live_.flags & ~ICM_T8_LIVE_IGN_OBD_FB) | ICM_T8_LIVE_IGN_VALID);
+        } else if (t8CurItem_ == T8_ITEM_KNK) {
+            for (uint8_t c = 0U; c < 4U; c++) {
+                if (T8_ELEM_BYTES_KNKDET_CNT == 2U && (c * 2U + 1U) < len) {
+                    t8Live_.knk_cnt[c] = static_cast<uint16_t>(
+                        (static_cast<uint16_t>(buf[c * 2U]) << 8) | buf[c * 2U + 1U]);
+                } else if (c < len) {
+                    t8Live_.knk_cnt[c] = buf[c];
+                }
+            }
+            t8Live_.flags = static_cast<uint8_t>((t8Live_.flags & ~ICM_T8_LIVE_KNK_UNCFG) | ICM_T8_LIVE_KNK_VALID);
+        } else if (t8CurItem_ == T8_ITEM_MIS) {
+            for (uint8_t c = 0U; c < 4U; c++) {
+                if (T8_ELEM_BYTES_MISSF_CNT == 2U && (c * 2U + 1U) < len) {
+                    t8Live_.missf_cnt[c] = static_cast<uint16_t>(
+                        (static_cast<uint16_t>(buf[c * 2U]) << 8) | buf[c * 2U + 1U]);
+                } else if (c < len) {
+                    t8Live_.missf_cnt[c] = buf[c];
+                }
+            }
+            t8Live_.flags = static_cast<uint8_t>((t8Live_.flags & ~ICM_T8_LIVE_MIS_UNCFG) | ICM_T8_LIVE_MIS_VALID);
+        }
+        t8LiveDirty_ = true;
+        emitT8LiveIfNeeded(nowMs, true);
+    };
+
+    if (t8State_ == T8_POLL_WAIT_REPLY) {
+        if (t8ReqIsObd0E_) {
+            if (dlc >= 4U && d[0] >= 0x03U && d[1] == 0x41U && d[2] == 0x0EU) {
+                t8Live_.ign_deg_x10 = static_cast<int16_t>(d[3]) * 5 - 640;
+                t8Live_.flags |= (ICM_T8_LIVE_IGN_VALID | ICM_T8_LIVE_IGN_OBD_FB);
+                t8Live_.flags &= static_cast<uint8_t>(~ICM_T8_LIVE_POLL_ERR);
+                t8Live_.last_nrc = 0x00U;
+                t8TimeoutStreak_ = 0U;
+                t8ErrNotified_   = false;
+                t8State_         = T8_POLL_IDLE;
+                t8LiveDirty_     = true;
+                emitT8LiveIfNeeded(nowMs, true);
+            }
+            return;
+        }
+
+        const uint8_t pciType = d[0] & 0xF0U;
+        if (pciType == 0x00U && dlc >= 6U && d[1] == 0x63U) {
+            const uint32_t rxAddr = (static_cast<uint32_t>(d[2]) << 16) |
+                                    (static_cast<uint32_t>(d[3]) << 8) | d[4];
+            if (rxAddr != (t8ReqAddr_ & 0x00FFFFFFUL)) return;
+            const uint8_t avail = (d[0] > 4U) ? static_cast<uint8_t>(d[0] - 4U) : 0U;
+            const uint8_t copyLen = min<uint8_t>(t8ReqLen_, min<uint8_t>(avail, static_cast<uint8_t>(dlc - 5U)));
+            if (copyLen > 0U) {
+                t8State_ = T8_POLL_IDLE;
+                commitCompletedBuffer(&d[5], copyLen);
+            }
+            return;
+        }
+
+        if (pciType == 0x10U && dlc >= 7U && d[2] == 0x63U) {
+            const uint32_t rxAddr = (static_cast<uint32_t>(d[3]) << 16) |
+                                    (static_cast<uint32_t>(d[4]) << 8) | d[5];
+            if (rxAddr != (t8ReqAddr_ & 0x00FFFFFFUL)) return;
+            const uint16_t totalIso = static_cast<uint16_t>((static_cast<uint16_t>(d[0] & 0x0FU) << 8) | d[1]);
+            if (totalIso <= 4U) return;
+            const uint8_t dataBytes = static_cast<uint8_t>(min<uint16_t>(sizeof(t8IsoBuf_), totalIso - 4U));
+            t8IsoExpLen_  = min<uint8_t>(t8ReqLen_, dataBytes);
+            const uint8_t inFirst = min<uint8_t>(t8IsoExpLen_, static_cast<uint8_t>(dlc - 6U));
+            memcpy(t8IsoBuf_, &d[6], inFirst);
+            t8IsoRxLen_   = inFirst;
+            t8IsoNextSeq_ = 1U;
+            if (t8IsoRxLen_ >= t8IsoExpLen_) {
+                t8State_ = T8_POLL_IDLE;
+                commitCompletedBuffer(t8IsoBuf_, t8IsoExpLen_);
+            } else {
+                const uint8_t fc[8] = { 0x30U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U };
+                transmit(0x7E0U, fc, 8U, true, false);
+                t8State_      = T8_POLL_WAIT_CF;
+                t8ReqStartMs_ = nowMs;
+            }
+            return;
+        }
+    } else if (t8State_ == T8_POLL_WAIT_CF) {
+        if ((d[0] & 0xF0U) == 0x20U && (d[0] & 0x0FU) == (t8IsoNextSeq_ & 0x0FU)) {
+            const uint8_t rem = static_cast<uint8_t>(t8IsoExpLen_ - t8IsoRxLen_);
+            const uint8_t nCopy = min<uint8_t>(rem, static_cast<uint8_t>(dlc - 1U));
+            if (nCopy > 0U) {
+                memcpy(&t8IsoBuf_[t8IsoRxLen_], &d[1], nCopy);
+                t8IsoRxLen_ += nCopy;
+            }
+            t8IsoNextSeq_ = static_cast<uint8_t>((t8IsoNextSeq_ + 1U) & 0x0FU);
+            if (t8IsoRxLen_ >= t8IsoExpLen_) {
+                t8State_ = T8_POLL_IDLE;
+                commitCompletedBuffer(t8IsoBuf_, t8IsoExpLen_);
+            }
+        }
+    }
+}
+
+void PBusDriver::servicePeriodic740(uint32_t nowMs) {
+    if (!twaiReady_ || listenOnly_ || flashSafeMode_) return;
+    if ((debugMode_ != ICM_DBG_OFF && debugMode_ != ICM_DBG_ON_FAKE) ||
+        (busTxFlags_ & ICM_BUSTX_ICM2_PERIODIC) == 0U) return;
+    if (diag_.isNormalCommDisabled(nowMs)) return;
+
+    // Only transmit 0x740 while P-Bus is actively awake (valid RX within last 1000 ms)
+    const bool busActive = (rxFrames_ > 0U) && (lastRxMs_ != 0U) && (icm_elapsed_ms(nowMs, lastRxMs_) <= 1000UL);
+    if (!busActive) {
+        last740TxMs_ = 0U;
+        return;
+    }
+
+    if (last740TxMs_ == 0U || (nowMs - last740TxMs_) >= 3000UL) {
+        const uint8_t f740[6] = { 0x40U, 0x01U, 0x00U, 0x00U, 0x62U, 0x00U };
+        if (transmit(0x740U, f740, 6U, true, true)) {
+            last740TxMs_ = nowMs;
+        }
+    }
+}
+
+void PBusDriver::serviceT8Card7Poll(uint32_t nowMs, bool card7Allowed) {
+    if (!card7Allowed) {
+        if (wasCard7PollAllowed_ || t8State_ != T8_POLL_IDLE ||
+            (t8Live_.flags & ICM_T8_LIVE_POLL_ACTIVE) != 0U) {
+            t8State_             = T8_POLL_IDLE;
+            wasCard7PollAllowed_ = false;
+            t8TimeoutStreak_     = 0U;
+            t8ErrNotified_       = false;
+            t8Live_.flags       &= static_cast<uint8_t>(~(ICM_T8_LIVE_POLL_ACTIVE | ICM_T8_LIVE_POLL_ERR));
+            t8LiveDirty_         = true;
+            emitT8LiveIfNeeded(nowMs, true);
+        }
+        return;
+    }
+
+    if (!wasCard7PollAllowed_) {
+        wasCard7PollAllowed_ = true;
+        t8Live_.flags |= ICM_T8_LIVE_POLL_ACTIVE;
+        if (T8_ADDR_KNKDET_CNT == 0UL) t8Live_.flags |= ICM_T8_LIVE_KNK_UNCFG;
+        if (T8_ADDR_MISSF_CNT == 0UL)  t8Live_.flags |= ICM_T8_LIVE_MIS_UNCFG;
+        t8LiveDirty_ = true;
+    }
+
+    if (t8State_ != T8_POLL_IDLE) {
+        if ((nowMs - t8ReqStartMs_) >= T8_POLL_REPLY_TIMEOUT_MS) {
+            t8State_ = T8_POLL_IDLE;
+            t8TimeoutStreak_++;
+            if (t8TimeoutStreak_ >= T8_POLL_ERR_STREAK_THRESH && !t8ErrNotified_) {
+                t8ErrNotified_   = true;
+                t8Live_.last_nrc = 0x00U;
+                t8Live_.flags   |= ICM_T8_LIVE_POLL_ERR;
+                t8Live_.err_seq++;
+                t8LiveDirty_     = true;
+                emitT8LiveIfNeeded(nowMs, true);
+            }
+        }
+        return;
+    }
+
+    if (t8LastPollTxMs_ != 0U && (nowMs - t8LastPollTxMs_) < T8_POLL_INTERVAL_MS) {
+        emitT8LiveIfNeeded(nowMs, false);
+        return;
+    }
+
+    // Select next configured poll slot (IGN always enabled via $23 or OBD 01 0E fallback)
+    T8PollItem chosen = T8_ITEM_IGN;
+    for (uint8_t attempt = 0U; attempt < 3U; attempt++) {
+        const uint8_t cand = static_cast<uint8_t>((t8NextSlot_ + attempt) % 3U);
+        if (cand == T8_ITEM_IGN) {
+            chosen     = T8_ITEM_IGN;
+            t8NextSlot_= 1U;
+            break;
+        }
+        if (cand == T8_ITEM_KNK && T8_ADDR_KNKDET_CNT != 0UL) {
+            chosen     = T8_ITEM_KNK;
+            t8NextSlot_= 2U;
+            break;
+        }
+        if (cand == T8_ITEM_MIS && T8_ADDR_MISSF_CNT != 0UL) {
+            chosen     = T8_ITEM_MIS;
+            t8NextSlot_= 0U;
+            break;
+        }
+        if (cand == 2U) t8NextSlot_ = 0U;
+    }
+
+    uint8_t txReq[8] = {};
+    t8CurItem_    = chosen;
+    t8ReqIsObd0E_ = false;
+    t8ReqAddr_    = 0UL;
+    t8ReqLen_     = 0U;
+
+    if (chosen == T8_ITEM_IGN && T8_ADDR_IGNPROT_FIOFFSET == 0UL) {
+        t8ReqIsObd0E_ = true;
+        txReq[0] = 0x02U;
+        txReq[1] = 0x01U;
+        txReq[2] = 0x0EU;
+    } else {
+        if (chosen == T8_ITEM_IGN) {
+            t8ReqAddr_ = T8_ADDR_IGNPROT_FIOFFSET;
+            t8ReqLen_  = static_cast<uint8_t>(constrain(T8_SIZE_IGNPROT_FIOFFSET, 1U, 12U));
+        } else if (chosen == T8_ITEM_KNK) {
+            t8ReqAddr_ = T8_ADDR_KNKDET_CNT;
+            t8ReqLen_  = static_cast<uint8_t>(constrain(T8_SIZE_KNKDET_CNT, 1U, 12U));
+        } else {
+            t8ReqAddr_ = T8_ADDR_MISSF_CNT;
+            t8ReqLen_  = static_cast<uint8_t>(constrain(T8_SIZE_MISSF_CNT, 1U, 12U));
+        }
+        txReq[0] = 0x06U;
+        txReq[1] = 0x23U;
+        txReq[2] = static_cast<uint8_t>((t8ReqAddr_ >> 16) & 0xFFU);
+        txReq[3] = static_cast<uint8_t>((t8ReqAddr_ >> 8) & 0xFFU);
+        txReq[4] = static_cast<uint8_t>(t8ReqAddr_ & 0xFFU);
+        txReq[5] = 0x00U;
+        txReq[6] = t8ReqLen_;
+        txReq[7] = 0x00U;
+    }
+
+    if (transmit(0x7E0U, txReq, 8U, true, false)) {
+        t8LastPollTxMs_ = nowMs;
+        t8ReqStartMs_   = nowMs;
+        t8State_        = T8_POLL_WAIT_REPLY;
+    }
+    emitT8LiveIfNeeded(nowMs, false);
+}
+
+void PBusDriver::tick(uint32_t nowMs) {
+    diag_.tick(nowMs);
+    scanner_.tick(nowMs);
+    servicePeriodic740(nowMs);
+    serviceCrank(nowMs);
+    serviceSynthBurst(nowMs);
+
+    if (havePowerState_ && icm_elapsed_ms(nowMs, lastPowerStateMs_) > 5000UL) {
+        havePowerState_ = false;
+    }
+
+    const bool healthy      = isHealthy(nowMs);
+    const bool allowObdPoll = havePowerState_ ? (powerMode_ >= ICM_PWR_IGN_ON) : (healthy && telem_.rpm > 0U);
+    const bool uiModeFresh  = (lastUiBusModeMs_ != 0U) && (icm_elapsed_ms(nowMs, lastUiBusModeMs_) <= 1500UL);
+    const bool testerBusy   = (lastExtTesterMs_ != 0U) && (icm_elapsed_ms(nowMs, lastExtTesterMs_) < 3000UL);
+
+    // STRICT ZERO-BOG BUS ARCHITECTURE:
+    //  - Cards 1-6 & ALL submenus transmit ZERO frames onto P-Bus (no periodic 0x740 or 0x7E0).
+    //  - Card 7 (TRIONIC) polls T8 at 5-8 Hz ONLY while Main Menu Card 7 is active, awake, and idle.
+    const bool card7Allowed = twaiReady_ && !listenOnly_ &&
+                              ((busTxFlags_ & ICM_BUSTX_T8_CARD7_POLL) != 0U) &&
+                              healthy && uiModeFresh &&
+                              ((uiBusModeFlags_ & ICM_UIBUS_POLL_T8_CARD7) != 0U) &&
+                              allowObdPoll && !crankActive_ && !flashSafeMode_ &&
+                              !scanner_.isBusy() && !diag_.isNormalCommDisabled(nowMs) && !testerBusy;
+    serviceT8Card7Poll(nowMs, card7Allowed);
+
+    // Passive P-Bus 0x301 calibrated gauge Boost PSI (0x7E8 OBD MAP fallback removed from background)
+    const int16_t curBoostX10 = (last301Ms_ != 0U && icm_elapsed_ms(nowMs, last301Ms_) <= 1000UL)
+                                    ? passiveBoostPsiX10_
+                                    : 0;
+
+    uint8_t crankSt = 0U;
+    if (crankActive_) crankSt |= ICM_CRANK_ST_ACTIVE;
+    if (crankCooldownUntilMs_ != 0U && static_cast<int32_t>(nowMs - crankCooldownUntilMs_) < 0) {
+        crankSt |= ICM_CRANK_ST_COOLDOWN;
+    }
+    if (last110ValidMs_ != 0U && icm_elapsed_ms(nowMs, last110ValidMs_) <= 500UL) {
+        crankSt |= ICM_CRANK_ST_SEEN_110;
+    }
+    if (crankSt != telem_.crank_status) {
+        forceTelemEmit_ = true;
+    }
+
+    // Stream compact P-Bus summary at ~18 Hz ONLY when UI needs high-rate Boost/RPM/Trionic/Submenu/Crank;
+    // otherwise throttle to 0 Hz so UART stays completely quiet while still maintaining 2 Hz Heartbeat health.
+    const uint32_t lastPeerRxMs = router_ ? router_->lastPortARxMs() : 0U;
+    const bool peerOnline   = (lastPeerRxMs > 0U) && (icm_elapsed_ms(nowMs, lastPeerRxMs) <= 3500UL);
+    const bool needSummary  = crankActive_ ||
+                              (uiModeFresh && ((uiBusModeFlags_ & ICM_UIBUS_NEED_PBUS_SUMMARY) != 0U));
+    const bool periodicDue  = needSummary && (icm_elapsed_ms(nowMs, lastTelemMs_) >= (peerOnline ? 55UL : 500UL));
+    if (router_ && (forceTelemEmit_ || periodicDue)) {
+        lastTelemMs_    = nowMs;
+        forceTelemEmit_ = false;
+        telem_.pbus_ok       = healthy ? 1U : 0U;
+        telem_.pbus_dtc_count= scanner_.lastDtcCount();
+        telem_.pbus_drops    = dropCount_;
+        telem_.boost_psi_x10 = healthy ? curBoostX10 : 0;
+        telem_.boost_pct     = (healthy && curBoostX10 > 0)
+                                   ? static_cast<uint8_t>(constrain((static_cast<int32_t>(curBoostX10) * 100L) / 180L, 0L, 100L))
+                                   : 0U;
+        telem_.crank_status  = crankSt;
+        const bool iatFresh  = healthy && (lastIatMs_ != 0U) && (icm_elapsed_ms(nowMs, lastIatMs_) <= 5000UL) && (iatC_ > -60);
+        telem_.iat_c         = iatFresh ? iatC_ : -99;
+        telem_.ext_flags     = (iatFresh ? ICM_EXT_IAT_VALID : 0U) |
+                               (scanner_.isBusy() ? ICM_EXT_SCAN_BUSY : 0U);
+        if (!healthy) {
+            telem_.rpm           = 0U;
+            telem_.speed_kph10   = 0U;
+            telem_.boost_pct     = 0U;
+            telem_.boost_psi_x10 = 0;
+            telem_.iat_c         = -99;
+        }
+        router_->send(ICM_NODE_C6_IBUS_RTC, ICM_MSG_TELEM_PBUS, ICM_FLAG_HIGH_PRIO, &telem_, sizeof(telem_));
+    }
+}
+
+bool PBusDriver::isHealthy(uint32_t nowMs) const {
+    return twaiReady_ && !busOff_ && rxFrames_ > 0U && (icm_elapsed_ms(nowMs, lastRxMs_) <= 2500UL);
+}
+
+void PBusDriver::fillBusDiag(IcmBusDiagPayload& out) const {
+    out.twai_state    = static_cast<uint8_t>(twaiState_ | (listenOnly_ ? ICM_TWAI_DIAG_LISTEN_ONLY_BIT : 0U));
+    out.th8056_mode   = 0U;
+    out.tec           = twaiTxErr_;
+    out.rec           = twaiRxErr_;
+    out.bus_err       = twaiBusErr_;
+    out.can_rx_frames = rxFrames_;
+    out.can_tx_frames = txFrames_;
+    for (uint8_t i = 0; i < 4U; i++) {
+        out.last_rx_ids[i] = lastRxIds_[i];
+    }
+    out.hpd_tx_frames = 0U;
+    out.hpd_rx_frames = 0U;
+}
