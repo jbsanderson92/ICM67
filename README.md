@@ -4,16 +4,6 @@
 
 ---
 
-## Screen Previews
-
-| Main Menu & Live Boost Gauge | OEM Dash & Window Controls |
-| :---: | :---: |
-| ![ICM67 Main Menu & Boost Gauge](img/main-menu-mock.jpeg) | ![ICM67 Dash Controls](img/dash-controls-mock.jpeg) |
-| **GoCAN Multi-ECU DTC Scanner** | **Standalone ESP32 Tech 2 + CANdi Mode** |
-| ![ICM67 GoCAN DTC Scanner](img/goCAN-dtc-scan.jpeg) | ![ICM67 ESP32 Tech 2 Emulator](img/tech2.jpeg) |
-
----
-
 > [!IMPORTANT]
 > ### Future Hardware Consolidation & Headless Serial Edition
 > **Going forward, future versions of ICM67 will be built around ONE ESP32-S3 and ONE ESP32-C6** (consolidating the current 3-MCU `1x ESP32-S3 + 2x ESP32-C6` architecture down to a simpler 2-MCU build).
@@ -24,6 +14,7 @@
 > **If you found this project useful and want to help fund future builds** —or just want to help me survive the "Why did we spend $200 on AI credits this month?" conversation with my girlfriend—**consider tossing a few bucks in the tip jar.** Every donation goes straight toward tokens and keeping me out of the doghouse.
 >
 > [![Donate via PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/donate/?business=KK8LANY5RT7ZC&no_recurring=0&item_name=to+support+more+3AM+projects&currency_code=USD)
+
 
 
 ---
@@ -75,7 +66,7 @@ The current build uses three ESP32 modules linked over a **1,000,000 bps (1 Mbps
 ### Bill of Materials (Current Build)
 
 > [!TIP]
-> **Impatient Builder / Fast-Shipping Parts List:** The Amazon links below are specifically picked for people who are really impatient and want **Amazon Next-Day / Prime delivery** instead of waiting weeks on AliExpress or overseas shipping. You can source cheaper equivalents elsewhere if you don't mind waiting, but everything below gets you on the bench fast (with DigiKey for the bare Melexis SWCAN IC).
+> **Impatient Builder / Fast-Shipping Parts List:** The Amazon links below are specifically picked for people who are impatient and want **Amazon Next-Day / Prime delivery** instead of waiting weeks on AliExpress or overseas shipping. You can source cheaper equivalents elsewhere if you don't mind waiting, but everything below gets you on the bench fast (with DigiKey for the bare Melexis SWCAN IC).
 
 1. **1x ESP32-S3 Dev Board with 8 MB OPI/Octal PSRAM** (e.g., `ESP32-S3-WROOM-1 N8R8` or `N16R8`) — **OPI PSRAM is required** for Tech 2 emulation and PSRAM CAN ring buffers.
    - *All-in-One Option (ESP32-S3 + 3.5" IPS Capacitive Touchscreen + MicroSD Slot):* [Hosyond 3.5" ESP32-S3 Capacitive Touchscreen Module (Amazon)](https://www.amazon.com/dp/B0H28X8SQ4) — combines items 1, 3, 4 (slot), and 5 on a single board.
@@ -92,7 +83,6 @@ The current build uses three ESP32 modules linked over a **1,000,000 bps (1 Mbps
 8. *(Optional)* **1x Second `SN65HVD230` / `VP230` Transceiver** on Node 1 if wiring the factory Saab top-dash **SID-HPD** differential UART *(covered if ordering a 2-pack of the ECSiNG breakout above)*.
 9. *(Optional)* **1x I2C RTC (`DS1339` or `DS3231` @ `0x68`)** on Node 2 for battery-backed Saab BCM clock synchronization.
 10. **Inline `390 Ω` – `1 kΩ` resistors** on inter-MCU UART TX/RX lines for ESD/contention safety, plus common **GND** across all three boards and transceivers.
-
 ---
 
 ## Default Pinout Reference (Editable in `user_config.h`)
