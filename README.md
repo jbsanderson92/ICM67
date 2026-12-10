@@ -4,6 +4,16 @@
 
 ---
 
+## Screen Previews
+
+| Main Menu & Live Boost Gauge | OEM Dash & Window Controls |
+| :---: | :---: |
+| ![ICM67 Main Menu & Boost Gauge](img/main-menu-mock.jpeg) | ![ICM67 Dash Controls](img/dash-controls-mock.jpeg) |
+| **GoCAN Multi-ECU DTC Scanner** | **Standalone ESP32 Tech 2 + CANdi Mode** |
+| ![ICM67 GoCAN DTC Scanner](img/goCAN-dtc-scan.jpeg) | ![ICM67 ESP32 Tech 2 Emulator](img/tech2.jpeg) |
+
+---
+
 > [!IMPORTANT]
 > ### Future Hardware Consolidation & Headless Serial Edition
 > **Going forward, future versions of ICM67 will be built around ONE ESP32-S3 and ONE ESP32-C6** (consolidating the current 3-MCU `1x ESP32-S3 + 2x ESP32-C6` architecture down to a simpler 2-MCU build).
@@ -58,14 +68,23 @@ The current build uses three ESP32 modules linked over a **1,000,000 bps (1 Mbps
 ```
 
 ### Bill of Materials (Current Build)
+
+> [!TIP]
+> **Impatient Builder / Fast-Shipping Parts List:** The Amazon links below are specifically picked for people who are really impatient and want **Amazon Next-Day / Prime delivery** instead of waiting weeks on AliExpress or overseas shipping. You can source cheaper equivalents elsewhere if you don't mind waiting, but everything below gets you on the bench fast (with DigiKey for the bare Melexis SWCAN IC).
+
 1. **1x ESP32-S3 Dev Board with 8 MB OPI/Octal PSRAM** (e.g., `ESP32-S3-WROOM-1 N8R8` or `N16R8`) — **OPI PSRAM is required** for Tech 2 emulation and PSRAM CAN ring buffers.
-2. **2x ESP32-C6 Dev Boards** (one for I-Bus/RTC, one for P-Bus/SID-HPD).
-3. **1x SPI TFT Display** (`3.5"` or `4.0"` `480x320` **ST7796** recommended; also supports `ILI9488`, `ILI9341`, `ST7789`).
-4. **1x MicroSD Card Breakout + FAT32 MicroSD Card** (**REQUIRED**, shares SPI2 bus with display).
+   - *All-in-One Option (ESP32-S3 + 3.5" IPS Capacitive Touchscreen + MicroSD Slot):* [Hosyond 3.5" ESP32-S3 Capacitive Touchscreen Module (Amazon)](https://www.amazon.com/dp/B0H28X8SQ4) — combines items 1, 3, 4 (slot), and 5 on a single board.
+2. **2x ESP32-C6 Dev Boards** (one for I-Bus/RTC, one for P-Bus/SID-HPD):
+   - [Teyleten Robot ESP32-C6 SuperMini Development Board — 3-Pack (Amazon)](https://www.amazon.com/Teyleten-Robot-Development-Microcontroller-Programming/dp/B0D47K5RW3/) *(2 required, 1 spare)*.
+3. **1x SPI TFT Display** *(if not using the all-in-one board above)* — `3.5"` or `4.0"` `480x320` **ST7796** recommended; also supports `ILI9488`, `ILI9341`, `ST7789`.
+4. **1x FAT32 MicroSD Card (+ Breakout if not built into display)** — **REQUIRED** (shares SPI2 bus with display).
 5. **Touchscreen (Built into Display):** Capacitive **FT5x06 / FT6336** (default), **GT911**, resistive **XPT2046**, or disabled for physical-button-only control.
-6. **1x Single-Wire CAN (SWCAN) Transceiver (`TH8056KDC` or `NCV7356`)** for 33.333 kbps I-Bus (DLC Pin 1 / ICM2 I-Bus).
-7. **1x High-Speed 3.3V CAN Transceiver (`SN65HVD230` / `VP230` / `TJA1051T/3`)** for 500 kbps P-Bus (DLC Pins 6 & 14).
-8. *(Optional)* **1x Second `VP230` Transceiver** on Node 1 if wiring the factory Saab top-dash **SID-HPD** differential UART.
+6. **1x Single-Wire CAN (SWCAN) Transceiver (`TH8056KDC` or `NCV7356`) + SOIC-8 Breakout Board** for 33.333 kbps I-Bus (DLC Pin 1 / ICM2 I-Bus):
+   - **Transceiver IC:** [Melexis `TH8056KDC-AAA-008-RE` — 8-SOIC (DigiKey)](https://www.digikey.com/en/products/detail/melexis-technologies-nv/TH8056KDC-AAA-008-RE/2403135) — DigiKey P/N: **`TH8056KDC-AAA-008-RECT-ND`** *(Cut Tape)*.
+   - **Required Breakout Board:** [Stargazer SOIC-8 / TSSOP-8 Breakout Board with Headers (Amazon)](https://www.amazon.com/Stargazer-Breakout-SOIC-8-TSSOP-8-Headers/dp/B07R5QR9P3) — *Required to use the DigiKey `TH8056KDC` chip above, since it ships as a bare surface-mount 8-SOIC IC and needs to be soldered onto a breakout for breadboarding or jumper wiring.*
+7. **1x High-Speed 3.3V CAN Transceiver (`SN65HVD230` / `VP230` / `TJA1051T/3`)** for 500 kbps P-Bus (DLC Pins 6 & 14):
+   - [ECSiNG `SN65HVD230` 3.3V CAN Bus Transceiver Breakout (Amazon)](https://www.amazon.com/ECSiNG-SN65HVD230-Breakout-Compatible-Controller/dp/B0F7XCC1PT).
+8. *(Optional)* **1x Second `SN65HVD230` / `VP230` Transceiver** on Node 1 if wiring the factory Saab top-dash **SID-HPD** differential UART *(covered if ordering a 2-pack of the ECSiNG breakout above)*.
 9. *(Optional)* **1x I2C RTC (`DS1339` or `DS3231` @ `0x68`)** on Node 2 for battery-backed Saab BCM clock synchronization.
 10. **Inline `390 Ω` – `1 kΩ` resistors** on inter-MCU UART TX/RX lines for ESD/contention safety, plus common **GND** across all three boards and transceivers.
 
