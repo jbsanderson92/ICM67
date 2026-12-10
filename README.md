@@ -27,6 +27,31 @@
 
 ---
 
+## Screen Previews
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="img/main-menu-mock.jpeg" alt="ICM67 Main Menu and Boost Gauge" width="100%" /><br />
+      <sub><b>Main Menu & Swipeable Gauge Carousel</b> — 7 live gauge cards (Boost w/ Peak tracker, RPM bar, Voltage, Coolant, Fuel/DTE, Telltales, Trionic 8 live) with top SID dock and menu navigation.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="img/dash-controls-mock.jpeg" alt="ICM67 OEM Dash Controls" width="100%" /><br />
+      <sub><b>OEM Dash & Window Controls</b> — Sculpted Saab brightness rocker, Night Panel, ESP/TCS, Customize/Clear/Select, plus scrollable Driver & Passenger window controls.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="img/goCAN-dtc-scan.jpeg" alt="ICM67 GoCAN DTC Scanner" width="100%" /><br />
+      <sub><b>GoCAN Multi-ECU DTC Scanner</b> — Scans & clears GMLAN fault codes across P-Bus and I-Bus modules with automatic MicroSD CSV export.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="img/tech2.jpeg" alt="ICM67 Standalone ESP32 Tech 2 Mode" width="100%" /><br />
+      <sub><b>Standalone ESP32 Tech 2 + CANdi Mode</b> — Full 68332 Tech 2 + CANdi emulator running directly from MicroSD with translucent NAV/keypad touch overlay and live Dual-C6 link status.</sub>
+    </td>
+  </tr>
+</table>
+
 ## Features
 
 - **Live Dual-Bus Telemetry & Gauges:**
