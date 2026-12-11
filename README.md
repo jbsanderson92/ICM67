@@ -15,7 +15,7 @@
 
 
 <p align="center">
-  <a href="https://drive.google.com/file/d/1bjbF09c7U8N_iwUt01fZqiN4B4Cq17Yg/view?usp=sharing" target="_blank">
+  <a href="hhttps://drive.google.com/file/d/1XsEaKzKF7gsZA2dT4PCNmDjP0YZoFJsD/view" target="_blank">
     <img src="img/gauge-rpm.png" alt="Watch ICM67 Hardware Demo Video" width="70%" /><br />
     <sub><b>▶ Click to Watch Live Hardware Demo Video (Google Drive)</b></sub>
   </a>
