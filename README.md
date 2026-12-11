@@ -4,6 +4,25 @@
 
 ---
 
+## Live Hardware Demo Video
+
+> **Watch the full UI, live gauges, and menu walkthrough on hardware:**  
+> **[▶ Watch ICM67 Demo Video on Google Drive](https://drive.google.com/file/d/1bjbF09c7U8N_iwUt01fZqiN4B4Cq17Yg/view?usp=sharing)**
+>
+> **If you found this project useful and want to help fund future builds** —or just want to help me survive the "Why did we spend $200 on AI credits this month?" conversation with my girlfriend—**consider tossing a few bucks in the tip jar.** Every donation goes straight toward tokens and keeping me out of the doghouse.
+>
+> [![Donate via PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/donate/?business=KK8LANY5RT7ZC&no_recurring=0&item_name=to+support+more+3AM+projects&currency_code=USD)
+
+
+<p align="center">
+  <a href="https://drive.google.com/file/d/1bjbF09c7U8N_iwUt01fZqiN4B4Cq17Yg/view?usp=sharing" target="_blank">
+    <img src="img/gauge-rpm.png" alt="Watch ICM67 Hardware Demo Video" width="70%" /><br />
+    <sub><b>▶ Click to Watch Live Hardware Demo Video (Google Drive)</b></sub>
+  </a>
+</p>
+
+---
+
 ## 1:1 SID Emulation (Top-Dash SID-HPD)
 
 ICM67 drives the factory Saab 9-3 upper monochrome **SID-HPD** display over its native `115.2 kbps` differential UART with **1:1 customization of every warning, menu, and page**:
@@ -18,7 +37,8 @@ ICM67 drives the factory Saab 9-3 upper monochrome **SID-HPD** display over its 
 
 ## Live Gauges (7-Card Swipeable Carousel)
 
-The main screen features a **7-card swipeable gauge carousel** right above the classic Saab menu:  
+The main screen features a **7-card swipeable gauge carousel** right above the classic Saab menu:
+
 `1. BOOST` → `2. TACHOMETER (RPM)` → `3. VOLTAGE` → `4. COOLANT` → `5. FUEL + DTE` → `6. CEL / TELLTALES` → `7. TRIONIC 8 LIVE`
 
 Every gauge card is paired with the top-dash **SID-HPD** page system—swiping left/right across the gauge carousel lets you cycle through live telemetry while keeping your upper SID display synced in tandem.
@@ -36,8 +56,8 @@ Every gauge card is paired with the top-dash **SID-HPD** page system—swiping l
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="img/gauge-voltage-low.png" alt="ICM67 Battery Voltage Low Alert" width="100%" /><br />
-      <sub><b>Battery Voltage (Low / Discharge)</b> — Live I-Bus voltage with color-coded health badge and zoned bar (10.0V–16.0V).</sub>
+      <img src="img/gauge-voltage-low.png" alt="Tachometer (RPM)" width="100%" /><br />
+      <sub><b>Tachometer (RPM)</b></sub>
     </td>
     <td align="center" width="50%">
       <img src="img/gauge-voltage-high.png" alt="ICM67 Battery Voltage High Alert" width="100%" /><br />
@@ -51,12 +71,15 @@ Every gauge card is paired with the top-dash **SID-HPD** page system—swiping l
 ## Chime Options (`Sound & Signals`) & DIY Chime Speaker Build
 
 Under **`Settings > Sound & Signals`**, ICM67 preserves the factory Saab audio/chime menu structure:
+
 - **Speed Dependent:** `Off` / `Low` / `Medium` / `High`
 - **TA / Alarm Volume:** `Off` / `Low` / `Medium` / `High`
 - **Chime Speaker:** `ON` / `STUB (OFF)`
 
 ### How to Add Your Own Chime Speaker
+
 By default, `ENABLE_CHIME_SPEAKER` is set to `0` (`STUB (OFF)`). To wire your own audible chime speaker for turn-signal clicks, warnings, and SID alerts:
+
 1. Open **`user_config.h`** (Step 6) and set:
    ```cpp
    #define ENABLE_CHIME_SPEAKER 1
@@ -78,11 +101,11 @@ By default, `ENABLE_CHIME_SPEAKER` is set to `0` (`STUB (OFF)`). To wire your ow
   <tr>
     <td align="center" width="50%">
       <img src="img/menu-dash-controls.png" alt="ICM67 OEM Dash Controls" width="100%" /><br />
-      <sub><b>OEM Dash Controls (SIDC Buttons)</b> — Sculpted Saab brightness rocker, Night Panel, ESP/TCS, Customize/Clear/Select, plus scrollable Driver &amp; Passenger window controls.</sub>
+      <sub><b>OEM Dash Controls</b> — Sculpted Saab brightness rocker, Night Panel, ESP/TCS, Customize/Clear/Select, and scrollable Driver/Passenger Window Controls.</sub>
     </td>
     <td align="center" width="50%">
       <img src="img/menu-extra-top.png" alt="ICM67 Settings Extra Menu" width="100%" /><br />
-      <sub><b>Settings &gt; EXTRA</b> — Quick access to ESP32 Tech 2, SD Logger Config, GoCAN DTC Scanner, USB Passthrough, Gauge Test Mode, and Custom Themes.</sub>
+      <sub><b>Settings &gt; EXTRA</b> — Quick access to ESP32 Tech 2, SD Logger, GoCAN DTC Scanner, USB Passthrough, Gauge Test Mode, Theme, Special, and DEBUG modes.</sub>
     </td>
   </tr>
 </table>
@@ -96,13 +119,13 @@ By default, `ENABLE_CHIME_SPEAKER` is set to `0` (`STUB (OFF)`). To wire your ow
 
 ### What's Broken / In Progress
 
-- **ESP32 Tech 2 (`68332` + Embedded `68331` CANdi):**  
+- **ESP32 Tech 2 (`68332` + Embedded `68331` CANdi):**
   The ESP32-S3 emulates both the **Tech 2 main MCU (`68332`)** and the **CANdi module (`68331` + 3× `SJA1000`)**, booting directly from your MicroSD PCMCIA `.bin` image. However, **debugging of the CANdi module connections is still required** so that the emulated SJA1000 channels are linked reliably to the right I-Bus and P-Bus transceivers.
   - Once the CANdi module is sorted out, **having the ESP32 patch local binary files on the SD card for Security Access** will become available.
   - *(Side note: In the future, to apply **SPS updates**, you will need a **GlobalTIS subscription** to have access to the latest module `.bin` files.)*
-- **Date & Time:**  
+- **Date & Time:**
   Currently a bit iffy because the development build uses an external **DS1339 RTC** (optional—installed because the test car has a battery killswitch and the BCM loses power daily). Normally, the ICM gets its time directly from the **BCM** over I-Bus (`0x520`).
-- **Idle States & Power Management:**  
+- **Idle States & Power Management:**
   ICM67 recognizes ignition/key states (inserted vs. removed), though full low-power idling behavior when the car is off is still a work in progress.
   - It **wakes the screen automatically** when it sees I-Bus activity (just like the OEM ICM2).
   - It can **wake up the I-Bus line** (`12V HV Wake-Up`) just like the original ICM if `MODE0` and `MODE1` are wired on your `TH8056` transceiver.
@@ -331,8 +354,3 @@ You can also connect **SavvyCAN**, **TrionicCANFlasher**, or **goCAN** directly 
 - **Musashi M680x0 CPU Emulation Engine (`firmware/s3_master/src/musashi/`):** Copyright © Karl Stenerud, distributed under the MIT-style permissive license (see header inside `src/musashi/m68k.h`).
 - **LovyanGFX:** Copyright © lovyan03, distributed under the FreeBSD License.
 - Built for the **Saab 9-3 (`9440`)** open-source diagnostic & enthusiast community.
-
-> **If you found this project useful and want to help fund future builds** —or just want to help me survive the "Why did we spend $200 on AI credits this month?" conversation with my girlfriend—**consider tossing a few bucks in the tip jar.** Every donation goes straight toward tokens and keeping me out of the doghouse.
->
-> [![Donate via PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/donate/?business=KK8LANY5RT7ZC&no_recurring=0&item_name=to+support+more+3AM+projects&currency_code=USD)
-
