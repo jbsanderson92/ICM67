@@ -1,6 +1,140 @@
 # ICM67 — Open-Source Saab 9-3 ICM2 Replacement, CAN Bus Suite & ESP32 Tech 2 Emulator
 
-**ICM67** is an open-source, multi-bus Saab 9-3 (`9440`, 2003–2006) Infotainment Control Module (ICM2) replacement, live P-Bus & I-Bus gauge/control cluster, SID-HPD top-dash driver, Lawicel SLCAN / GoCAN diagnostic tool, and **standalone ESP32 Tech 2 + Embedded CANdi** hardware emulator.
+**ICM67** is an open-source, multi-bus Saab 9-3 (`9440`, 2003–2006) Infotainment Control Module (ICM2) replacement, **1:1 SID-HPD top-dash emulator**, live P-Bus & I-Bus gauge/control cluster, Lawicel SLCAN / GoCAN diagnostic tool, and **standalone ESP32 Tech 2 + Embedded CANdi** hardware emulator.
+
+---
+
+## 1:1 SID Emulation (Top-Dash SID-HPD)
+
+ICM67 drives the factory Saab 9-3 upper monochrome **SID-HPD** display over its native `115.2 kbps` differential UART with **1:1 customization of every warning, menu, and page**:
+
+- **Every Warning & Popup Customizable:** Stock Check Control warnings, door/trunk ajar icons, and custom **Over-Temp Guard** alerts (Coolant ≥ 240°F / IAT ≥ 165°F) render directly on the SID-HPD alongside the ICM67 screen.
+- **Persistent Top 4-Button SID Dock (`<SID` | `CLEAR` | `SELECT` | `SID>`):**
+  - **`<SID` / `SID>`:** Cycles backward/forward through SID pages (`D.T.E + MPG`, `Fuel Avg`, `Avg Speed`, `Speed Warn`, `Trip Dist`, `Date`). Both buttons also glow **vibrant Saab orange in 1:1 phase with your left/right turn signals and hazards**.
+  - **`CLEAR`:** Short tap dismisses/acknowledges active SID Check Control warnings (and backs out of submenus). **Hold `CLEAR` for 3 seconds** to trigger a factory **Service Reset** (`0x310`).
+  - **`SELECT` / `SET`:** Selects or confirms the active SID page/setting (e.g., setting Speed Warning or toggling trip parameters) and activates the highlighted ICM67 menu item.
+
+---
+
+## Live Gauges (7-Card Swipeable Carousel)
+
+The main screen features a **7-card swipeable gauge carousel** right above the classic Saab menu:  
+`1. BOOST` → `2. TACHOMETER (RPM)` → `3. VOLTAGE` → `4. COOLANT` → `5. FUEL + DTE` → `6. CEL / TELLTALES` → `7. TRIONIC 8 LIVE`
+
+Every gauge card is paired with the top-dash **SID-HPD** page system—swiping left/right across the gauge carousel lets you cycle through live telemetry while keeping your upper SID display synced in tandem.
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="img/gauge-rpm.png" alt="ICM67 Segmented RPM Tachometer Gauge" width="100%" /><br />
+      <sub><b>Tachometer (RPM)</b> — Motorsport-style segmented bar tachometer (0–7,000 RPM) with 4.8K+ redline zone.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="img/gauge-t8-live.png" alt="ICM67 Trionic 8 Live Tuning Monitor" width="100%" /><br />
+      <sub><b>Trionic 8 Live (Card 7)</b> — Live Boost, Coolant, Ignition offset, IAT/RPM, and 4-cylinder Knock (<code>KNK</code>) &amp; Misfire (<code>MIS</code>) session deltas (tap to reset).</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="img/gauge-voltage-low.png" alt="ICM67 Battery Voltage Low Alert" width="100%" /><br />
+      <sub><b>Battery Voltage (Low / Discharge)</b> — Live I-Bus voltage with color-coded health badge and zoned bar (10.0V–16.0V).</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="img/gauge-voltage-high.png" alt="ICM67 Battery Voltage High Alert" width="100%" /><br />
+      <sub><b>Battery Voltage (High / Overcharge)</b> — Instant visual warning if alternator voltage exceeds safe thresholds.</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Chime Options (`Sound & Signals`) & DIY Chime Speaker Build
+
+Under **`Settings > Sound & Signals`**, ICM67 preserves the factory Saab audio/chime menu structure:
+- **Speed Dependent:** `Off` / `Low` / `Medium` / `High`
+- **TA / Alarm Volume:** `Off` / `Low` / `Medium` / `High`
+- **Chime Speaker:** `ON` / `STUB (OFF)`
+
+### How to Add Your Own Chime Speaker
+By default, `ENABLE_CHIME_SPEAKER` is set to `0` (`STUB (OFF)`). To wire your own audible chime speaker for turn-signal clicks, warnings, and SID alerts:
+1. Open **`user_config.h`** (Step 6) and set:
+   ```cpp
+   #define ENABLE_CHIME_SPEAKER 1
+   #define PIN_CHIME_OUT        7   // Node 2 (ESP32-C6) PWM output
+   ```
+2. **Simple Build:** Connect a **3.3V passive piezo buzzer** between **Node 2 `GPIO 7`** and **`GND`** (with a `100 Ω` series resistor).
+3. **Louder OEM-Style Build:** Drive a small **8 Ω / 0.5 W mini speaker** from `5V` using a basic NPN transistor (`2N2222` or `S8050`) with a `1 kΩ` base resistor on `GPIO 7` and a flyback diode (`1N4148`) across the speaker.
+
+---
+
+## Work in Progress (Current Status)
+
+> [!NOTE]
+> **1:1 ICM2 emulation is actively being debugged.** Below is an honest breakdown of what works right now and what is still in progress.
+
+### What Works
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="img/menu-dash-controls.png" alt="ICM67 OEM Dash Controls" width="100%" /><br />
+      <sub><b>OEM Dash Controls (SIDC Buttons)</b> — Sculpted Saab brightness rocker, Night Panel, ESP/TCS, Customize/Clear/Select, plus scrollable Driver &amp; Passenger window controls.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="img/menu-extra-top.png" alt="ICM67 Settings Extra Menu" width="100%" /><br />
+      <sub><b>Settings &gt; EXTRA</b> — Quick access to ESP32 Tech 2, SD Logger Config, GoCAN DTC Scanner, USB Passthrough, Gauge Test Mode, and Custom Themes.</sub>
+    </td>
+  </tr>
+</table>
+
+- **DASH CONTROLS (SIDC Buttons on One Page):** Full sculpted Saab button panel for Brightness (`-` / `+`), `NIGHTPANEL`, `ESP / TCS` (with skidding-car icon & status feedback), `CUSTOMIZE`, `CLEAR` (3s hold for Service Reset), `SELECT`, plus scrollable Driver & Passenger **Window Controls**.
+- **ORIGINAL MENU LAYOUT & GREEN FONT:** Uses the **exact same Saab green font, menu hierarchy, and menu options** as the factory 2003–2006 ICM2—including `System Settings` (Units, Door Locking, Speed Scale, Language, Service Info), `Date & Time`, `Sound & Signals`, `Climate System`, `Theft Alarm`, `Rain Sensor` sensitivity, and `Display & Night Panel`.
+- **GoCAN Multi-ECU DTC Scanner:** Reads (`$A9`) and clears (`$04`) GMLAN DTCs across 18 P-Bus and I-Bus modules with automatic MicroSD CSV export.
+- **SD Logging (P-Bus & I-Bus MicroSD Frame Logging):** Core 0 PSRAM-ring-buffered CSV logging to `/logs/I-bus/` and `/logs/P-bus/` (`OFF`, `I-BUS`, `P-BUS`, `BOTH`) with live frame/KB/drop counters and instant `FLUSH SD NOW`.
+- **USB Passthrough (Lawicel SLCAN):** Turns the ESP32-S3 USB-C port into a Lawicel SLCAN adapter for **SavvyCAN**, **TrionicCANFlasher**, and **goCAN** (`P-BUS 500k`, `I-BUS 33.3k`, or `DUAL P+I`). Automatically enables **Flash-Safe Mode** (stops SD logging, pauses SID-HPD, disables OBD polling) so ECU flashing stays clean.
+- **Custom THEME Editor:** 6 quick presets plus live **Hue**, **Accent Saturation**, and **BG Tint** sliders, live preview card, `STOCK` (Saab Green) reset, and `SAVE TO NVS`.
+
+### What's Broken / In Progress
+
+- **ESP32 Tech 2 (`68332` + Embedded `68331` CANdi):**  
+  The ESP32-S3 emulates both the **Tech 2 main MCU (`68332`)** and the **CANdi module (`68331` + 3× `SJA1000`)**, booting directly from your MicroSD PCMCIA `.bin` image. However, **debugging of the CANdi module connections is still required** so that the emulated SJA1000 channels are linked reliably to the right I-Bus and P-Bus transceivers.
+  - Once the CANdi module is sorted out, **having the ESP32 patch local binary files on the SD card for Security Access** will become available.
+  - *(Side note: In the future, to apply **SPS updates**, you will need a **GlobalTIS subscription** to have access to the latest module `.bin` files.)*
+- **Date & Time:**  
+  Currently a bit iffy because the development build uses an external **DS1339 RTC** (optional—installed because the test car has a battery killswitch and the BCM loses power daily). Normally, the ICM gets its time directly from the **BCM** over I-Bus (`0x520`).
+- **Idle States & Power Management:**  
+  ICM67 recognizes ignition/key states (inserted vs. removed), though full low-power idling behavior when the car is off is still a work in progress.
+  - It **wakes the screen automatically** when it sees I-Bus activity (just like the OEM ICM2).
+  - It can **wake up the I-Bus line** (`12V HV Wake-Up`) just like the original ICM if `MODE0` and `MODE1` are wired on your `TH8056` transceiver.
+  - **Turtle Icon Note:** If you see a **turtle icon** on the upper SID screen and the ICM67 screen is off, it simply means the **key is not in the ignition**.
+
+### ICM2 / O-Bus & Marriage Emulation (`DEBUG` Modes)
+
+ICM67 currently includes **4 `DEBUG` modes** (selectable in `Settings > EXTRA > DEBUG` and saved in NVS) as part of an ongoing state machine for different vehicle setups:
+
+1. **`OFF` (Full Virginized ICM2 Clone — WIP):** Acts like a completely virginized ICM2 for you to add/marry to the vehicle with a Tech 2. Saves marriage info in ESP32 NVS and behaves like an original ICM2 while broadcasting a fake O-Bus response so Trionic/CIM stay happy. *(Not working that well yet; actively being debugged.)*
+2. **`ON - Passive` (Default):** Debugging mode is ON—100% passive (listen-only) on both I-Bus and P-Bus. You will get a stored DTC for a missing ICM2, but it **does not cause a CEL or any driving issues**.
+3. **`ON - ESP Button`:** Enables all buttons on `DASH CONTROLS`. Makes ICM67 broadcast brightness, Night Panel, and ESP button state to the car.
+4. **`ON - FAKE`:** Pretends the ICM2 is present and married on already-married vehicles so you do not receive a missing-ICM2 DTC.
+
+---
+
+## `EXTRA > SPECIAL` Menu Explained
+
+Navigate to **`Settings > EXTRA > Special`** to configure advanced display guards, logging, and Saab lighting/cranking features (all lighting/push-start toggles default **OFF** on first boot):
+
+| Option | Description |
+| :--- | :--- |
+| **`LOGGING`** | Opens the MicroSD CAN Logger screen (`OFF`, `I-BUS`, `P-BUS`, `BOTH`). |
+| **`Auto-Dim Sync`** | Syncs the ICM67 TFT backlight smoothly to the Saab dashboard dimmer wheel and headlight state over I-Bus. |
+| **`Night Panel Scr Off`** | Blanks the ICM67 screen automatically whenever **Night Panel** is turned ON (tap screen to temporarily wake). |
+| **`Reverse Scr Off`** | Automatically blanks the ICM67 screen when Reverse gear is engaged. |
+| **`Over-Temp Guard`** | Forces the screen awake (even if Night Panel/Standby blanked) with a full-screen red alert + SID warning if Coolant ≥ `240°F` or IAT ≥ `165°F`. |
+| **`ERR Toast Alerts`** | Toggles top-bar error toast notifications for UART CRC errors, C6 link drops, CAN bus-off, or T8 poll errors. |
+| **`Comfort Blinkers`** | Adds modern one-touch **3-blink lane-change** turn signals when tapping the indicator stalk. |
+| **`EXTRA Blinkers`** | Opens a submenu to blink auxiliary lights with turn signals/hazards: **`Master`**, **`Front Fog Lights`**, **`Rear Fog Lights`**, **`Rear Brake Lights`**, and **`Rear Reverse Lights`**. |
+| **`HIGH MIDDLE 3 BLINK`** | Pulses the third/center high-mount brake light (CHMSL) 3 times on initial braking. |
+| **`PUSH START`** | Enables a full-screen **LAUNCH / START** press-and-hold cranking overlay when Key is ON and RPM is 0 (with hard safety interlocks: auto-cuts above `300 RPM`, `4.0 s` max crank, `3.0 s` cooldown). |
 
 ---
 
@@ -10,12 +144,6 @@
 >
 > A dedicated **Serial / Terminal Edition** is also planned for users running an **ESP32-S3 without any display**.  
 > **Please note: A FAT32 MicroSD card IS still required** across all editions (used for Tech 2 PCMCIA/EPROM images, diagnostic/telemetry logging, and configuration snapshots).
->
-> **If you found this project useful and want to help fund future builds** —or just want to help me survive the "Why did we spend $200 on AI credits this month?" conversation with my girlfriend—**consider tossing a few bucks in the tip jar.** Every donation goes straight toward tokens and keeping me out of the doghouse.
->
-> [![Donate via PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/donate/?business=KK8LANY5RT7ZC&no_recurring=0&item_name=to+support+more+3AM+projects&currency_code=USD)
-
-
 
 ---
 
@@ -24,53 +152,6 @@
 > 1. **No Proprietary ROM Binaries Included:** This repository contains **zero** copyrighted GM/Saab ROMs, EPROM dumps, or Tech 2 PCMCIA card binaries (`/tech2/eprom.bin`, `/tech2/*.bin`, `/tech2/candi.bin`). You must legally supply your own dumped/owned files on the MicroSD card.
 > 2. **No Engine Immobilizer Cipher / Bypass Included:** All Trionic 8 engine immobilizer cryptography (`0x480`/`0x488` key/S-box tables) and personal vehicle identifiers have been **completely removed** from this public release. ICM67 operates strictly as a diagnostic, telemetry, dashboard control, SID display, infotainment O-Bus/ICM2 proxy, and Tech 2 host interface.
 > 3. **Bench & Vehicle Safety:** Default startup mode is **`ON - PASSIVE`** (listen-only CAN telemetry unless you explicitly trigger an action). Always test bench wiring before connecting to a vehicle harness.
-
----
-
-## Screen Previews
-
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <img src="img/main-menu-mock.jpeg" alt="ICM67 Main Menu and Boost Gauge" width="100%" /><br />
-      <sub><b>Main Menu & Swipeable Gauge Carousel</b> — 7 live gauge cards (Boost w/ Peak tracker, RPM bar, Voltage, Coolant, Fuel/DTE, Telltales, Trionic 8 live) with top SID dock and menu navigation.</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="img/dash-controls-mock.jpeg" alt="ICM67 OEM Dash Controls" width="100%" /><br />
-      <sub><b>OEM Dash & Window Controls</b> — Sculpted Saab brightness rocker, Night Panel, ESP/TCS, Customize/Clear/Select, plus scrollable Driver & Passenger window controls.</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <img src="img/goCAN-dtc-scan.jpeg" alt="ICM67 GoCAN DTC Scanner" width="100%" /><br />
-      <sub><b>GoCAN Multi-ECU DTC Scanner</b> — Scans & clears GMLAN fault codes across P-Bus and I-Bus modules with automatic MicroSD CSV export.</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="img/tech2.jpeg" alt="ICM67 Standalone ESP32 Tech 2 Mode" width="100%" /><br />
-      <sub><b>Standalone ESP32 Tech 2 + CANdi Mode</b> — Full 68332 Tech 2 + CANdi emulator running directly from MicroSD with translucent NAV/keypad touch overlay and live Dual-C6 link status.</sub>
-    </td>
-  </tr>
-</table>
-
-## Features
-
-- **Live Dual-Bus Telemetry & Gauges:**
-  - **500 kbps P-Bus (High-Speed CAN):** RPM (`0x110`), calibrated Boost PSI (`0x301`), Wheel Speed (`0x280`), Coolant Temp, ATF Temp, Throttle, Gear PRNDM, and optional Card-7 Trionic 8 live monitoring.
-  - **33.333 kbps I-Bus (Single-Wire GMLAN CAN):** Ignition power state (`0x060`/`0x090`/`0x140`), Ambient Temp, Fuel level & consumption, Battery Voltage, Telltales, Steering/Dash Controls, Door/Trunk ajar state (`0x490`), and BCM Clock sync (`0x520`/`0x670`).
-- **Car-Safe Bus Modes (`DEBUG` Mode Selector, Saved in NVS):**
-  - **`ON - PASSIVE` (Default):** Strictly listens on both buses—reads gauges, SID Check Control warnings, and DTCs without spamming the car. Only transmits when you press an explicit user control (Windows, GoCAN scan/clear).
-  - **`ON - ESP BTN`:** Passive telemetry plus factory SIDC controller broadcasts (`ESP OFF`, `Night Panel`, `CLEAR`, dimmer, and vehicle customizations).
-  - **`ON - FAKE`:** Emulates a pre-married original ICM2 infotainment unit (`0x040 -> 0x045`) and Virtual O-Bus (`0x247` / `0x251..0x25A`) so the CIM stays happy without an OEM radio fitted.
-  - **`OFF` (1:1 Virginized ICM2 Clone):** Behaves as a factory-virgin ICM2 module that can be married or divorced using a GM Tech 2 and remembers its married state + VIN in ESP32 NVS.
-- **Saab Top-Dash SID-HPD Driver (`115.2 kbps` Differential UART):**
-  - Drives the stock Saab 9-3 upper monochrome SID-HPD display directly (`D.T.E + MPG`, trip computer stats, Check Control popups, door/car icons, brightness/Night Panel sync). Optional—can be disabled cleanly in `user_config.h`.
-- **Standalone ESP32 Tech 2 + Embedded CANdi Mode (`SETTINGS -> EXTRA -> ESP32 TECH2`):**
-  - Reboots the ESP32-S3 into a full Motorola **68332 Tech 2** + **CANdi (`SJA1000` / Dual-C6)** emulator reading your PCMCIA `.bin` straight from MicroSD.
-  - Supports **DLC Pin 6/14 (500 kbps P-Bus)** and **DLC Pin 1 (33.333 kbps I-Bus + 12V HV Wake-Up)** through the two ESP32-C6 CAN modems—including **Security Access** and module communications (`CIM`, `BCM`, `T8`, `ESP`, `ICM`, etc.).
-  - Touch overlay includes cycling keypad pages (`HIDDEN`, `NAV`, `SOFTKEYS/NUM`) in the top-right corner. **Hold `EXIT` for 5 seconds** (or tap `Reset` on the S3) to return cleanly to ICM67.
-- **GoCAN DTC Scanner & Lawicel SLCAN USB Passthrough:**
-  - Built-in multi-ECU GMLAN `$A9` DTC read & `$04` clear across P-Bus and I-Bus modules.
-  - Lawicel-compatible USB SLCAN passthrough (`O`/`L`/`C`/`t`/`S`) for PC tools such as **SavvyCAN**, **TrionicCANFlasher**, and **goCAN**.
 
 ---
 
@@ -91,7 +172,7 @@ The current build uses three ESP32 modules linked over a **1,000,000 bps (1 Mbps
 ### Bill of Materials (Current Build)
 
 > [!TIP]
-> **Impatient Builder / Fast-Shipping Parts List:** The Amazon links below are specifically picked for people who are impatient and want **Amazon Next-Day / Prime delivery** instead of waiting weeks on AliExpress or overseas shipping. You can source cheaper equivalents elsewhere if you don't mind waiting, but everything below gets you on the bench fast (with DigiKey for the bare Melexis SWCAN IC).
+> **Impatient Builder / Fast-Shipping Parts List:** The Amazon links below are specifically picked for people who are really impatient and want **Amazon Next-Day / Prime delivery** instead of waiting weeks on AliExpress or overseas shipping. You can source cheaper equivalents elsewhere if you don't mind waiting, but everything below gets you on the bench fast (with DigiKey for the bare Melexis SWCAN IC).
 
 1. **1x ESP32-S3 Dev Board with 8 MB OPI/Octal PSRAM** (e.g., `ESP32-S3-WROOM-1 N8R8` or `N16R8`) — **OPI PSRAM is required** for Tech 2 emulation and PSRAM CAN ring buffers.
    - *All-in-One Option (ESP32-S3 + 3.5" IPS Capacitive Touchscreen + MicroSD Slot):* [Hosyond 3.5" ESP32-S3 Capacitive Touchscreen Module (Amazon)](https://www.amazon.com/dp/B0H28X8SQ4) — combines items 1, 3, 4 (slot), and 5 on a single board.
@@ -108,6 +189,7 @@ The current build uses three ESP32 modules linked over a **1,000,000 bps (1 Mbps
 8. *(Optional)* **1x Second `SN65HVD230` / `VP230` Transceiver** on Node 1 if wiring the factory Saab top-dash **SID-HPD** differential UART *(covered if ordering a 2-pack of the ECSiNG breakout above)*.
 9. *(Optional)* **1x I2C RTC (`DS1339` or `DS3231` @ `0x68`)** on Node 2 for battery-backed Saab BCM clock synchronization.
 10. **Inline `390 Ω` – `1 kΩ` resistors** on inter-MCU UART TX/RX lines for ESD/contention safety, plus common **GND** across all three boards and transceivers.
+
 ---
 
 ## Default Pinout Reference (Editable in `user_config.h`)
@@ -249,3 +331,8 @@ You can also connect **SavvyCAN**, **TrionicCANFlasher**, or **goCAN** directly 
 - **Musashi M680x0 CPU Emulation Engine (`firmware/s3_master/src/musashi/`):** Copyright © Karl Stenerud, distributed under the MIT-style permissive license (see header inside `src/musashi/m68k.h`).
 - **LovyanGFX:** Copyright © lovyan03, distributed under the FreeBSD License.
 - Built for the **Saab 9-3 (`9440`)** open-source diagnostic & enthusiast community.
+
+> **If you found this project useful and want to help fund future builds** —or just want to help me survive the "Why did we spend $200 on AI credits this month?" conversation with my girlfriend—**consider tossing a few bucks in the tip jar.** Every donation goes straight toward tokens and keeping me out of the doghouse.
+>
+> [![Donate via PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/donate/?business=KK8LANY5RT7ZC&no_recurring=0&item_name=to+support+more+3AM+projects&currency_code=USD)
+
