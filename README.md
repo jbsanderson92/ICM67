@@ -7,7 +7,7 @@
 ## Live Hardware Demo Video
 
 > **Watch the full UI, live gauges, and menu walkthrough on hardware:**  
-> **[▶ Watch ICM67 Demo Video on Google Drive](https://drive.google.com/file/d/1bjbF09c7U8N_iwUt01fZqiN4B4Cq17Yg/view?usp=sharing)**
+> **[▶ Watch ICM67 Demo Video on Google Drive](https://drive.google.com/file/d/1XsEaKzKF7gsZA2dT4PCNmDjP0YZoFJsD/view?usp=sharing)**
 >
 > **If you found this project useful and want to help fund future builds** —or just want to help me survive the "Why did we spend $200 on AI credits this month?" conversation with my girlfriend—**consider tossing a few bucks in the tip jar.** Every donation goes straight toward tokens and keeping me out of the doghouse.
 >
