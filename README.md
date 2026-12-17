@@ -4,7 +4,7 @@ Open-source 3-MCU **ESP32-S3 + Dual ESP32-C6** replacement infotainment display 
 
 | OEM ICM67 Boost & Menu UI | Embedded Saab Tech 2 (`148.000`) + CANdi |
 | :---: | :---: |
-| <a href="IMG/home-boost-gauge.jpg"><img src="IMG/home-boost-gauge.jpg" width="410" alt="ICM67 Main Menu & Live Boost Gauge"></a> | <a href="IMG/tech2-tiny-mode-splash.jpg"><img src="IMG/tech2-tiny-mode-splash.jpg" width="410" alt="Embedded Tech 2 Tiny Mode Welcome Screen"></a> |
+| <a href="IMG/home-boost-gauge.jpg"><img src="IMG/home-boost-gauge.jpg" width="410" alt="ICM67 Main Menu & Live Boost Gauge"></a> | <a href="IMG/tech2-tiny-mode-splash.jpg"><img src="IMG/tech2-tiny-mode-splash.jpg" width="410" alt="TINY TECH2"></a> |
 
 <sub>*(Click any photo or screenshot in this guide to open the full-size high-resolution image.)*</sub>
 
