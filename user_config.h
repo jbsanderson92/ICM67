@@ -5,9 +5,11 @@
 #include <stdint.h>
 
 // =============================================================================
-// ICM67 — USER CONFIGURATION FILE
-// Edit the sections below to match your Saab, your display/touch panel, and
-// your ESP32-S3 / ESP32-C6 board pinout before compiling and flashing.
+// espTECH32 — USER CONFIGURATION FILE (shared ICM67 pin map)
+// This Tech 2-only build uses the S3 display/touch/SD/UART pins and the C6 CAN +
+// link pins below; ICM67-only settings (gauges, SID-HPD, O-Bus, etc.) are unused.
+// Edit the sections below to match your display/touch panel and your
+// ESP32-S3 / ESP32-C6 board pinout before compiling and flashing.
 //
 // NOTE:
 //  - This public release contains NO proprietary GM/Saab ROMs and NO engine
@@ -24,7 +26,7 @@
 
 // 17-character placeholder VIN shown in diagnostics until read from the car or
 // written via Tech 2. Replace with your own Saab VIN if desired.
-#define USER_VEHICLE_VIN             "YS3FD49Y000000000"
+#define USER_VEHICLE_VIN             "YS3FH49Y061000000"
 
 // Units displayed on gauges and SID-HPD
 #define UI_USE_FAHRENHEIT            1   // 1 = Fahrenheit (F) & PSI, 0 = Celsius (C)
@@ -49,7 +51,32 @@
 // NO physical MOST optical transceiver or audio hardware is required)
 #define ENABLE_VIRTUAL_OBUS          1
 #define VIRTUAL_OBUS_NODE_MASK       0x00FFU // Bits 0..7: EHU, CDF, AMP1, AMP2, CDCR, DVD, CU, DAB
+// Optional Bench-Only P-Bus Immobilizer Responder Placeholders (omitted in public release;
+// keep ENABLE_PBUS_IMMO_RESPONDER = 0 on any vehicle with a functioning CIM)
+#define IMMO_KEY_12B                 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+#define IMMO_MANUFACTURER_TAG        0x00, 0x00, 0x00, 0x00
+#define IMMO_INIT_STATE_4B           0x00, 0x00, 0x00, 0x00
+#define IMMO_RESP_PREFIX_4B          0x00, 0x00, 0x00, 0x00
 
+// P-Bus Trionic 8 Immobilizer Challenge/Response (0x480 -> 0x488) cipher tables
+// (restored from the ICM2 1-1 config; required by common/icm_t8_cipher.cpp)
+#ifndef ENABLE_PBUS_IMMO_RESPONDER
+#define ENABLE_PBUS_IMMO_RESPONDER   0  // Keep 0 with a stock CIM installed
+#endif
+
+static const uint8_t T8_BITMASK[9] = {
+    0x00, 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80
+};
+
+static const uint8_t T8_KEY_SCHED[29] = {
+    IMMO_KEY_12B,
+    IMMO_MANUFACTURER_TAG,
+    IMMO_KEY_12B, 0x00
+};
+
+static const uint8_t T8_INIT_STATE[4] = { IMMO_INIT_STATE_4B };
+
+static const uint8_t T8_SBOX[256] = { 0x00 };
 
 // =============================================================================
 // STEP 2: DISPLAY PANEL & TOUCH CONTROLLER SELECTION (ESP32-S3)
@@ -188,6 +215,9 @@ constexpr int PIN_BTN_RIGHT = 21;  // Enter / SELECT (>)
 #define SID_HPD_KEEPALIVE_MS         10000UL
 #define SID_DEFAULT_PAGE             0U       // 0=D.T.E+MPG, 1=Fuel Avg, 2=Avg Spd, 3=Spd Warn, 4=Dist, 5=Date
 #define SID_SPEED_WARN_MPH_DEF       75U
+#define SID_SPEED_WARN_ENABLED_DEF   0        // SID Speed Warn defaults OFF (fresh + migrated NVS)
+#define SAAB_93_TANK_LITERS          58.0f    // Saab 9-3 NG (9440) fuel tank capacity (58 L)
+#define SAAB_93_TANK_GAL             (SAAB_93_TANK_LITERS / 3.785411784f)
 
 // UART Link & Status LED on Node 1 (ESP32-C6)
 #define PIN_C6_1_LINK_TX             16       // UART0 TX -> Node 2 PIN_C6_2_LINK_RX
@@ -282,9 +312,9 @@ constexpr int PIN_BTN_RIGHT = 21;  // Enter / SELECT (>)
 #define ICM_BL_PWM_CH                7
 #define ICM_BL_NIGHT_MIN             28U
 #define ICM_BL_RAMP_STEP             10U
-#define ICM_SCREEN_WAKE_MS           6000UL
+#define ICM_SCREEN_WAKE_MS           15000U
 #define ICM_TOUCH_WAKE_GRACE_MS      300UL
-#define ICM_STANDBY_WAKE_MS          15000UL
+#define ICM_STANDBY_WAKE_MS          15000U
 #define ICM_IDLE_SLEEP_MS            300000UL
 #define PBUS_CAN_BPS                 500000UL
 #define IBUS_CAN_BPS                 33333UL

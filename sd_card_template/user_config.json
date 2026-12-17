@@ -1,0 +1,22 @@
+{
+  "sid_page0": {
+    "enabled": true,
+    "top_fmt": "DTE {DTE}  I:{IMPG} A:{AMPG}",
+    "mid_fmt": "CLT {CLT}  {BAT}  {OUT}",
+    "bot_fmt": "",
+    "orange_fmt": "{DATE}"
+  },
+  "security_keys": {
+    "T8_7E8_L01": { "seed": "", "key": "" },
+    "CIM_645_L01": { "seed": "", "key": "" }
+  },
+  "starter_ae": {
+    "enabled": false,
+    "cpid": "0x00",
+    "mask_hi": "0x00",
+    "mask_lo": "0x00",
+    "state_hi": "0x00",
+    "state_lo": "0x00",
+    "max_crank_ms": 8000
+  }
+}

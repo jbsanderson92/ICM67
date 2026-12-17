@@ -127,12 +127,16 @@ enum IcmChimeType {
 enum IcmDiagCommand {
     ICM_DIAG_SCAN_ALL   = 0x01, // GMLAN $A9 $81 $1A across P-Bus + I-Bus
     ICM_DIAG_CLEAR_ALL  = 0x02, // GMLAN $04 across P-Bus + I-Bus
-    ICM_DIAG_READ_VIN   = 0x03  // GMLAN $1A $90 (T8/CIM) or I-Bus 0x690/0x700
+    ICM_DIAG_READ_VIN   = 0x03, // GMLAN $1A $90 (T8/CIM) or I-Bus 0x690/0x700
+    ICM_DIAG_T8_SEED_27 = 0x04  // T8 $27 Seed/Key check -> /logs/Keyseed
 };
 
-enum IcmMarryEventType {
-    ICM_MARRY_EVT_ICM_040 = 0x04, // I-Bus 0x040 CIM infotainment challenge / divorce
-    ICM_MARRY_EVT_ICM_045 = 0x05  // I-Bus 0x045 ICM2 infotainment marriage reply
+enum IcmImmoEventType {
+    ICM_IMMO_EVT_T8_CHAL_480   = 0x01, // P-Bus 0x480 challenge observed
+    ICM_IMMO_EVT_T8_RESP_488   = 0x02, // P-Bus 0x488 response observed/transmitted
+    ICM_IMMO_EVT_T8_SEED_27    = 0x03, // P-Bus 0x7E8 $27 seed/key exchange
+    ICM_IMMO_EVT_ICM_MARRY_040 = 0x04, // I-Bus 0x040 challenge / divorce to ICM2
+    ICM_IMMO_EVT_ICM_MARRY_045 = 0x05  // I-Bus 0x045 marriage response from ICM2
 };
 
 enum IcmSidPageId {
@@ -169,7 +173,9 @@ enum IcmSidCtrlFlags {
     ICM_SID_CTRL_CHECK_POPUP   = 0x04, // Check Control warning active on green+orange
     ICM_SID_CTRL_FORCE_REINIT  = 0x08, // Force HPD 0x81/0x60 layout rebuild
     ICM_SID_CTRL_RAW_TILE_MODE = 0x10, // Flush dirty 64x8 tiles via HPD opcode 0x32
-    ICM_SID_CTRL_CLOCK_24H     = 0x20  // 24H clock formatting
+    ICM_SID_CTRL_CLOCK_24H     = 0x20, // 24H clock formatting
+    ICM_SID_CTRL_ORANGE_RAW    = 0x40, // Render Region 0x02 via 0x32 raw tiles when icon_id == SID_ICON_NONE
+    ICM_SID_CTRL_TOOL_HOLD     = 0x80  // Tool override hold (TECH2 / static I-Bus Flasher keeps SID awake)
 };
 
 enum IcmTelemStatusBits {
@@ -209,7 +215,10 @@ enum IcmTelltaleBits : uint16_t {
 enum IcmUiBusModeFlags : uint8_t {
     ICM_UIBUS_SCREEN_AWAKE      = (1U << 0),
     ICM_UIBUS_NEED_PBUS_SUMMARY = (1U << 1), // Passive P-Bus summary needed (~18 Hz vs 0 Hz)
-    ICM_UIBUS_POLL_T8_CARD7     = (1U << 2)  // Card 7 TRIONIC active on Main Menu -> permit 5-8 Hz 0x7E0 polling
+    ICM_UIBUS_POLL_T8_CARD7     = (1U << 2), // Card 7 TRIONIC active on Main Menu -> permit 5-8 Hz 0x7E0 polling
+    ICM_UIBUS_OVR_GOCAN_SCR     = (1U << 4), // GoCAN DTC Scanner screen open on S3
+    ICM_UIBUS_OVR_TECH2_MODAL   = (1U << 5), // Tech 2 confirm/reboot modal active on S3
+    ICM_UIBUS_OVR_FLASHER_SCR   = (1U << 6)  // Flasher progress screen open on S3
 };
 
 enum IcmT8LiveFlags : uint8_t {
@@ -253,11 +262,12 @@ enum IcmCrankAction {
 enum IcmCrankStatusBits {
     ICM_CRANK_ST_ACTIVE   = (1U << 0), // Starter cranking currently active on C6_1
     ICM_CRANK_ST_COOLDOWN = (1U << 1), // In post-timeout/post-cutoff cooldown
+    ICM_CRANK_ST_IMMO_RDY = (1U << 2), // T8 0x480 challenge captured / 0x488 cipher ready
     ICM_CRANK_ST_SEEN_110 = (1U << 3)  // Live P-Bus 0x110 RPM frame recently valid
 };
 
 enum IcmPingNodeFlags {
-    ICM_PING_FLG_AUTH_OK      = (1U << 0), // C6_2: married_ | C6_1: link ready
+    ICM_PING_FLG_AUTH_OK      = (1U << 0), // C6_2: married_ | C6_1: 5/5 KEEYSEED self-test
     ICM_PING_FLG_PERIPH_OK    = (1U << 1), // C6_2: rtcStat==2 | C6_1: hpdOk
     ICM_PING_FLG_TRICKLE_ZERO = (1U << 2), // C6_2: live I2C read DS1339 REG_TRICKLE == 0x00
     ICM_PING_FLG_VIN_MATCH    = (1U << 3), // C6_2: 17-char VIN matches USER_VEHICLE_VIN
@@ -284,6 +294,9 @@ enum IcmMsgType {
     ICM_MSG_CAN_LOG_BATCH    = 0x11, // IcmCanLogBatchPayload (up to 12 packed frames)
     ICM_MSG_SLCAN_CTRL       = 0x12, // IcmSlcanCtrlPayload
     ICM_MSG_CAN_TX_ACK       = 0x13, // IcmCanTxAckPayload (C6_1/C6_2 -> S3 Tech 2 CANdi TX completion)
+// <FLASHER_PROTO_ENUM>
+    ICM_MSG_CAN_BITRATE      = 0x14, // IcmCanBitratePayload (S3 -> C6 set/restore TWAI bitrate; C6 -> S3 reply)
+// </FLASHER_PROTO_ENUM>
 
     // SID-HPD 115.2k UART Display Bridge (0x20 - 0x2F)
     ICM_MSG_HPD_RAW          = 0x20, // IcmHpdRawPayload
@@ -312,12 +325,12 @@ enum IcmMsgType {
     ICM_MSG_SPECIAL_CFG      = 0x54, // IcmSpecialCfgPayload (S3 -> C6_2 + C6_1 boot/change sync)
     ICM_MSG_CRANK_CMD        = 0x55, // IcmCrankCmdPayload (S3 -> C6_1 press-and-hold crank)
 
-    // GoCAN Diagnostics, Marriage & Virtual O-Bus Events (0x60 - 0x6F)
+    // GoCAN Diagnostics, Immobilizer & Virtual O-Bus Events (0x60 - 0x6F)
     ICM_MSG_DIAG_CMD         = 0x60, // IcmDiagCmdPayload
     ICM_MSG_DIAG_DTC         = 0x61, // IcmDiagDtcPayload
     ICM_MSG_DIAG_DONE        = 0x62, // IcmDiagDonePayload
     ICM_MSG_VIN              = 0x63, // IcmVinPayload
-    ICM_MSG_MARRY_LOG        = 0x64, // IcmMarryLogPayload
+    ICM_MSG_IMMO_LOG         = 0x64, // IcmImmoLogPayload
     ICM_MSG_OBUS_EVENT       = 0x65  // IcmObusEventPayload
 };
 
@@ -465,6 +478,31 @@ typedef struct {
     uint32_t ticket;   // Echoed ticket from IcmCanFramePayload.ts_ms
 } IcmCanTxAckPayload;
 
+// <FLASHER_PROTO_STRUCT>
+// --- 0x14: SD Flasher CAN Bitrate Switch (S3 -> C6 request, C6 -> S3 reply) ---
+// Used by the S3 /FLASHER/ engine for GMLAN high-speed programming (e.g. SWCAN 33.333k <-> 83.333k).
+// Safety: a C6 automatically restores its nominal bitrate when Flash-Safe mode ends (heartbeat lease
+// expiry / S3 reset), so a crashed session can never leave the vehicle bus at the wrong rate.
+enum IcmCanBitrateAction : uint8_t {
+    ICM_BITRATE_ACT_SET     = 0x00, // Switch to 'bitrate' (requires Flash-Safe mode active)
+    ICM_BITRATE_ACT_RESTORE = 0x01, // Restore the node's nominal bus bitrate
+    ICM_BITRATE_ACT_REPLY   = 0x80  // C6 -> S3 confirmation ('status' + active 'bitrate')
+};
+enum IcmCanBitrateStatus : uint8_t {
+    ICM_BITRATE_ST_OK          = 0x00,
+    ICM_BITRATE_ST_UNSUPPORTED = 0x01, // No exact TWAI timing for the requested rate
+    ICM_BITRATE_ST_TWAI_ERR    = 0x02, // Driver reinstall failed (nominal restored if possible)
+    ICM_BITRATE_ST_NOT_SAFE    = 0x03  // Rejected: Flash-Safe mode not active
+};
+typedef struct {
+    uint8_t  bus_id;   // ICM_BUS_PBUS or ICM_BUS_IBUS
+    uint8_t  action;   // enum IcmCanBitrateAction
+    uint8_t  status;   // enum IcmCanBitrateStatus (reply only)
+    uint8_t  seq;      // Echoed in reply
+    uint32_t bitrate;  // Requested (SET) / active (REPLY) bitrate in bps
+    uint32_t reserved;
+} IcmCanBitratePayload;
+// </FLASHER_PROTO_STRUCT>
 // --- 0x20: Raw SID-HPD Frame Tunnel ---
 typedef struct {
     uint8_t dir;     // 0=ICM2->SID, 1=SID->ICM2
@@ -772,17 +810,17 @@ typedef struct {
     char vin[18]; // 17-char ASCII VIN + NUL
 } IcmVinPayload;
 
-// --- 0x64: Infotainment Radio Marriage (0x040 / 0x045) Log Event ---
+// --- 0x64: Immobilizer & Security Seed/Key Log Event ---
 typedef struct {
-    uint8_t  event_type;      // enum IcmMarryEventType
-    uint8_t  bus_id;          // ICM_BUS_IBUS
-    uint16_t can_id;          // 0x040, 0x045
-    uint8_t  sec_level;       // Reserved (0xFF if N/A)
-    uint8_t  match_ok;        // 1 if radio marriage verification succeeded
+    uint8_t  event_type;      // enum IcmImmoEventType
+    uint8_t  bus_id;          // ICM_BUS_PBUS or ICM_BUS_IBUS
+    uint16_t can_id;          // 0x480, 0x488, 0x7E8, 0x040, 0x045
+    uint8_t  sec_level;       // $27 level (e.g. 0x01) or 0xFF if N/A
+    uint8_t  cipher_verified; // 1 if computed response matched bus 0x488
     uint8_t  seed_or_chal[8];
     uint8_t  key_or_resp[8];
     uint8_t  raw_can[8];
-} IcmMarryLogPayload;
+} IcmImmoLogPayload;
 
 // --- 0x65: Virtual O-Bus (MOST25) Diagnostic Spoof Telemetry ---
 // NOTE: Strictly software-emulated (NO physical MOST optical ring or audio passthrough).
@@ -816,6 +854,9 @@ static_assert(sizeof(IcmPackedCanRecord)   == 12,  "IcmPackedCanRecord size mism
 static_assert(sizeof(IcmCanLogBatchPayload)== 150, "IcmCanLogBatchPayload size mismatch");
 static_assert(sizeof(IcmSlcanCtrlPayload)  == 3,   "IcmSlcanCtrlPayload size mismatch");
 static_assert(sizeof(IcmCanTxAckPayload)   == 8,   "IcmCanTxAckPayload size mismatch");
+// <FLASHER_PROTO_ASSERT>
+static_assert(sizeof(IcmCanBitratePayload) == 12,  "IcmCanBitratePayload size mismatch");
+// </FLASHER_PROTO_ASSERT>
 static_assert(sizeof(IcmHpdRawPayload)     == 66,  "IcmHpdRawPayload size mismatch");
 static_assert(sizeof(IcmHpdTextPayload)    == 46,  "IcmHpdTextPayload size mismatch");
 static_assert(sizeof(IcmHpdIconBrtPayload) == 6,   "IcmHpdIconBrtPayload size mismatch");
@@ -840,7 +881,7 @@ static_assert(sizeof(IcmDiagCmdPayload)    == 3,   "IcmDiagCmdPayload size misma
 static_assert(sizeof(IcmDiagDtcPayload)    == 13,  "IcmDiagDtcPayload size mismatch");
 static_assert(sizeof(IcmDiagDonePayload)   == 6,   "IcmDiagDonePayload size mismatch");
 static_assert(sizeof(IcmVinPayload)        == 18,  "IcmVinPayload size mismatch");
-static_assert(sizeof(IcmMarryLogPayload)   == 30,  "IcmMarryLogPayload size mismatch");
+static_assert(sizeof(IcmImmoLogPayload)    == 30,  "IcmImmoLogPayload size mismatch");
 static_assert(sizeof(IcmObusEventPayload)  == 8,   "IcmObusEventPayload size mismatch");
 #endif
 

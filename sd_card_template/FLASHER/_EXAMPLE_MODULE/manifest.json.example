@@ -1,0 +1,27 @@
+{
+  "id": "example_ibus_backup",
+  "title": "Example I-Bus Module Read/Backup",
+  "module": "ICM2",
+  "part_number": "12771438",
+  "version": "1.0",
+  "description": "Rename to manifest.json and adjust IDs/ranges for your module package.",
+  "transport": {
+    "bus": "IBUS",
+    "tx_id": "0x247",
+    "rx_id": "0x647",
+    "disable_peers": false,
+    "tester_present_ms": 2000
+  },
+  "security": {
+    "level": "0x01",
+    "sec_algo": "0x0361",
+    "order": "PRE_A5",
+    "security_optional": false
+  },
+  "protocol": {
+    "bootloader_dump": {
+      "addr": "0x000000",
+      "size": "0x004000"
+    }
+  }
+}
