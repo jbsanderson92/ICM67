@@ -4,7 +4,9 @@ Open-source 3-MCU **ESP32-S3 + Dual ESP32-C6** replacement infotainment display 
 
 | OEM ICM67 Boost & Menu UI | Embedded Saab Tech 2 (`148.000`) + CANdi |
 | :---: | :---: |
-| ![ICM67 Main Menu & Live Boost Gauge](IMG/home-boost-gauge.jpg) | ![Embedded Tech 2 Tiny Mode Welcome Screen](IMG/tech2-tiny-mode-splash.jpg) |
+| <a href="IMG/home-boost-gauge.jpg"><img src="IMG/home-boost-gauge.jpg" width="410" alt="ICM67 Main Menu & Live Boost Gauge"></a> | <a href="IMG/tech2-tiny-mode-splash.jpg"><img src="IMG/tech2-tiny-mode-splash.jpg" width="410" alt="Embedded Tech 2 Tiny Mode Welcome Screen"></a> |
+
+<sub>*(Click any photo or screenshot in this guide to open the full-size high-resolution image.)*</sub>
 
 > **If you found this project useful and want to help fund future builds** —or just want to help me survive the "Why did we spend $200 on AI credits this month?" conversation with my girlfriend—**consider tossing a few bucks in the tip jar.** Every donation goes straight toward tokens and keeping me out of the doghouse.
 >
@@ -25,7 +27,7 @@ Replaces a failing or missing Saab 9-3 ICM2 screen with an 80 MHz DMA-driven 480
 
 | Live Boost Gauge & OEM Menu | Trionic 8 Knock / Misfire / Ignition Card | `SETTINGS > espTECH32` Diagnostic Suite |
 | :---: | :---: | :---: |
-| ![Home Boost Gauge](IMG/home-boost-gauge.jpg) | ![Trionic 8 Live Telemetry](IMG/home-trionic8-telemetry.jpg) | ![espTECH32 Tools Menu](IMG/menu-esptech32-tools.jpg) |
+| <a href="IMG/home-boost-gauge.jpg"><img src="IMG/home-boost-gauge.jpg" width="270" alt="Home Boost Gauge"></a> | <a href="IMG/home-trionic8-telemetry.jpg"><img src="IMG/home-trionic8-telemetry.jpg" width="270" alt="Trionic 8 Live Telemetry"></a> | <a href="IMG/menu-esptech32-tools.jpg"><img src="IMG/menu-esptech32-tools.jpg" width="270" alt="espTECH32 Tools Menu"></a> |
 
 ---
 
@@ -39,11 +41,11 @@ Includes a **persistent bottom `SF1–SF4` softkey bar** across every page, a co
 
 | `NORMAL` Full-Screen View | `TINY TECH2` Unobstructed Frame | `BIG BUTTONS` Mode |
 | :---: | :---: | :---: |
-| ![Tech 2 Normal Main Menu](IMG/tech2-normal-main-menu.jpg) | ![Tech 2 Tiny Mode Splash](IMG/tech2-tiny-mode-splash.jpg) | ![Tech 2 Big Buttons Menu](IMG/tech2-big-buttons-menu.jpg) |
+| <a href="IMG/tech2-normal-main-menu.jpg"><img src="IMG/tech2-normal-main-menu.jpg" width="270" alt="Tech 2 Normal Main Menu"></a> | <a href="IMG/tech2-tiny-mode-splash.jpg"><img src="IMG/tech2-tiny-mode-splash.jpg" width="270" alt="Tech 2 Tiny Mode Splash"></a> | <a href="IMG/tech2-big-buttons-menu.jpg"><img src="IMG/tech2-big-buttons-menu.jpg" width="270" alt="Tech 2 Big Buttons Menu"></a> |
 
 | Page 2 Compact Keypad & Live `SAS AUTH` | Live Opacity (`10%`) + `TINY TECH2` | Live Opacity (`66%`) + `BIG BUTTONS` |
 | :---: | :---: | :---: |
-| ![Tech 2 Page 2 Keypad and SAS Banner](IMG/tech2-page2-keypad-sas-auth.jpg) | ![Overlay Settings 10% Tiny Mode](IMG/tech2-settings-tiny-low-opacity.jpg) | ![Overlay Settings 66% Big Buttons](IMG/tech2-settings-big-high-opacity.jpg) |
+| <a href="IMG/tech2-page2-keypad-sas-auth.jpg"><img src="IMG/tech2-page2-keypad-sas-auth.jpg" width="270" alt="Tech 2 Page 2 Keypad and SAS Banner"></a> | <a href="IMG/tech2-settings-tiny-low-opacity.jpg"><img src="IMG/tech2-settings-tiny-low-opacity.jpg" width="270" alt="Overlay Settings 10% Tiny Mode"></a> | <a href="IMG/tech2-settings-big-high-opacity.jpg"><img src="IMG/tech2-settings-big-high-opacity.jpg" width="270" alt="Overlay Settings 66% Big Buttons"></a> |
 
 ---
 
@@ -53,7 +55,7 @@ Includes a **persistent bottom `SF1–SF4` softkey bar** across every page, a co
 
 | `SECURITY ACCESS` — Virginized (`REMOVE`) | `SECURITY ACCESS` — Authorized `16/16` (`ACCESS`) | Standalone GMLAN `SD FLASHER` |
 | :---: | :---: | :---: |
-| ![Security Access Virgin](IMG/security-access-virgin.jpg) | ![Security Access Post Auth](IMG/security-access-post-auth.jpg) | ![SD Flasher CIM Package](IMG/sd-flasher-cim-package.jpg) |
+| <a href="IMG/security-access-virgin.jpg"><img src="IMG/security-access-virgin.jpg" width="270" alt="Security Access Virgin"></a> | <a href="IMG/security-access-post-auth.jpg"><img src="IMG/security-access-post-auth.jpg" width="270" alt="Security Access Post Auth"></a> | <a href="IMG/sd-flasher-cim-package.jpg"><img src="IMG/sd-flasher-cim-package.jpg" width="270" alt="SD Flasher CIM Package"></a> |
 
 ---
 
@@ -63,11 +65,11 @@ Includes a **persistent bottom `SF1–SF4` softkey bar** across every page, a co
 
 | Saab WIS Chapter Browser | WIS Procedure & Component Table |
 | :---: | :---: |
-| ![Saab WIS Home Chapters](IMG/wis-home-chapters.jpg) | ![Saab WIS Article Reader](IMG/wis-article-reader.jpg) |
+| <a href="IMG/wis-home-chapters.jpg"><img src="IMG/wis-home-chapters.jpg" width="410" alt="Saab WIS Home Chapters"></a> | <a href="IMG/wis-article-reader.jpg"><img src="IMG/wis-article-reader.jpg" width="410" alt="Saab WIS Article Reader"></a> |
 
 | WIS Diagram Viewer (`FIT` Light Mode) | WIS Diagram (`1x`/`2x` Zoom + `INVERT` Dark Mode) | Parked-Only `GAMES` Launcher |
 | :---: | :---: | :---: |
-| ![Saab WIS Diagram Fit](IMG/wis-diagram-fit.jpg) | ![Saab WIS Diagram Zoom Invert](IMG/wis-diagram-zoom-invert.jpg) | ![espTECH32 Games Menu](IMG/games-launcher-menu.jpg) |
+| <a href="IMG/wis-diagram-fit.jpg"><img src="IMG/wis-diagram-fit.jpg" width="270" alt="Saab WIS Diagram Fit"></a> | <a href="IMG/wis-diagram-zoom-invert.jpg"><img src="IMG/wis-diagram-zoom-invert.jpg" width="270" alt="Saab WIS Diagram Zoom Invert"></a> | <a href="IMG/games-launcher-menu.jpg"><img src="IMG/games-launcher-menu.jpg" width="270" alt="espTECH32 Games Menu"></a> |
 
 ---
 
@@ -114,23 +116,28 @@ The platform distributes real-time dual-bus CAN/UART timing and high-speed UI/em
    - **`ArduinoJson`** (by Benoit Blanchon, v7.x)
    - *(Optional)* If you also want the parked-only Doom and Tomb Raider engines alongside the built-in Cube Boy (`gnuboy`) emulator, place **`ESP-DOOM`** and **`ESP-LARA`** in `Documents/Arduino/libraries/` and set `ICM_ENABLE_DOOM 1` / `ICM_ENABLE_OPENLARA 1` in `s3_master/games/game_boot.h`. (`Musashi` MC68EC020 and `gnuboy` are already vendored in `s3_master/src/`.)
 
-### Step 2: Flash Each MCU
-Keep the repository folder structure intact so all sketches resolve `../user_config.h`, `../shared_protocol.h`, `../common/`, `../icm2_virtual_eeprom.h`, and `../SaabOfflineSas.h`.
+### Step 2: Arduino IDE `Tools` Menu Settings (Click Any Screenshot to Expand)
+Keep the repository folder structure intact so all three sketches resolve `../user_config.h`, `../shared_protocol.h`, `../common/`, `../icm2_virtual_eeprom.h`, and `../SaabOfflineSas.h`.
 
-1. **`s3_master/s3_master.ino` (ESP32-S3 N16R8):**
-   - **Board:** `ESP32S3 Dev Module`
-   - **Flash Size:** `16MB (128Mb)`
-   - **PSRAM:** `OPI PSRAM` *(Required!)*
-   - **Partition Scheme:** `Huge APP (3MB No OTA/1MB SPIFFS)`
-   - **USB CDC On Boot:** `Enabled`
-2. **`c6_ibus_rtc/c6_ibus_rtc.ino` (Node 2 — ESP32-C6):**
-   - **Board:** `ESP32C6 Dev Module` | **USB CDC On Boot:** `Enabled`
-3. **`c6_pbus_hpd/c6_pbus_hpd.ino` (Node 1 — ESP32-C6):**
-   - **Board:** `ESP32C6 Dev Module` | **USB CDC On Boot:** `Enabled`
+| 1) `s3_master` (ESP32-S3 Master) | 2) `c6_ibus_rtc` (Node 2 — I-Bus/RTC) | 3) `c6_pbus_hpd` (Node 1 — P-Bus/HPD) |
+| :---: | :---: | :---: |
+| <a href="IMG/arduino-ide-s3-master-settings.png"><img src="IMG/arduino-ide-s3-master-settings.png" width="255" alt="Arduino IDE s3_master Tools Settings"></a> | <a href="IMG/arduino-ide-c6-ibus-rtc-settings.png"><img src="IMG/arduino-ide-c6-ibus-rtc-settings.png" width="255" alt="Arduino IDE c6_ibus_rtc Tools Settings"></a> | <a href="IMG/arduino-ide-c6-pbus-hpd-settings.png"><img src="IMG/arduino-ide-c6-pbus-hpd-settings.png" width="255" alt="Arduino IDE c6_pbus_hpd Tools Settings"></a> |
+
+- **`s3_master/s3_master.ino` (ESP32-S3 N16R8):**
+  - **Board:** `ESP32S3 Dev Module`
+  - **USB CDC On Boot:** `Enabled`
+  - **Flash Mode:** `QIO 80MHz` | **Flash Size:** `16MB (128Mb)`
+  - **Partition Scheme:** `16M Flash (3MB APP/9.9MB FATFS)` *(or `Huge APP 3MB No OTA`)*
+  - **PSRAM:** `OPI PSRAM` *(Required!)*
+  - **Upload Mode:** `UART0 / Hardware CDC` | **USB Mode:** `USB-OTG (TinyUSB)` *(enables `USB SD DRIVE` MSC access over USB)*
+- **`c6_ibus_rtc/c6_ibus_rtc.ino` & `c6_pbus_hpd/c6_pbus_hpd.ino` (Both ESP32-C6 Nodes):**
+  - **Board:** `ESP32C6 Dev Module`
+  - **USB CDC On Boot:** `Enabled`
+  - **Flash Size:** `4MB (32Mb)` | **Partition Scheme:** `Default 4MB with spiffs (1.2MB APP/1.5MB SPIFFS)`
 
 #### Command-Line Build (`arduino-cli`)
 ```powershell
-arduino-cli compile --fqbn "esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,USBMode=default,CDCOnBoot=cdc,PartitionScheme=huge_app" s3_master
+arduino-cli compile --fqbn "esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,USBMode=default,CDCOnBoot=cdc,PartitionScheme=app3M_fat9M_16M" s3_master
 arduino-cli compile --fqbn "esp32:esp32:esp32c6:CDCOnBoot=cdc" c6_ibus_rtc
 arduino-cli compile --fqbn "esp32:esp32:esp32c6:CDCOnBoot=cdc" c6_pbus_hpd
 ```
@@ -142,7 +149,10 @@ arduino-cli compile --fqbn "esp32:esp32:esp32c6:CDCOnBoot=cdc" c6_pbus_hpd
 Format a **4 GB – 32 GB MicroSDHC card as `FAT32` (MBR partition table, 32 KB clusters)**.
 > Cards `64 GB` and larger default to `exFAT` in Windows/macOS—use *GUIFormat (`fat32format`)* or *Rufus* to format them as **FAT32**, because the ESP32 SPI SD driver requires FAT32.
 
-Copy the contents of **`sd_card_template/`** directly to the root of your FAT32 MicroSD card, then populate the files below:
+<p align="center">
+  <a href="IMG/sd-card-root-folders.png"><img src="IMG/sd-card-root-folders.png" width="540" alt="FAT32 MicroSD Root Folder Layout"></a><br>
+  <sub><b>Expected FAT32 MicroSD Root Folders</b> (click to expand — copy <code>sd_card_template/</code> to create this skeleton automatically)</sub>
+</p>
 
 ```text
 SD_ROOT (FAT32)
@@ -182,7 +192,8 @@ SD_ROOT (FAT32)
 │   ├── DTC/
 │   └── Keyseed/
 │
-├── roms/                           [OPTIONAL] .gb / .gbc ROMs for Cube Boy emulator (battery saves in /saves/)
+├── roms/                           [OPTIONAL] .gb / .gbc ROMs for Cube Boy emulator
+├── saves/                          [AUTO/OPT] Cube Boy battery/RTC saves
 ├── doom/                           [OPTIONAL] .wad files (e.g. DOOM1.WAD, Freedoom) when built with ESP-DOOM
 └── tomb/DATA/                      [OPTIONAL] 1996 Tomb Raider I *.PHD level files when built with ESP-LARA
 ```
