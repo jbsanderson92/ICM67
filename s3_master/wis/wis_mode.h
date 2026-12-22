@@ -19,7 +19,7 @@
 
 void wisStandaloneRun();
 
-// Lightweight DTC -> WIS document lookup used by the ICM67 GoCAN screen (normal mode).
+// Lightweight DTC -> WIS document lookup used by the ICM67 QuickDtc screen (normal mode).
 // Scans /wis/<model>/dtc.tsv for dtcCode (case-insensitive exact match on the code column).
 // Caller must hold Spi2Guard(true). Returns true and fills docIdOut on a match.
 bool wisLookupDtcDoc(const char* model, const char* dtcCode, char* docIdOut, size_t docIdCap);

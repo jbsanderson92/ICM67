@@ -68,7 +68,7 @@ public:
         return id == 0x627U || id == 0x647U || id == 0x547U || id == 0x045U || id == 0x310U ||
                id == 0x670U || id == 0x460U || id == 0x740U || id == 0x135U || id == 0x100U;
     }
-    // GoCAN DTC scanner only: user-initiated SCAN/CLEAR frames pass the Passive inhibit, nothing else.
+    // Quick DTC scanner only: user-initiated SCAN/CLEAR frames pass the Passive inhibit, nothing else.
     bool transmitDiagBypass(uint16_t canId, const uint8_t* data, uint8_t dlc) {
         diagBypassOnce_ = true;
         const bool ok = transmit(canId, data, dlc, true);

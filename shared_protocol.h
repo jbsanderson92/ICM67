@@ -58,7 +58,7 @@ enum IcmBusId {
 enum IcmCanFrameFlags {
     ICM_CAN_FLAG_NONE             = 0x00,
     ICM_CAN_FLAG_SELF_TX          = 0x01, // Frame originated from our own ICM2 emulator
-    ICM_CAN_FLAG_SLCAN_INJ        = 0x02, // Injected from S3 USB SLCan / GoCAN / SaabDiagVM
+    ICM_CAN_FLAG_SLCAN_INJ        = 0x02, // Injected from S3 USB SLCan / QuickDtc / SaabDiagVM
     ICM_CAN_FLAG_EXT_ID           = 0x04, // Reserved (Saab NG9-3 uses 11-bit standard IDs)
     ICM_CAN_FLAG_RTR              = 0x08,
     ICM_CAN_FLAG_SYNTH_TEST       = 0x10, // Synthetic selftest CAN burst frame (never transmitted on vehicle CAN)
@@ -215,7 +215,7 @@ static inline const char* icm_bus_link_label(bool isPbus, uint8_t state) {
 enum IcmExtTelemFlags {
     ICM_EXT_REVERSE_ACTIVE = (1U << 0), // Reverse gear engaged (UEC 0x370 b0[3] or 0x230/0x320)
     ICM_EXT_IAT_VALID      = (1U << 1), // Passively decoded P-Bus IAT is valid
-    ICM_EXT_SCAN_BUSY      = (1U << 2)  // GoCAN DTC scanner currently active on C6_1 or C6_2
+    ICM_EXT_SCAN_BUSY      = (1U << 2)  // Quick DTC scanner currently active on C6_1 or C6_2
 };
 
 enum IcmSidCtrlFlags {
@@ -278,7 +278,7 @@ enum IcmUiBusModeFlags : uint8_t {
     ICM_UIBUS_SCREEN_AWAKE      = (1U << 0),
     ICM_UIBUS_NEED_PBUS_SUMMARY = (1U << 1), // Passive P-Bus summary needed (~18 Hz vs 0 Hz)
     ICM_UIBUS_POLL_T8_CARD7     = (1U << 2), // Card 7 TRIONIC active on Main Menu -> permit 5-8 Hz 0x7E0 polling
-    ICM_UIBUS_OVR_GOCAN_SCR     = (1U << 4), // GoCAN DTC Scanner screen open on S3
+    ICM_UIBUS_OVR_QSCAN_SCR     = (1U << 4), // Quick DTC Scanner screen open on S3
     ICM_UIBUS_OVR_TECH2_MODAL   = (1U << 5), // Tech 2 confirm/reboot modal active on S3
     ICM_UIBUS_OVR_FLASHER_SCR   = (1U << 6)  // Flasher progress screen open on S3
 };
@@ -388,7 +388,7 @@ enum IcmMsgType {
     ICM_MSG_SPECIAL_CFG      = 0x54, // IcmSpecialCfgPayload (S3 -> C6_2 + C6_1 boot/change sync)
     ICM_MSG_CRANK_CMD        = 0x55, // IcmCrankCmdPayload (S3 -> C6_1 press-and-hold crank)
 
-    // GoCAN Diagnostics, Immobilizer & Virtual O-Bus Events (0x60 - 0x6F)
+    // QuickDtc Diagnostics, Immobilizer & Virtual O-Bus Events (0x60 - 0x6F)
     ICM_MSG_DIAG_CMD         = 0x60, // IcmDiagCmdPayload
     ICM_MSG_DIAG_DTC         = 0x61, // IcmDiagDtcPayload
     ICM_MSG_DIAG_DONE        = 0x62, // IcmDiagDonePayload
@@ -810,7 +810,7 @@ typedef struct {
 // --- 0x54: Milestone 3 SPECIAL Feature Config & Car-Safe DEBUG Bus Mode Sync (S3 -> C6_2 + C6_1) ---
 typedef enum : uint8_t {
     ICM_DBG_OFF        = 0x00, // Full 1:1 Virginized/Tech2-Marriable ICM2 Clone + Full Virtual O-Bus
-    ICM_DBG_ON_PASSIVE = 0x01, // DEFAULT: Passive listen (gauges/SID/DTCs) + explicit user Window/GoCAN controls ONLY
+    ICM_DBG_ON_PASSIVE = 0x01, // DEFAULT: Passive listen (gauges/SID/DTCs) + explicit user Window/QuickDtc controls ONLY
     ICM_DBG_ON_ESP_BTN = 0x02, // Passive + exact factory SIDC controller broadcasts (0x627, 0x310, 0x460, 0x740)
     ICM_DBG_ON_FAKE    = 0x03, // Fake Married Original ICM2 + Auto CIM 0x040->0x045 Key + Full Virtual O-Bus
     ICM_DBG_MODE_MAX   = 0x03
@@ -880,7 +880,7 @@ typedef struct {
     uint16_t hold_ttl_ms; // Watchdog release timeout (e.g. PUSH_START_CMD_TTL_MS)
 } IcmCrankCmdPayload;
 
-// --- 0x60: GoCAN Diagnostic Command ---
+// --- 0x60: QuickDtc Diagnostic Command ---
 typedef struct {
     uint8_t cmd;         // enum IcmDiagCommand
     uint8_t bus_mask;    // bit0=P-Bus, bit1=I-Bus

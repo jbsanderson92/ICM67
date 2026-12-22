@@ -122,7 +122,7 @@ public:
                      bool tempUnitF = true);
     void setOverTempAlert(bool coolantHot, bool iatHot, int16_t coolantF, int16_t iatF);
     void setVehicleAlertFlags(uint8_t alertFlags, int16_t coolantF, int16_t iatF, int16_t atfF);
-    void setUiOverrides(bool gocanOpen, bool tech2Modal, bool flasherOpen);
+    void setUiOverrides(bool qscanOpen, bool tech2Modal, bool flasherOpen);
     void setPaused(bool paused);
     void onPeerReconnect();
     // Soft return from a standalone mode (IcmBootHandoff): restore the sleep/wake context so the
@@ -222,8 +222,8 @@ private:
     bool          ibusQuietWhileSleep_   = false;
     bool          userWakePulseReq_      = false;
 
-    // Mode Override State (FLASHER / TECH2 / GoCAN DTC / Speed Warn)
-    bool          uiGocanOpen_           = false;
+    // Mode Override State (FLASHER / TECH2 / Quick DTC / Speed Warn)
+    bool          uiQscanOpen_           = false;
     bool          uiTech2Modal_          = false;
     bool          uiFlasherOpen_         = false;
     bool          ibusFlashFrozen_       = false;
@@ -232,8 +232,8 @@ private:
     int16_t       lastTech2SentTemp_     = -999;
     uint32_t      lastTech2TempTxMs_     = 0U;
     bool          prevDtcActiveOp_       = false;
-    uint32_t      gocanResultUntilMs_    = 0U;
-    uint32_t      gocanPostStartMs_      = 0U;
+    uint32_t      qscanResultUntilMs_    = 0U;
+    uint32_t      qscanPostStartMs_      = 0U;
     uint32_t      speedBelowWarnSinceMs_ = 0U;
     uint32_t      speedAboveWarnSinceMs_ = 0U;
     uint32_t      ibusDownSinceMs_       = 0U;

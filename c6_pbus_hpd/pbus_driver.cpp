@@ -3,7 +3,7 @@
 #include <string.h>
 
 namespace {
-const GocanNodeDef kPBusGocanNodes[] = {
+const QscanNodeDef kPBusQscanNodes[] = {
     { "ECM", 0x7E0U, 0x7E8U, 0x5E8U },
     { "TCM", 0x7E1U, 0x7E9U, 0x5E9U },
     { "ESP", 0x243U, 0x643U, 0x543U },
@@ -30,7 +30,7 @@ bool PBusDriver::diagCanTxCb(uint16_t canId, const uint8_t data[8], uint8_t dlc,
     return self ? self->transmit(canId, data, dlc, true) : false;
 }
 
-// GoCAN DTC SCAN/CLEAR only: temporary user-initiated diagnostic bypass of the Passive TX inhibit.
+// Quick DTC SCAN/CLEAR only: temporary user-initiated diagnostic bypass of the Passive TX inhibit.
 bool PBusDriver::scannerTxCb(uint16_t canId, const uint8_t data[8], uint8_t dlc, void* ctx) {
     PBusDriver* self = static_cast<PBusDriver*>(ctx);
     if (!self || !self->scanner_.isBusy()) return false;
@@ -239,7 +239,7 @@ void PBusDriver::applyBusModeConfig(uint8_t dbgMode, uint8_t txFlags, uint32_t n
         saveBusModeNvs();
     }
 
-    // Keep P-Bus TWAI in TWAI_MODE_NORMAL with strict software TX gating so user-initiated GoCAN & Push-Start work in all modes
+    // Keep P-Bus TWAI in TWAI_MODE_NORMAL with strict software TX gating so user-initiated QuickDtc & Push-Start work in all modes
     (void)nowMs;
     if ((busTxFlags_ & ICM_BUSTX_T8_CARD7_POLL) == 0U) {
         t8State_ = T8_POLL_IDLE;
@@ -354,8 +354,8 @@ bool PBusDriver::begin(IcmRouter* router) {
     diag_.init(true, VIRTUAL_OBUS_NODE_MASK, diagCanTxCb, obusEventCb, this, marriageSyncCb);
     diag_.setDidChangedCallback(didChangedCb);
     loadMarriageNvs();
-    scanner_.init(ICM_BUS_PBUS, kPBusGocanNodes,
-                  sizeof(kPBusGocanNodes) / sizeof(kPBusGocanNodes[0]),
+    scanner_.init(ICM_BUS_PBUS, kPBusQscanNodes,
+                  sizeof(kPBusQscanNodes) / sizeof(kPBusQscanNodes[0]),
                   scannerTxCb, router_, this);
 
     loadBusModeNvs();

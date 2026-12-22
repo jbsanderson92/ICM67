@@ -40,7 +40,7 @@ constexpr uint32_t SID_POST_WAKE_SETTLE  = 300UL;   // > C6 HPD_WAKE_SETTLE_MS (
 constexpr uint32_t SID_SPEED_CLEAR_MS    = 300UL;
 constexpr uint32_t SID_SPEED_TRIP_MS     = 500UL;   // speed >= limit must hold continuously before tripping
 constexpr uint32_t SID_IBUS_ASLEEP_MS    = 3000UL;  // I-Bus must be silent this long for a "fresh wake"
-constexpr uint32_t SID_GOCAN_CYCLE_MS    = 7000UL;
+constexpr uint32_t SID_QSCAN_CYCLE_MS    = 7000UL;
 constexpr uint32_t SID_TECH2_RATE_MS     = 5000UL;
 constexpr uint32_t SID_CUSTOM_REFRESH_MS = 220UL;   // Native ~200-250 ms SID HPD refresh rate for CUSTOM mode
 constexpr uint32_t CSID_NVS_MAGIC        = 0x43533031UL; // 'CS01'
@@ -725,7 +725,7 @@ void SidRenderer::init() {
     lastIbusTrafficMs_     = 0U;
     ibusQuietWhileSleep_   = false;
     userWakePulseReq_      = false;
-    uiGocanOpen_           = false;
+    uiQscanOpen_           = false;
     uiTech2Modal_          = false;
     uiFlasherOpen_         = false;
     ibusFlashFrozen_       = false;
@@ -734,8 +734,8 @@ void SidRenderer::init() {
     lastTech2SentTemp_     = -999;
     lastTech2TempTxMs_     = 0U;
     prevDtcActiveOp_       = false;
-    gocanResultUntilMs_    = 0U;
-    gocanPostStartMs_      = 0U;
+    qscanResultUntilMs_    = 0U;
+    qscanPostStartMs_      = 0U;
     speedBelowWarnSinceMs_ = 0U;
     speedAboveWarnSinceMs_ = 0U;
     prevRenderedIconId_    = 0xFFU;
@@ -1239,8 +1239,8 @@ void SidRenderer::setVehicleAlertFlags(uint8_t alertFlags, int16_t coolantF, int
     }
 }
 
-void SidRenderer::setUiOverrides(bool gocanOpen, bool tech2Modal, bool flasherOpen) {
-    uiGocanOpen_   = gocanOpen;
+void SidRenderer::setUiOverrides(bool qscanOpen, bool tech2Modal, bool flasherOpen) {
+    uiQscanOpen_   = qscanOpen;
     uiTech2Modal_  = tech2Modal;
     uiFlasherOpen_ = flasherOpen;
 }
@@ -1595,17 +1595,17 @@ void SidRenderer::rebuildScene(const VehicleStateSnapshot& st, uint32_t nowMs) {
 
     const bool dtcOpNow = st.dtcScanRunning || st.dtcClearRunning;
     if (prevDtcActiveOp_ && !dtcOpNow) {
-        gocanResultUntilMs_ = (nowMs + SID_GOCAN_CYCLE_MS) | 1UL;
-        gocanPostStartMs_   = nowMs;
+        qscanResultUntilMs_ = (nowMs + SID_QSCAN_CYCLE_MS) | 1UL;
+        qscanPostStartMs_   = nowMs;
     }
     prevDtcActiveOp_ = dtcOpNow;
-    if (gocanResultUntilMs_ != 0U && static_cast<int32_t>(nowMs - gocanResultUntilMs_) >= 0) {
-        gocanResultUntilMs_ = 0U;
+    if (qscanResultUntilMs_ != 0U && static_cast<int32_t>(nowMs - qscanResultUntilMs_) >= 0) {
+        qscanResultUntilMs_ = 0U;
     }
-    const bool gocanActive = dtcOpNow || uiGocanOpen_ || (gocanResultUntilMs_ != 0U);
+    const bool qscanActive = dtcOpNow || uiQscanOpen_ || (qscanResultUntilMs_ != 0U);
     const bool tech2Active = uiTech2Modal_;
 
-    const bool toolOverride = flashActive || tech2Active || gocanActive || overTempCoolant_ || overTempIat_;
+    const bool toolOverride = flashActive || tech2Active || qscanActive || overTempCoolant_ || overTempIat_;
     updatePowerStateMachine(st, effDoorMask, toolOverride, nowMs);
 
     const bool sleepingNow = (pwrState_ == SID_PWR_SLEEP_HOLDOFF || pwrState_ == SID_PWR_SLEEPING);
@@ -1770,15 +1770,15 @@ void SidRenderer::rebuildScene(const VehicleStateSnapshot& st, uint32_t nowMs) {
         setCell(SLOT_AUDIO_SRC, 142U, 34U, 220U, SID_HPD_FONT_LABEL, 0x00U, outBuf);
     }
     // =========================================================================
-    // PRIORITY 3: GoCAN DTC SCANNER OVERRIDE (LIVE STATUS + 7s CODE CYCLING)
+    // PRIORITY 3: Quick DTC SCANNER OVERRIDE (LIVE STATUS + 7s CODE CYCLING)
     // =========================================================================
-    else if (gocanActive) {
+    else if (qscanActive) {
         layoutTag = 0x93U;
         char topL[32], midL[32], botL[32];
         if (st.dtcScanRunning) {
             const uint32_t remMs = (st.dtcOpEndMs > nowMs) ? (st.dtcOpEndMs - nowMs) : 0UL;
             const uint8_t  remS  = static_cast<uint8_t>(min<uint32_t>(99UL, (remMs + 999UL) / 1000UL));
-            snprintf(topL, sizeof(topL), "GOCAN SCANNING...");
+            snprintf(topL, sizeof(topL), "QSCAN SCANNING...");
             snprintf(midL, sizeof(midL), "P:%u I:%u ECUS  %us",
                      static_cast<unsigned>(st.dtcEcusHeardP),
                      static_cast<unsigned>(st.dtcEcusHeardI),
@@ -1788,7 +1788,7 @@ void SidRenderer::rebuildScene(const VehicleStateSnapshot& st, uint32_t nowMs) {
             setCell(SLOT_AUDIO_SRC, 142U, 28U, 238U, SID_HPD_FONT_LABEL, 0x00U, midL);
             setCell(SLOT_RDS_FLAGS, 142U, 50U, 238U, SID_HPD_FONT_SMALL, 0x00U, botL);
         } else if (st.dtcClearRunning) {
-            setCell(SLOT_TRIP_LBL,  142U,  5U, 238U, SID_HPD_FONT_LABEL, 0x00U, "GOCAN CLEARING...");
+            setCell(SLOT_TRIP_LBL,  142U,  5U, 238U, SID_HPD_FONT_LABEL, 0x00U, "QSCAN CLEARING...");
             setCell(SLOT_AUDIO_SRC, 142U, 28U, 238U, SID_HPD_FONT_LABEL, 0x00U, "RESETTING DTCS...");
             setCell(SLOT_RDS_FLAGS, 142U, 50U, 238U, SID_HPD_FONT_SMALL, 0x00U, "PLEASE WAIT");
         } else {
@@ -1805,12 +1805,12 @@ void SidRenderer::rebuildScene(const VehicleStateSnapshot& st, uint32_t nowMs) {
                 dtcStoreSnapshot(s_sidDtcSnap, MAX_DTC_ENTRIES, cnt);
             }
             if (cnt == 0U) {
-                if (gocanResultUntilMs_ != 0U) {
-                    const uint32_t remMs = (gocanResultUntilMs_ > nowMs) ? (gocanResultUntilMs_ - nowMs) : 0UL;
+                if (qscanResultUntilMs_ != 0U) {
+                    const uint32_t remMs = (qscanResultUntilMs_ > nowMs) ? (qscanResultUntilMs_ - nowMs) : 0UL;
                     const uint8_t remS   = static_cast<uint8_t>(min<uint32_t>(7UL, (remMs + 999UL) / 1000UL));
-                    snprintf(topL, sizeof(topL), "GOCAN DTC      %us", static_cast<unsigned>(remS));
+                    snprintf(topL, sizeof(topL), "QSCAN DTC      %us", static_cast<unsigned>(remS));
                 } else {
-                    snprintf(topL, sizeof(topL), "GOCAN DTC");
+                    snprintf(topL, sizeof(topL), "QSCAN DTC");
                 }
                 snprintf(midL, sizeof(midL), (st.dtcLastOpResult == 2U) ? "DTC: BUS OFFLINE" : "DTC: NO ERRORS");
                 snprintf(botL, sizeof(botL), "ECUS P:%u I:%u",
@@ -1822,13 +1822,13 @@ void SidRenderer::rebuildScene(const VehicleStateSnapshot& st, uint32_t nowMs) {
             } else {
                 iconId    = SID_ICON_ENGINE;
                 iconStyle = 1U;
-                const uint32_t el = nowMs - gocanPostStartMs_;
-                const size_t idx  = (el / SID_GOCAN_CYCLE_MS) % cnt;
-                const uint32_t slotElapsed = el % SID_GOCAN_CYCLE_MS;
-                const uint8_t cycSec = static_cast<uint8_t>((SID_GOCAN_CYCLE_MS - slotElapsed + 999UL) / 1000UL);
+                const uint32_t el = nowMs - qscanPostStartMs_;
+                const size_t idx  = (el / SID_QSCAN_CYCLE_MS) % cnt;
+                const uint32_t slotElapsed = el % SID_QSCAN_CYCLE_MS;
+                const uint8_t cycSec = static_cast<uint8_t>((SID_QSCAN_CYCLE_MS - slotElapsed + 999UL) / 1000UL);
                 const DtcEntry& e = s_sidDtcSnap[idx];
 
-                if (cnt > 1U || gocanResultUntilMs_ != 0U) {
+                if (cnt > 1U || qscanResultUntilMs_ != 0U) {
                     snprintf(topL, sizeof(topL), "DTC: %u FOUND   %us",
                              static_cast<unsigned>(cnt), static_cast<unsigned>(cycSec));
                 } else {

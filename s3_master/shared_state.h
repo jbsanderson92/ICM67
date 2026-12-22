@@ -221,7 +221,7 @@ struct VehicleStateSnapshot {
     uint32_t      pbusBytes       = 0;
     uint32_t      sdDrops         = 0;
 
-    // USB Passthrough & GoCAN DTC Scanner Status
+    // USB Passthrough & Quick DTC Scanner Status
     UsbPassthroughMode ptMode          = PT_OFF;
     bool               ptChannelOpen   = false;
     uint32_t           ptTxFrames      = 0;

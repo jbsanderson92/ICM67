@@ -419,16 +419,16 @@ constexpr int PT_OPT_Y0        = UI_SUB_BODY_TOP + 20; // 63
 constexpr int PT_OPT_STEP      = 50;
 constexpr int PT_OPT_H         = 45;
 
-// GoCAN DTC expanded list & bottom action row (between < and >)
-constexpr int GOCAN_LIST_TOP   = UI_SUB_BODY_TOP + 2;                      // 45
-constexpr int GOCAN_LIST_BOT   = UI_BODY_BOT - 2;                          // 240
-constexpr int GOCAN_LIST_VIS_H = GOCAN_LIST_BOT - GOCAN_LIST_TOP;          // 195
-constexpr int GOCAN_BTN_Y      = FOOT_BTN_Y;                               // 244
-constexpr int GOCAN_BTN_H      = (FOOT_BTN_H < 47) ? FOOT_BTN_H : 47;      // 47 (clears pills @ y=296)
-constexpr int GOCAN_SCAN_X     = FOOT_BACK_X + FOOT_BACK_W + 10;           // 92
-constexpr int GOCAN_BTN_GAP    = 8;
-constexpr int GOCAN_BTN_W      = ((FOOT_NEXT_X - 10) - GOCAN_SCAN_X - GOCAN_BTN_GAP) / 2; // 144
-constexpr int GOCAN_CLEAR_X    = GOCAN_SCAN_X + GOCAN_BTN_W + GOCAN_BTN_GAP;              // 244
+// Quick DTC expanded list & bottom action row (between < and >)
+constexpr int QSCAN_LIST_TOP   = UI_SUB_BODY_TOP + 2;                      // 45
+constexpr int QSCAN_LIST_BOT   = UI_BODY_BOT - 2;                          // 240
+constexpr int QSCAN_LIST_VIS_H = QSCAN_LIST_BOT - QSCAN_LIST_TOP;          // 195
+constexpr int QSCAN_BTN_Y      = FOOT_BTN_Y;                               // 244
+constexpr int QSCAN_BTN_H      = (FOOT_BTN_H < 47) ? FOOT_BTN_H : 47;      // 47 (clears pills @ y=296)
+constexpr int QSCAN_SCAN_X     = FOOT_BACK_X + FOOT_BACK_W + 10;           // 92
+constexpr int QSCAN_BTN_GAP    = 8;
+constexpr int QSCAN_BTN_W      = ((FOOT_NEXT_X - 10) - QSCAN_SCAN_X - QSCAN_BTN_GAP) / 2; // 144
+constexpr int QSCAN_CLEAR_X    = QSCAN_SCAN_X + QSCAN_BTN_W + QSCAN_BTN_GAP;              // 244
 
 // Full-screen PUSH START LAUNCH button geometry (respects TOP_CROP_PIXELS, omits SID dock)
 constexpr int LAUNCH_BTN_X     = 44;
@@ -488,7 +488,7 @@ enum ScreenId : uint8_t {
     SCR_WIN_CTRL,             // SYSTEM > Vehicle Settings > Window Controls
     SCR_SPECIAL_EXTRA_BLINK,  // Legacy Blink Extras
     SCR_BLINKERS_APP,         // APPS > Comfort & Extra Blinkers (2-page Saab Matte app)
-    SCR_GOCAN_DTC,            // APPS > GoCAN DTC Scanner
+    SCR_QSCAN_DTC,            // APPS > Quick DTC Scanner
     SCR_SPECIAL_LOGGING,      // APPS > USB & CAN TOOLS > CAN Logger
     SCR_SPECIAL_PASSTHROUGH,  // APPS > USB & CAN TOOLS > USB Passthrough
     SCR_SYS_INFO,
@@ -763,7 +763,7 @@ struct IcmUxSettings {
     uint8_t blinkHwyPlus2;   // 0 = OFF (DEFAULT), 1 = ON (>55 MPH)
     uint8_t blinkHazAbort;   // 1 = ON (DEFAULT), 0 = OFF
     uint8_t fogLowSpdOnly;   // 1 = ON (<25 MPH, DEFAULT), 0 = OFF
-    uint8_t hideGocanScan;   // 1 = ON (DEFAULT ON: hides GoCAN DTC Scanner from APPS), 0 = OFF
+    uint8_t hideQscanScan;   // 1 = ON (DEFAULT ON: hides Quick DTC Scanner from APPS), 0 = OFF
     uint8_t crc8;
 };
 constexpr uint8_t ICM_UX_NVS_VERSION_V1 = 1U;
@@ -931,7 +931,7 @@ struct UiState {
     uint16_t       lastSyncedC1BootSeq = 0U;
     uint32_t       lastC2ResyncTxMs  = 0U;
 
-    // Screen-off temporary wake, standby/idle sleep + Over-Temp Guard hysteresis + GoCAN/SD UI state
+    // Screen-off temporary wake, standby/idle sleep + Over-Temp Guard hysteresis + QuickDtc/SD UI state
     uint32_t       tempWakeUntilMs   = 0;
     uint32_t       standbyWakeUntilMs= 0;
     uint32_t       uiWakeGraceUntilMs= 0;
@@ -1602,7 +1602,7 @@ void uxDefaults(IcmUxSettings& u) {
     u.blinkHwyPlus2  = 0U;                           // Highway Auto +2 OFF
     u.blinkHazAbort  = 1U;                           // Hazard / Full-Latch Abort ON
     u.fogLowSpdOnly  = 1U;                           // Front Fog Low-Speed (<25 MPH) ON
-    u.hideGocanScan  = 1U;                           // Hide GoCAN Scan defaults ON (true)
+    u.hideQscanScan  = 1U;                           // Hide QuickDtc Scan defaults ON (true)
 }
 
 void uxSanitize(IcmUxSettings& u) {
@@ -1639,7 +1639,7 @@ void uxSanitize(IcmUxSettings& u) {
     u.blinkHwyPlus2  = (u.blinkHwyPlus2 != 0U) ? 1U : 0U;
     u.blinkHazAbort  = (u.blinkHazAbort != 0U) ? 1U : 0U;
     u.fogLowSpdOnly  = (u.fogLowSpdOnly != 0U) ? 1U : 0U;
-    u.hideGocanScan  = (u.hideGocanScan != 0U) ? 1U : 0U;
+    u.hideQscanScan  = (u.hideQscanScan != 0U) ? 1U : 0U;
 }
 
 // Keep the legacy NVS flags (and the C6 SPECIAL config) coherent with the new UX settings.
@@ -1824,7 +1824,7 @@ bool loadUxSettingsNvs() {
         dst.blinkHwyPlus2  = 0U; // OFF
         dst.blinkHazAbort  = 1U; // ON
         dst.fogLowSpdOnly  = 1U; // ON (<25 MPH)
-        dst.hideGocanScan  = 1U; // ON (default hidden)
+        dst.hideQscanScan  = 1U; // ON (default hidden)
     };
     Preferences prefs;
     if (prefs.begin("icm2_ux", true)) {
@@ -1842,7 +1842,7 @@ bool loadUxSettingsNvs() {
                 memset(&u, 0, sizeof(u));
                 memcpy(&u, &v3, sizeof(v3) - 1U);
                 u.ver           = ICM_UX_NVS_VERSION;
-                u.hideGocanScan = 1U; // Default ON on first upgrade to v4
+                u.hideQscanScan = 1U; // Default ON on first upgrade to v4
                 ok              = true;
                 migrated        = true;
             }
@@ -1969,7 +1969,7 @@ bool isZeroTopHubScreen(ScreenId scr) {
         case SCR_SECURITY_ACCESS:
         case SCR_SECURITY_RESTORE:
         case SCR_BLINKERS_APP:
-        case SCR_GOCAN_DTC:
+        case SCR_QSCAN_DTC:
         case SCR_GAME_DETAIL:
         case SCR_GAME_ROM_PICK:
         case SCR_GAME_SAVES:
@@ -2064,7 +2064,7 @@ int rowHeightForScreen(ScreenId scr) {
 }
 
 bool isStandaloneToolScreen(ScreenId scr) {
-    return scr == SCR_GOCAN_DTC ||
+    return scr == SCR_QSCAN_DTC ||
            scr == SCR_CAN_LOGGER_FILTER ||
            scr == SCR_USB_SD_DRIVE ||
            scr == SCR_FLASHER_BROWSER ||
@@ -2175,15 +2175,15 @@ void syncTouchModeForCurrentScreen() {
         setTouchCarouselZone(true, static_cast<int16_t>(HOME_GAUGE_Y - 2), static_cast<int16_t>(effectiveHomeListY() - 1));
     } else if (allowCarousel && scr == SCR_FLASHER_DETAIL) {
         setTouchCarouselZone(true, static_cast<int16_t>(UI_SUB_BODY_TOP), static_cast<int16_t>(UI_BODY_BOT - 44));
-    } else if (allowCarousel && scr == SCR_GOCAN_DTC) {
-        setTouchCarouselZone(true, static_cast<int16_t>(GOCAN_LIST_TOP + 24), static_cast<int16_t>(GOCAN_LIST_BOT));
+    } else if (allowCarousel && scr == SCR_QSCAN_DTC) {
+        setTouchCarouselZone(true, static_cast<int16_t>(QSCAN_LIST_TOP + 24), static_cast<int16_t>(QSCAN_LIST_BOT));
     } else {
         setTouchCarouselZone(false, 0, 0);
     }
     if (scr != SCR_EXTRA_THEME) {
         g_ui.activeSlider = -1;
     }
-    if (scr != SCR_GOCAN_DTC) {
+    if (scr != SCR_QSCAN_DTC) {
         g_ui.dtcClearArmUntilMs = 0U;
     }
 }
@@ -3059,14 +3059,14 @@ struct MenuRow {
 };
 
 // Off-stack persistent buffers for Task_UiRender (saves >14 KB of stack)
-// GoCAN DTC list snapshot: moved from static DRAM to PSRAM (allocated in initIcm2Ui) so the
+// Quick DTC list snapshot: moved from static DRAM to PSRAM (allocated in initIcm2Ui) so the
 // standalone games' code can link without starving normal ICM67's internal heap.
 DtcEntry             s_uiDtcFallback[1]{};
 DtcEntry*            s_uiDtcEntries = s_uiDtcFallback;
 size_t               s_uiDtcCap     = 1U;
 size_t               s_uiDtcCount = 0U;
 
-// GoCAN -> SAABWIS Fault-Trace handoff (direct DTC code + module/VIN context)
+// QuickDtc -> SAABWIS Fault-Trace handoff (direct DTC code + module/VIN context)
 int  s_wisTraceIdx       = -1;
 char s_wisTraceCode[16]  = "";
 char s_wisTraceDoc[24]   = "";
@@ -3077,7 +3077,7 @@ char s_wisModalSub[52]   = "";
 // SYSTEM > UPDATE S3 FROM SD: validated /FIRMWARE/s3_master.bin description (confirm modal sub-line)
 char s_s3FwSdInfo[64]    = "";
 
-void gocanDeriveWisModelYear(const char* vin, char outModel[8], char outYear[6]) {
+void qscanDeriveWisModelYear(const char* vin, char outModel[8], char outYear[6]) {
     strcpy(outModel, "9440");
     strcpy(outYear,  "2006");
     if (!vin || strlen(vin) < 10U) return;
@@ -3097,8 +3097,8 @@ void gocanDeriveWisModelYear(const char* vin, char outModel[8], char outYear[6])
     }
 }
 
-void gocanOpenSaabWisConfirm(const DtcEntry& e, const VehicleStateSnapshot& st) {
-    gocanDeriveWisModelYear(st.vin, s_wisJumpModel, s_wisJumpYear);
+void qscanOpenSaabWisConfirm(const DtcEntry& e, const VehicleStateSnapshot& st) {
+    qscanDeriveWisModelYear(st.vin, s_wisJumpModel, s_wisJumpYear);
     strncpy(s_wisTraceCode, e.code, sizeof(s_wisTraceCode) - 1U);
     s_wisTraceCode[sizeof(s_wisTraceCode) - 1U] = '\0';
     snprintf(s_wisTraceDoc, sizeof(s_wisTraceDoc), "DTC:%s", s_wisTraceCode);
@@ -4279,7 +4279,7 @@ int buildGameDetailRowIds(GameDetailRowId* outIds, int maxIds) {
 enum AppMenuRowId : uint8_t {
     APP_ROW_SECURITY_ACCESS = 0,
     APP_ROW_ESPTECH32,
-    APP_ROW_GOCAN_DTC,
+    APP_ROW_QSCAN_DTC,
     APP_ROW_SAAB_DIAG,
     APP_ROW_CIM_ADJUST,
     APP_ROW_MODULE_FLASHER,
@@ -4301,8 +4301,8 @@ int buildAppsMenuRowIds(AppMenuRowId* outIds, int maxIds) {
     };
     push(APP_ROW_SECURITY_ACCESS);
     push(APP_ROW_ESPTECH32);
-    if (g_ux.hideGocanScan == 0U) {
-        push(APP_ROW_GOCAN_DTC);
+    if (g_ux.hideQscanScan == 0U) {
+        push(APP_ROW_QSCAN_DTC);
     }
     push(APP_ROW_SAAB_DIAG);
     push(APP_ROW_CIM_ADJUST);
@@ -4695,8 +4695,8 @@ int buildMenuRows(ScreenId scr, const VehicleStateSnapshot& st, MenuRow* rows, i
                     case APP_ROW_ESPTECH32:
                         add("espTECH 32", "", true);
                         break;
-                    case APP_ROW_GOCAN_DTC:
-                        add("GoCAN DTC Scanner", "", true);
+                    case APP_ROW_QSCAN_DTC:
+                        add("Quick DTC Scanner", "", true);
                         break;
                     case APP_ROW_SAAB_DIAG:
                         add("Gunk Diagnostics", "", true);
@@ -4941,7 +4941,7 @@ int buildMenuRows(ScreenId scr, const VehicleStateSnapshot& st, MenuRow* rows, i
             add("SID & Speed Warning", "", true);
             add("Main Gauges", isHomeGaugesVisible() ? "" : "OFF", true);
             add("Gauge Test Mode", isGaugeTestMode() ? "ON" : "", true);
-            add("Hide GoCAN Scan", (g_ux.hideGocanScan != 0U) ? "ON" : "OFF");
+            add("Hide QuickDtc Scan", (g_ux.hideQscanScan != 0U) ? "ON" : "OFF");
             break;
 
         case SCR_TH_COLORS:
@@ -5413,7 +5413,7 @@ int buildMenuRows(ScreenId scr, const VehicleStateSnapshot& st, MenuRow* rows, i
 
         case SCR_EXTRA_THEME:
         case SCR_WIN_CTRL:
-        case SCR_GOCAN_DTC:
+        case SCR_QSCAN_DTC:
         case SCR_SPECIAL_LOGGING:
         case SCR_SPECIAL_PASSTHROUGH:
         case SCR_FLASHER_DETAIL:
@@ -5487,7 +5487,7 @@ void clampScroll(ScreenId scr, int rowCount) {
         f.scrollPx = constrain(f.scrollPx, 0.0f, maxScr);
         return;
     }
-    if (scr == SCR_GOCAN_DTC) {
+    if (scr == SCR_QSCAN_DTC) {
         const size_t dtcCnt = dtcStoreCount();
         f.scrollPx = 0.0f;
         if (dtcCnt == 0U) {
@@ -5543,7 +5543,7 @@ void ensureSelectionVisible(ScreenId scr, int rowCount) {
     if (scr == SCR_EXTRA_THEME || scr == SCR_WIN_CTRL || scr == SCR_SET_DATETIME ||
         scr == SCR_SPECIAL_LOGGING || scr == SCR_CAN_LOGGER_FILTER ||
         scr == SCR_SPECIAL_PASSTHROUGH || scr == SCR_USB_SD_DRIVE ||
-        scr == SCR_GOCAN_DTC) return;
+        scr == SCR_QSCAN_DTC) return;
     if (scr == SCR_DASH_CTRL) {
         const int visH     = ICM_LCD_HEIGHT - UI_SUB_BODY_TOP;
         const int totalH   = effectiveDashTotalH();
@@ -5581,9 +5581,9 @@ void ensureSelectionVisible(ScreenId scr, int rowCount) {
         clampScroll(scr, 0);
         return;
     }
-    if (scr == SCR_GOCAN_DTC) {
+    if (scr == SCR_QSCAN_DTC) {
         const int cardH    = 66;
-        const int dtcVisH  = GOCAN_LIST_VIS_H;
+        const int dtcVisH  = QSCAN_LIST_VIS_H;
         const float rowTop = static_cast<float>(f.selectedIdx * cardH);
         const float rowBot = rowTop + static_cast<float>(cardH);
         if (rowTop < f.scrollPx) {
@@ -6007,8 +6007,8 @@ void activateSelectedRow(const VehicleStateSnapshot& st) {
                     case APP_ROW_ESPTECH32:
                         requestLaunch(UI_ACT_LAUNCH_TECH2, st);
                         break;
-                    case APP_ROW_GOCAN_DTC:
-                        pushScreen(SCR_GOCAN_DTC);
+                    case APP_ROW_QSCAN_DTC:
+                        pushScreen(SCR_QSCAN_DTC);
                         break;
                     case APP_ROW_SAAB_DIAG:
                         requestLaunch(UI_ACT_LAUNCH_SAAB_DIAG, st);
@@ -6313,10 +6313,10 @@ void activateSelectedRow(const VehicleStateSnapshot& st) {
             else if (idx == 5) pushScreen(SCR_TH_MAIN_GAUGES);
             else if (idx == 6) pushScreen(SCR_TH_GAUGE_TEST);
             else if (idx == 7) {
-                g_ux.hideGocanScan = (g_ux.hideGocanScan != 0U) ? 0U : 1U;
+                g_ux.hideQscanScan = (g_ux.hideQscanScan != 0U) ? 0U : 1U;
                 uxCommit();
                 markDirtyList(SCR_CAT_THEME);
-                showToast((g_ux.hideGocanScan != 0U) ? "HIDE GOCAN SCAN: ON" : "HIDE GOCAN SCAN: OFF", 1300UL);
+                showToast((g_ux.hideQscanScan != 0U) ? "HIDE QSCAN SCAN: ON" : "HIDE QSCAN SCAN: OFF", 1300UL);
             }
             break;
 
@@ -6922,14 +6922,14 @@ void activateSelectedRow(const VehicleStateSnapshot& st) {
             flasherUiActivateDetail(idx, st);
             break;
 
-        case SCR_GOCAN_DTC: {
+        case SCR_QSCAN_DTC: {
             const size_t dtcCnt = dtcStoreCount();
             if (dtcCnt == 0U) {
                 sendDiagCmd(ICM_DIAG_SCAN_ALL, 0x03U, 0x1AU);
                 showToast("SCANNING 18 ECUs");
             } else if (dtcCnt > 1U) {
                 f.selectedIdx = (f.selectedIdx + 1) % static_cast<int>(dtcCnt);
-                g_displayHw.armPageTransition(-1, GOCAN_LIST_TOP + 25, UI_BODY_BOT, g_ux.transStyle, g_ui.pal.primary);
+                g_displayHw.armPageTransition(-1, QSCAN_LIST_TOP + 25, UI_BODY_BOT, g_ux.transStyle, g_ui.pal.primary);
                 markDirtyYRange(UI_CONTENT_TOP, ICM_LCD_HEIGHT);
             }
             break;
@@ -7021,7 +7021,7 @@ const char* screenTitle(ScreenId scr) {
         case SCR_EXTRA_THEME:         return "CUSTOM COLOR";
         case SCR_SPECIAL_EXTRA_BLINK: return "BLINK EXTRAS";
         case SCR_BLINKERS_APP:        return "BLINKERS";
-        case SCR_GOCAN_DTC:           return "DTC SCANNER";
+        case SCR_QSCAN_DTC:           return "DTC SCANNER";
         case SCR_SPECIAL_LOGGING:     return "CAN LOGGER";
         case SCR_SPECIAL_PASSTHROUGH: return "USB PASSTHROUGH";
         case SCR_SYS_INFO:            return "SYSTEM INFO";
@@ -8018,7 +8018,7 @@ void drawSubHeader(StripCanvas& c, ScreenId scr, const VehicleStateSnapshot& st)
     else if (headerHasLinkBadges(scr))                    titleRight = HDR_BADGE_P_X - 6;
     else if (scr == SCR_EXTRA_THEME)                      titleRight = ICM_LCD_WIDTH - 160;
     else if (scr == SCR_DASH_CTRL || scr == SCR_WIN_CTRL) titleRight = ICM_LCD_WIDTH - 162;
-    else if (scr == SCR_GOCAN_DTC ||
+    else if (scr == SCR_QSCAN_DTC ||
              scr == SCR_SPECIAL_LOGGING ||
              scr == SCR_CAN_LOGGER_FILTER ||
              scr == SCR_SPECIAL_PASSTHROUGH ||
@@ -8074,7 +8074,7 @@ void drawSubHeader(StripCanvas& c, ScreenId scr, const VehicleStateSnapshot& st)
                            hlOn ? COL_CYAN : COL_SLATE_BD,
                            hlOn ? COL_BLACK : COL_SLATE_TX,
                            &fonts::Font2, 4);
-    } else if (scr == SCR_GOCAN_DTC) {
+    } else if (scr == SCR_QSCAN_DTC) {
         char dtcBadge[20];
         uint32_t bg = p.card;
         uint32_t bd = p.line;
@@ -10029,8 +10029,8 @@ void drawSwipeEdgeOverlays(StripCanvas& c, ScreenId scr, const VehicleStateSnaps
     }
 }
 
-// Word-wrap helper for single-page GoCAN DTC fault descriptions
-void gocanWrapDesc(StripCanvas& c, const char* text, const lgfx::IFont* font, int maxW,
+// Word-wrap helper for single-page Quick DTC fault descriptions
+void qscanWrapDesc(StripCanvas& c, const char* text, const lgfx::IFont* font, int maxW,
                    char outLines[3][76], uint8_t& outCount) {
     outCount = 0U;
     if (!text || !text[0] || maxW <= 24) return;
@@ -10064,7 +10064,7 @@ void gocanWrapDesc(StripCanvas& c, const char* text, const lgfx::IFont* font, in
     }
 }
 
-void gocanDtcSwipePage(int16_t deltaX) {
+void qscanDtcSwipePage(int16_t deltaX) {
     if (g_ui.confirmKind != UI_CONFIRM_NONE) return;
     const size_t cnt = s_uiDtcCount;
     if (cnt == 0U) return;
@@ -10079,32 +10079,32 @@ void gocanDtcSwipePage(int16_t deltaX) {
     else return;
     curFrame().selectedIdx = idx;
     g_displayHw.armPageTransition((deltaX < 0) ? -1 : +1,
-                                  GOCAN_LIST_TOP + 25, UI_BODY_BOT,
+                                  QSCAN_LIST_TOP + 25, UI_BODY_BOT,
                                   g_ux.transStyle, g_ui.pal.primary);
     markDirtyYRange(UI_CONTENT_TOP, ICM_LCD_HEIGHT);
 }
 
-// GoCAN DTC single-page layout constants (matches SD FLASHER detail card architecture)
-constexpr int GOCAN_HDR_Y      = GOCAN_LIST_TOP;        // 45
-constexpr int GOCAN_HDR_H      = 24;                    // 45..69
-constexpr int GOCAN_CARD_X     = 8;
-constexpr int GOCAN_CARD_Y     = GOCAN_HDR_Y + GOCAN_HDR_H + 3; // 72
-constexpr int GOCAN_CARD_W     = ICM_LCD_WIDTH - 16;    // 464
-constexpr int GOCAN_CARD_H     = GOCAN_LIST_BOT - GOCAN_CARD_Y; // 168 (72..240)
-constexpr int GOCAN_WIS_BTN_X  = GOCAN_CARD_X + GOCAN_CARD_W - 166; // 306
-constexpr int GOCAN_WIS_BTN_Y  = GOCAN_CARD_Y + GOCAN_CARD_H - 42;  // 198
-constexpr int GOCAN_WIS_BTN_W  = 156;
-constexpr int GOCAN_WIS_BTN_H  = 34;
+// Quick DTC single-page layout constants (matches SD FLASHER detail card architecture)
+constexpr int QSCAN_HDR_Y      = QSCAN_LIST_TOP;        // 45
+constexpr int QSCAN_HDR_H      = 24;                    // 45..69
+constexpr int QSCAN_CARD_X     = 8;
+constexpr int QSCAN_CARD_Y     = QSCAN_HDR_Y + QSCAN_HDR_H + 3; // 72
+constexpr int QSCAN_CARD_W     = ICM_LCD_WIDTH - 16;    // 464
+constexpr int QSCAN_CARD_H     = QSCAN_LIST_BOT - QSCAN_CARD_Y; // 168 (72..240)
+constexpr int QSCAN_WIS_BTN_X  = QSCAN_CARD_X + QSCAN_CARD_W - 166; // 306
+constexpr int QSCAN_WIS_BTN_Y  = QSCAN_CARD_Y + QSCAN_CARD_H - 42;  // 198
+constexpr int QSCAN_WIS_BTN_W  = 156;
+constexpr int QSCAN_WIS_BTN_H  = 34;
 
-void drawGoCanDtcScreen(StripCanvas& c, const VehicleStateSnapshot& st) {
+void drawQscanDtcScreen(StripCanvas& c, const VehicleStateSnapshot& st) {
     const UiThemePalette& p = g_ui.pal;
     const StackFrame& f     = curFrame();
     const uint32_t nowMs    = millis();
     const size_t count      = s_uiDtcCount;
     c.setTextSize(1.0f, 1.0f);
 
-    const int listTop  = GOCAN_LIST_TOP;
-    const int listVisH = GOCAN_LIST_VIS_H;
+    const int listTop  = QSCAN_LIST_TOP;
+    const int listVisH = QSCAN_LIST_VIS_H;
 
     if (c.intersectsY(listTop, listVisH)) {
         c.setClipRect(0, listTop, ICM_LCD_WIDTH, listVisH);
@@ -10146,8 +10146,8 @@ void drawGoCanDtcScreen(StripCanvas& c, const VehicleStateSnapshot& st) {
             const DtcEntry& e = s_uiDtcEntries[pageIdx];
 
             // 1. Overview Scan Header + Page Dots + [<] [ 1 / N ] [>]
-            if (c.intersectsY(GOCAN_HDR_Y, GOCAN_HDR_H)) {
-                uiDrawIcmRecessedPanel(c, 8, GOCAN_HDR_Y, ICM_LCD_WIDTH - 16, GOCAN_HDR_H, p, nullptr, 0U, 5);
+            if (c.intersectsY(QSCAN_HDR_Y, QSCAN_HDR_H)) {
+                uiDrawIcmRecessedPanel(c, 8, QSCAN_HDR_Y, ICM_LCD_WIDTH - 16, QSCAN_HDR_H, p, nullptr, 0U, 5);
                 char ovTxt[36];
                 if (st.dtcScanRunning) {
                     snprintf(ovTxt, sizeof(ovTxt), "RESCANNING ECUs...");
@@ -10159,7 +10159,7 @@ void drawGoCanDtcScreen(StripCanvas& c, const VehicleStateSnapshot& st) {
                 }
                 c.setTextDatum(ML_DATUM);
                 c.setTextColor((st.dtcScanRunning || st.dtcClearRunning) ? COL_AMBER : p.bright);
-                c.drawString(ovTxt, 16, GOCAN_HDR_Y + GOCAN_HDR_H / 2, &g_font24);
+                c.drawString(ovTxt, 16, QSCAN_HDR_Y + QSCAN_HDR_H / 2, &g_font24);
 
                 // Centered pagination dots (up to 9 visible dots)
                 const int maxDots = (count > 9U) ? 9 : static_cast<int>(count);
@@ -10169,7 +10169,7 @@ void drawGoCanDtcScreen(StripCanvas& c, const VehicleStateSnapshot& st) {
                                               : pageIdx;
                     const int totalDotsW = (maxDots - 1) * 10 + 12;
                     int dx = 238 - totalDotsW / 2;
-                    const int dy = GOCAN_HDR_Y + GOCAN_HDR_H / 2;
+                    const int dy = QSCAN_HDR_Y + QSCAN_HDR_H / 2;
                     for (int d = 0; d < maxDots; ++d) {
                         if (d == activeDot) {
                             c.fillRoundRect(dx, dy - 2, 12, 5, 2, p.primary);
@@ -10185,31 +10185,31 @@ void drawGoCanDtcScreen(StripCanvas& c, const VehicleStateSnapshot& st) {
                 char pgBuf[20];
                 snprintf(pgBuf, sizeof(pgBuf), "%d / %u", pageIdx + 1, static_cast<unsigned>(count));
                 if (count > 1U) {
-                    uiDrawIcmPillBadge(c, 336, GOCAN_HDR_Y + 2, 30, 20, "<",
+                    uiDrawIcmPillBadge(c, 336, QSCAN_HDR_Y + 2, 30, 20, "<",
                                        p.card, p.line, p.primary, &fonts::Font2, 4);
                 }
-                uiDrawIcmPillBadge(c, 370, GOCAN_HDR_Y + 2, 64, 20, pgBuf,
+                uiDrawIcmPillBadge(c, 370, QSCAN_HDR_Y + 2, 64, 20, pgBuf,
                                    p.card, p.primary, p.bright, &fonts::Font2, 4);
                 if (count > 1U) {
-                    uiDrawIcmPillBadge(c, 438, GOCAN_HDR_Y + 2, 30, 20, ">",
+                    uiDrawIcmPillBadge(c, 438, QSCAN_HDR_Y + 2, 30, 20, ">",
                                        p.card, p.line, p.primary, &fonts::Font2, 4);
                 }
             }
 
             // 2. Single-DTC Full Detail Card (SD FLASHER elevated ICM2 card style)
-            if (c.intersectsY(GOCAN_CARD_Y, GOCAN_CARD_H)) {
+            if (c.intersectsY(QSCAN_CARD_Y, QSCAN_CARD_H)) {
                 const bool isMil     = (e.status & 0x80U) != 0U;
                 const bool isActive  = (e.status & 0x09U) != 0U;
                 const bool isHistory = (e.status & 0x20U) != 0U;
                 const uint32_t sevCol = isMil ? COL_BOOST_RED : (isActive ? COL_AMBER : p.primary);
                 const uint32_t cardFill = uiBlendRgb(0x10151BUL, p.panel, 96U);
 
-                c.fillRoundRect(GOCAN_CARD_X, GOCAN_CARD_Y, GOCAN_CARD_W, GOCAN_CARD_H, 7, cardFill);
-                c.drawFastHLine(GOCAN_CARD_X + 6, GOCAN_CARD_Y + 1, GOCAN_CARD_W - 12,
+                c.fillRoundRect(QSCAN_CARD_X, QSCAN_CARD_Y, QSCAN_CARD_W, QSCAN_CARD_H, 7, cardFill);
+                c.drawFastHLine(QSCAN_CARD_X + 6, QSCAN_CARD_Y + 1, QSCAN_CARD_W - 12,
                                 uiBlendRgb(cardFill, p.bright, 20U));
-                uiDrawIcmFrame(c, GOCAN_CARD_X, GOCAN_CARD_Y, GOCAN_CARD_W, GOCAN_CARD_H, 7,
+                uiDrawIcmFrame(c, QSCAN_CARD_X, QSCAN_CARD_Y, QSCAN_CARD_W, QSCAN_CARD_H, 7,
                                p, g_ux.borderStyle, false);
-                c.fillRoundRect(GOCAN_CARD_X + 3, GOCAN_CARD_Y + 6, 4, GOCAN_CARD_H - 12, 2, sevCol);
+                c.fillRoundRect(QSCAN_CARD_X + 3, QSCAN_CARD_Y + 6, 4, QSCAN_CARD_H - 12, 2, sevCol);
 
                 // Full DTC code (with symptom/failure-type byte)
                 char fullCode[20];
@@ -10217,7 +10217,7 @@ void drawGoCanDtcScreen(StripCanvas& c, const VehicleStateSnapshot& st) {
                          e.code, static_cast<unsigned>(e.failure_type));
                 c.setTextDatum(TL_DATUM);
                 c.setTextColor(sevCol);
-                c.drawString(fullCode, GOCAN_CARD_X + 14, GOCAN_CARD_Y + 6, &g_font30);
+                c.drawString(fullCode, QSCAN_CARD_X + 14, QSCAN_CARD_Y + 6, &g_font30);
 
                 const int codeEndW = c.textWidth(fullCode, &g_font30);
                 char modBuf[24];
@@ -10225,30 +10225,30 @@ void drawGoCanDtcScreen(StripCanvas& c, const VehicleStateSnapshot& st) {
                          e.ecu_tag[0] ? e.ecu_tag : "ECU",
                          (e.bus_id == ICM_BUS_IBUS) ? "I-BUS" : "P-BUS");
                 const int modW = min(114, static_cast<int>(c.textWidth(modBuf, &fonts::Font2)) + 14);
-                uiDrawIcmPillBadge(c, GOCAN_CARD_X + 22 + codeEndW, GOCAN_CARD_Y + 10, modW, 21, modBuf,
+                uiDrawIcmPillBadge(c, QSCAN_CARD_X + 22 + codeEndW, QSCAN_CARD_Y + 10, modW, 21, modBuf,
                                    uiRecessedWellCol(p), p.primary, p.bright, &fonts::Font2, 4);
 
                 // Right-aligned status badges (MIL + ACTIVE / HISTORY)
-                int badgeRight = GOCAN_CARD_X + GOCAN_CARD_W - 8;
+                int badgeRight = QSCAN_CARD_X + QSCAN_CARD_W - 8;
                 const char* stLbl = isActive ? "ACTIVE" : (isHistory ? "HISTORY" : e.stateStr);
                 const uint32_t stBg = isActive ? 0x2A1C06UL : uiRecessedWellCol(p);
                 const uint32_t stBd = isActive ? COL_AMBER  : p.line;
                 const uint32_t stFg = isActive ? COL_AMBER  : p.bright;
-                uiDrawIcmPillBadge(c, badgeRight - 76, GOCAN_CARD_Y + 10, 76, 21, stLbl,
+                uiDrawIcmPillBadge(c, badgeRight - 76, QSCAN_CARD_Y + 10, 76, 21, stLbl,
                                    stBg, stBd, stFg, &fonts::Font2, 4);
                 badgeRight -= 80;
                 if (isMil) {
-                    uiDrawIcmPillBadge(c, badgeRight - 46, GOCAN_CARD_Y + 10, 46, 21, "MIL",
+                    uiDrawIcmPillBadge(c, badgeRight - 46, QSCAN_CARD_Y + 10, 46, 21, "MIL",
                                        0x3C0B0BUL, COL_RED, COL_WHITE, &fonts::Font2, 4);
                 } else if (isActive && isHistory) {
-                    uiDrawIcmPillBadge(c, badgeRight - 48, GOCAN_CARD_Y + 10, 48, 21, "HIST",
+                    uiDrawIcmPillBadge(c, badgeRight - 48, QSCAN_CARD_Y + 10, 48, 21, "HIST",
                                        uiRecessedWellCol(p), p.line, uiSubtleTextCol(p), &fonts::Font2, 4);
                 }
 
                 // Recessed fault details & symptom well
-                const int wellX = GOCAN_CARD_X + 12;
-                const int wellY = GOCAN_CARD_Y + 38;
-                const int wellW = GOCAN_CARD_W - 22;
+                const int wellX = QSCAN_CARD_X + 12;
+                const int wellY = QSCAN_CARD_Y + 38;
+                const int wellW = QSCAN_CARD_W - 22;
                 const int wellH = 82;
                 uiDrawIcmRecessedPanel(c, wellX, wellY, wellW, wellH, p, nullptr, 0U, 5);
 
@@ -10271,7 +10271,7 @@ void drawGoCanDtcScreen(StripCanvas& c, const VehicleStateSnapshot& st) {
 
                 char wrapped[3][76]{};
                 uint8_t nLines = 0U;
-                gocanWrapDesc(c, e.desc[0] ? e.desc : "Manufacturer Diagnostic Trouble Code",
+                qscanWrapDesc(c, e.desc[0] ? e.desc : "Manufacturer Diagnostic Trouble Code",
                               &fonts::Font2, wellW - 16, wrapped, nLines);
                 c.setTextDatum(TL_DATUM);
                 c.setTextColor(p.bright);
@@ -10283,9 +10283,9 @@ void drawGoCanDtcScreen(StripCanvas& c, const VehicleStateSnapshot& st) {
                 c.setTextDatum(ML_DATUM);
                 c.setTextColor(uiSubtleTextCol(p));
                 c.drawString((count > 1U) ? "< SWIPE CARD LEFT / RIGHT >" : "SINGLE STORED DTC PAGE",
-                             GOCAN_CARD_X + 16, GOCAN_WIS_BTN_Y + GOCAN_WIS_BTN_H / 2, &fonts::Font2);
+                             QSCAN_CARD_X + 16, QSCAN_WIS_BTN_Y + QSCAN_WIS_BTN_H / 2, &fonts::Font2);
 
-                uiDrawIcmActionBtn(c, GOCAN_WIS_BTN_X, GOCAN_WIS_BTN_Y, GOCAN_WIS_BTN_W, GOCAN_WIS_BTN_H,
+                uiDrawIcmActionBtn(c, QSCAN_WIS_BTN_X, QSCAN_WIS_BTN_Y, QSCAN_WIS_BTN_W, QSCAN_WIS_BTN_H,
                                    "SAABWIS", nullptr,
                                    UI_ACT_STYLE_ACCENT, true, p, &g_font24, &fonts::Font0, 6);
             }
@@ -10293,14 +10293,14 @@ void drawGoCanDtcScreen(StripCanvas& c, const VehicleStateSnapshot& st) {
         c.clearClipRect();
     }
 
-    if (c.intersectsY(GOCAN_BTN_Y, GOCAN_BTN_H + 2)) {
+    if (c.intersectsY(QSCAN_BTN_Y, QSCAN_BTN_H + 2)) {
         const bool clrArmed = (g_ui.dtcClearArmUntilMs != 0U) && (static_cast<int32_t>(nowMs - g_ui.dtcClearArmUntilMs) < 0);
-        uiDrawIcmActionBtn(c, GOCAN_SCAN_X, GOCAN_BTN_Y, GOCAN_BTN_W, GOCAN_BTN_H,
+        uiDrawIcmActionBtn(c, QSCAN_SCAN_X, QSCAN_BTN_Y, QSCAN_BTN_W, QSCAN_BTN_H,
                            st.dtcScanRunning ? "SCANNING" : ((count > 0U) ? "RESCAN" : "SCAN"), nullptr,
                            st.dtcScanRunning ? UI_ACT_STYLE_WARN : UI_ACT_STYLE_PRIMARY,
                            st.dtcScanRunning, p, &g_font24, &fonts::Font0, 7);
 
-        uiDrawIcmActionBtn(c, GOCAN_CLEAR_X, GOCAN_BTN_Y, GOCAN_BTN_W, GOCAN_BTN_H,
+        uiDrawIcmActionBtn(c, QSCAN_CLEAR_X, QSCAN_BTN_Y, QSCAN_BTN_W, QSCAN_BTN_H,
                            st.dtcClearRunning ? "CLEARING" : (clrArmed ? "CONFIRM" : "CLEAR DTCs"), nullptr,
                            UI_ACT_STYLE_DANGER, clrArmed || st.dtcClearRunning,
                            p, &g_font24, &fonts::Font0, 7);
@@ -10596,15 +10596,15 @@ void drawPassthroughScreen(StripCanvas& c, const VehicleStateSnapshot& st) {
         if (c.intersectsY(bodyTop + 2, 18)) {
             c.setTextDatum(ML_DATUM);
             c.setTextColor(uiSubtleTextCol(p));
-            c.drawString("LAWICEL SLCAN / goCAN USB-C BRIDGE", 14, bodyTop + 11, &fonts::Font2);
+            c.drawString("LAWICEL SLCAN / qscan USB-C BRIDGE", 14, bodyTop + 11, &fonts::Font2);
             drawLinkBadge(c, ICM_LCD_WIDTH - 156, bodyTop + 2, 70, 18, true, icmS3BusLinkState(ICM_BUS_PBUS));
             drawLinkBadge(c, ICM_LCD_WIDTH - 82,  bodyTop + 2, 70, 18, false, icmS3BusLinkState(ICM_BUS_IBUS));
         }
 
         struct PtOpt { UsbPassthroughMode m; const char* title; const char* sub; const char* badge; };
         static const PtOpt kPts[3] = {
-            { PT_PBUS, "P-BUS (500 kbps)", "TrionicCANFlasher · goCAN · SavvyCAN", "500K HS" },
-            { PT_IBUS, "I-BUS (33.3 kbps)", "Body SW-CAN · SavvyCAN · goCAN",       "33.3K SW" },
+            { PT_PBUS, "P-BUS (500 kbps)", "TrionicCANFlasher · qscan · SavvyCAN", "500K HS" },
+            { PT_IBUS, "I-BUS (33.3 kbps)", "Body SW-CAN · SavvyCAN · qscan",       "33.3K SW" },
             { PT_DUAL, "DUAL BRIDGE (P + I)", "Combined dual-channel SLCAN stream", "DUAL P+I" }
         };
         const int bodyBot = effectiveBodyBot(SCR_SPECIAL_PASSTHROUGH, false);
@@ -11600,8 +11600,8 @@ void renderStripCallback(LGFX_Sprite& sp, int16_t stripY, int16_t stripH, void* 
             drawExtraThemeScreen(c);
         } else if (scr == SCR_SET_DATETIME) {
             drawDateTimeScreen(c, st);
-        } else if (scr == SCR_GOCAN_DTC) {
-            drawGoCanDtcScreen(c, st);
+        } else if (scr == SCR_QSCAN_DTC) {
+            drawQscanDtcScreen(c, st);
         } else if (scr == SCR_SPECIAL_LOGGING) {
             drawLoggingScreen(c, st);
         } else if (scr == SCR_SPECIAL_PASSTHROUGH) {
@@ -11785,7 +11785,7 @@ bool isMenuScreen(ScreenId scr) {
            scr != SCR_WIN_CTRL &&
            scr != SCR_EXTRA_THEME &&
            scr != SCR_SET_DATETIME &&
-           scr != SCR_GOCAN_DTC &&
+           scr != SCR_QSCAN_DTC &&
            scr != SCR_SPECIAL_LOGGING &&
            scr != SCR_CAN_LOGGER_FILTER &&
            scr != SCR_SPECIAL_PASSTHROUGH &&
@@ -12466,12 +12466,12 @@ void updateUiDirtyState(const VehicleStateSnapshot& st, uint32_t nowMs, bool ove
         return;
     }
 
-    if (scr == SCR_GOCAN_DTC) {
+    if (scr == SCR_QSCAN_DTC) {
         if (screenChanged || g_ui.rowsNeedCheck || (nowMs - s_lastRowsPollMs) >= 60UL) {
             s_lastRowsPollMs   = nowMs;
             g_ui.rowsNeedCheck = false;
             dtcStoreSnapshot(s_uiDtcEntries, s_uiDtcCap, s_uiDtcCount);
-            clampScroll(SCR_GOCAN_DTC, 0);
+            clampScroll(SCR_QSCAN_DTC, 0);
         }
         const int curScrollY = static_cast<int>(lroundf(curFrame().scrollPx));
         uint32_t hRib = 2166136261UL;
@@ -12508,7 +12508,7 @@ void updateUiDirtyState(const VehicleStateSnapshot& st, uint32_t nowMs, bool ove
             s_prevDtcCount   = s_uiDtcCount;
             s_prevDtcSelIdx  = curFrame().selectedIdx;
             s_prevDtcScrollY = curScrollY;
-            markDirtyYRange(GOCAN_LIST_TOP, GOCAN_LIST_BOT);
+            markDirtyYRange(QSCAN_LIST_TOP, QSCAN_LIST_BOT);
         }
         return;
     }
@@ -12606,7 +12606,7 @@ bool renderUi(const VehicleStateSnapshot& st, FrameRenderTimings& outTimings) {
     }
 
     const ScreenId scr = curFrame().screen;
-    if (scr == SCR_GOCAN_DTC && !overTempBanner && !g_ui.launchOverlayActive && s_uiDtcCount == 0U) {
+    if (scr == SCR_QSCAN_DTC && !overTempBanner && !g_ui.launchOverlayActive && s_uiDtcCount == 0U) {
         dtcStoreSnapshot(s_uiDtcEntries, s_uiDtcCap, s_uiDtcCount);
     }
 
@@ -12678,7 +12678,7 @@ void syncUiBusMode(const VehicleStateSnapshot& st, uint32_t nowMs, bool overTemp
         flags |= ICM_UIBUS_SCREEN_AWAKE;
         const bool homeNeedsPbus = (scr == SCR_HOME) && gVis && (card != 2U && card != 4U);
         const bool menuNeedsPbus = (scr == SCR_SYS_INFO || scr == SCR_VEHICLE || scr == SCR_TRIP ||
-                                    scr == SCR_GOCAN_DTC || scr == SCR_DASH_CTRL);
+                                    scr == SCR_QSCAN_DTC || scr == SCR_DASH_CTRL);
         const bool pushOn        = (g_ui.specialFlags & ICM_SPEC_PUSH_START) != 0U;
         if (overTempBanner || g_ui.launchOverlayActive || homeNeedsPbus || menuNeedsPbus || pushOn || !st.ibusOk) {
             flags |= ICM_UIBUS_NEED_PBUS_SUMMARY;
@@ -12690,8 +12690,8 @@ void syncUiBusMode(const VehicleStateSnapshot& st, uint32_t nowMs, bool overTemp
             flags |= ICM_UIBUS_POLL_T8_CARD7;
         }
     }
-    if (scr == SCR_GOCAN_DTC) {
-        flags |= ICM_UIBUS_OVR_GOCAN_SCR;
+    if (scr == SCR_QSCAN_DTC) {
+        flags |= ICM_UIBUS_OVR_QSCAN_SCR;
     }
     if ((g_ui.confirmKind != UI_CONFIRM_NONE)) {
         flags |= ICM_UIBUS_OVR_TECH2_MODAL;
@@ -12865,11 +12865,11 @@ void handleTap(int16_t x, int16_t y, const VehicleStateSnapshot& st) {
             tcmModUiTap(x, y, nowMs, st);
             return;
         }
-        if (scr == SCR_GOCAN_DTC && !ptOverride && y >= GOCAN_BTN_Y && y <= (GOCAN_BTN_Y + GOCAN_BTN_H)) {
-            if (x >= GOCAN_SCAN_X && x <= (GOCAN_SCAN_X + GOCAN_BTN_W)) {
+        if (scr == SCR_QSCAN_DTC && !ptOverride && y >= QSCAN_BTN_Y && y <= (QSCAN_BTN_Y + QSCAN_BTN_H)) {
+            if (x >= QSCAN_SCAN_X && x <= (QSCAN_SCAN_X + QSCAN_BTN_W)) {
                 sendDiagCmd(ICM_DIAG_SCAN_ALL, 0x03U, 0x1AU);
                 showToast("SCANNING 18 ECUs");
-            } else if (x >= GOCAN_CLEAR_X && x <= (GOCAN_CLEAR_X + GOCAN_BTN_W)) {
+            } else if (x >= QSCAN_CLEAR_X && x <= (QSCAN_CLEAR_X + QSCAN_BTN_W)) {
                 if (st.rpm != 0U) {
                     g_ui.dtcClearArmUntilMs = 0U;
                     showToast("Stop engine (RPM 0) to clear DTCs", 2600UL);
@@ -13025,28 +13025,28 @@ void handleTap(int16_t x, int16_t y, const VehicleStateSnapshot& st) {
         return;
     }
 
-    if (scr == SCR_GOCAN_DTC) {
+    if (scr == SCR_QSCAN_DTC) {
         if (s_uiDtcCount > 0U) {
             const int pageIdx = constrain(curFrame().selectedIdx, 0, static_cast<int>(s_uiDtcCount) - 1);
             // Header [<] and [>] pagination buttons
-            if (s_uiDtcCount > 1U && y >= GOCAN_HDR_Y && y <= (GOCAN_HDR_Y + GOCAN_HDR_H + 2)) {
+            if (s_uiDtcCount > 1U && y >= QSCAN_HDR_Y && y <= (QSCAN_HDR_Y + QSCAN_HDR_H + 2)) {
                 if (x >= 330 && x <= 368) {
-                    gocanDtcSwipePage(+1);   // previous page (slide right)
+                    qscanDtcSwipePage(+1);   // previous page (slide right)
                     return;
                 }
                 if (x >= 434 && x <= 472) {
-                    gocanDtcSwipePage(-1);   // next page (slide left)
+                    qscanDtcSwipePage(-1);   // next page (slide left)
                     return;
                 }
             }
             // Prominent SAABWIS button on active DTC card -> "ARE YOU SURE?" modal
-            if (x >= (GOCAN_WIS_BTN_X - 4) && x <= (GOCAN_WIS_BTN_X + GOCAN_WIS_BTN_W + 4) &&
-                y >= (GOCAN_WIS_BTN_Y - 4) && y <= (GOCAN_WIS_BTN_Y + GOCAN_WIS_BTN_H + 4)) {
+            if (x >= (QSCAN_WIS_BTN_X - 4) && x <= (QSCAN_WIS_BTN_X + QSCAN_WIS_BTN_W + 4) &&
+                y >= (QSCAN_WIS_BTN_Y - 4) && y <= (QSCAN_WIS_BTN_Y + QSCAN_WIS_BTN_H + 4)) {
                 if (flasherEngine().isRunning() || flasherBusSessionActive() || saabDiagBusSessionActive() ||
                     usbSdAppIsActive() || st.dtcScanRunning || st.dtcClearRunning) {
                     showToast("BUSY - TRY AGAIN");
                 } else {
-                    gocanOpenSaabWisConfirm(s_uiDtcEntries[pageIdx], st);
+                    qscanOpenSaabWisConfirm(s_uiDtcEntries[pageIdx], st);
                 }
                 return;
             }
@@ -13781,11 +13781,11 @@ void icm2UiRestoreReturnMenu(uint16_t screenRaw, int16_t scrollPx, int16_t selId
         pushBranch(SCR_HOME, 4, 0.0f);
         pushBranch(SCR_SETTINGS, 3, 0.0f);
         pushBranch(SCR_CAT_SYSTEM, static_cast<int>(selIdx), static_cast<float>(scrollPx));
-    } else if (target == SCR_GOCAN_DTC) {
+    } else if (target == SCR_QSCAN_DTC) {
         pushBranch(SCR_HOME, 4, 0.0f);
         pushBranch(SCR_SETTINGS, 0, 0.0f);
-        pushBranch(SCR_CAT_APPS, findAppsMenuRowIndex(APP_ROW_GOCAN_DTC), 0.0f);
-        pushBranch(SCR_GOCAN_DTC, static_cast<int>(selIdx), static_cast<float>(scrollPx));
+        pushBranch(SCR_CAT_APPS, findAppsMenuRowIndex(APP_ROW_QSCAN_DTC), 0.0f);
+        pushBranch(SCR_QSCAN_DTC, static_cast<int>(selIdx), static_cast<float>(scrollPx));
     } else if (target == SCR_BLINKERS_APP) {
         pushBranch(SCR_HOME, 4, 0.0f);
         pushBranch(SCR_SETTINGS, 0, 0.0f);
@@ -15086,14 +15086,14 @@ void taskUiRender(void* param) {
                     } else if (scr == SCR_FLASHER_DETAIL) {
                         g_ui.lastCarouselSwipeMs = nowMs;
                         flasherUiSwipeDetail(ev.deltaX);
-                    } else if (scr == SCR_GOCAN_DTC) {
+                    } else if (scr == SCR_QSCAN_DTC) {
                         g_ui.lastCarouselSwipeMs = nowMs;
-                        gocanDtcSwipePage(ev.deltaX);
+                        qscanDtcSwipePage(ev.deltaX);
                     }
                     break;
 
                 case NAV_SCROLL_DELTA: {
-                    if (g_ui.touchStartedInFooterNav || scr == SCR_GOCAN_DTC) break;
+                    if (g_ui.touchStartedInFooterNav || scr == SCR_QSCAN_DTC) break;
                     g_ui.rightNavHolding     = false;
                     g_ui.rightEdgeHolding    = false;
                     g_ui.rightEdgeClearFired = false;

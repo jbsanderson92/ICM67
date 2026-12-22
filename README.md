@@ -43,9 +43,9 @@
 - **Engine & Temp Alerts:** Configurable real-time visual + top-dash **SID-HPD** over-temperature and knock/voltage warnings.
 - **ACC Start & Heated-Seat Manager:** Automatic startup climate & `0x310` heated-seat curve integration with `0x070` SRS passenger seat occupancy detection.
 
-| Live Boost Gauge & Saab Matte Menu | Trionic 8 Knock / Misfire / Ignition Card | Integrated Diagnostic & Apps Launcher |
-| :---: | :---: | :---: |
-| <a href="IMG/home-boost-gauge.jpg"><img src="IMG/home-boost-gauge.jpg" width="270" alt="Home Boost Gauge"></a> | <a href="IMG/home-trionic8-telemetry.jpg"><img src="IMG/home-trionic8-telemetry.jpg" width="270" alt="Trionic 8 Live Telemetry"></a> | <a href="IMG/menu-esptech32-tools.jpg"><img src="IMG/menu-esptech32-tools.jpg" width="270" alt="Apps & Diagnostics Menu"></a> |
+| Live Boost Gauge & Saab Matte Menu | Trionic 8 Knock / Misfire / Ignition Card |
+| :---: | :---: |
+| <a href="IMG/home-boost-gauge.jpg"><img src="IMG/home-boost-gauge.jpg" width="410" alt="Home Boost Gauge"></a> | <a href="IMG/home-trionic8-telemetry.jpg"><img src="IMG/home-trionic8-telemetry.jpg" width="410" alt="Trionic 8 Live Telemetry"></a> |
 
 ---
 
@@ -110,9 +110,18 @@ python tools/build_sdcard.py --out SD_CARD_READY \
 - `/WIS/` — User-supplied Saab WIS workshop articles & diagrams
 - `/LOGS/` — Timestamped CAN, flasher, and diagnostic session logs
 
-<p align="center">
-  <a href="IMG/sd-card-root-folders.png"><img src="IMG/sd-card-root-folders.png" width="520" alt="MicroSD Root Folder Structure"></a>
-</p>
+```text
+SD_CARD_READY/
+├── saab_diag/modules/gmlan_*.json   # 36 clean-room NG9-3 GMLAN module schemas
+├── SECURITY/                        # Place your local sec_vault.bin here (+ BACKUPS/)
+├── FLASHER/                         # User SPS module flash packages (+ _DUMPS/)
+├── TCM_TUNES/                       # AW55-50SN calibration backups & .gbf exports
+├── CIM_EEPROM/                      # Non-destructive $1A CIM identity snapshots
+├── LED_ENABLE/                      # Automatic per-VIN factory UEC/REC lighting backups
+├── tech2/                           # User-supplied 32 MB Tech 2 PCMCIA image
+├── WIS/                             # User-supplied Saab WIS workshop articles & diagrams
+└── LOGS/                            # Timestamped CAN, flasher & diagnostic logs
+```
 
 ---
 

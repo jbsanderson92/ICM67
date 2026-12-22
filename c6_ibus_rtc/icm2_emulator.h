@@ -10,7 +10,7 @@
 #include "../shared_protocol.h"
 #include "../common/icm_link.h"
 #include "../common/icm_obus_diag.h"
-#include "../common/icm_gocan_scanner.h"
+#include "../common/icm_dtc_scanner.h"
 #include "ibus_driver.h"
 #include "rtc_ds1339.h"
 #include "chime_driver.h"
@@ -140,7 +140,7 @@ private:
     RtcDs1339*           rtc_    = nullptr;
     ChimeDriver*         chime_  = nullptr;
     IcmObusDiagResponder diag_{};
-    IcmGocanScanner      scanner_{};
+    IcmQscanScanner      scanner_{};
     Preferences          prefs_{};
 
     // Marriage 0x040 -> 0x045 (1:1 Virginized & Tech 2 Marriable)

@@ -199,7 +199,7 @@ void drainIcm2PairingEvents() {
     }
 }
 
-// GoCAN scan/clear tracking (Core 0)
+// QuickDtc scan/clear tracking (Core 0)
 bool                 g_waitDiagP         = false;
 bool                 g_waitDiagI         = false;
 uint32_t             g_diagStartMs       = 0;
@@ -1679,7 +1679,7 @@ void drainUiCommands() {
             case UI_CMD_BUS_MODE: {
                 g_uiBusMode = cmd.data.busMode;
                 g_sidRenderer.setUiOverrides(
-                    (g_uiBusMode.mode_flags & ICM_UIBUS_OVR_GOCAN_SCR) != 0U,
+                    (g_uiBusMode.mode_flags & ICM_UIBUS_OVR_QSCAN_SCR) != 0U,
                     (g_uiBusMode.mode_flags & ICM_UIBUS_OVR_TECH2_MODAL) != 0U,
                     (g_uiBusMode.mode_flags & ICM_UIBUS_OVR_FLASHER_SCR) != 0U);
                 if (getUsbPassthroughMode() != PT_OFF || g_waitDiagP || g_waitDiagI ||
@@ -1902,7 +1902,7 @@ void taskUartRxTx(void* param) {
                                  canLogFilterLiveStreamWanted(ICM_BUS_IBUS) ||
                                  flasherBusStreamWanted(ICM_BUS_IBUS) || saabDiagBusStreamWanted(ICM_BUS_IBUS);
         // SD flasher or SAAB DIAG session => Flash-Safe on both C6s (pauses ICM2 emulation TX, O-Bus responder,
-        // T8 Card-7 polling, GoCAN scanner, crank/windows) until the session ends.
+        // T8 Card-7 polling, QuickDtc scanner, crank/windows) until the session ends.
         const bool flashSafe   = isFlashSafeActive() || flasherBusSessionActive() || saabDiagBusSessionActive();
         const bool accBusBusy  = flashSafe || g_sysSleeping || g_waitDiagP || g_waitDiagI ||
                                  (getUsbPassthroughMode() != PT_OFF);
@@ -2247,7 +2247,7 @@ void setup() {
     digitalWrite(PIN_LCD_BL, LOW);
 #endif
     // Unified soft-reboot handoff: MUST run before CAN/UART tasks, sd_logger, SID renderer,
-    // Tech 2, GoCAN or the ICM2 UI. targetMode is cleared (and returningFromStandalone set)
+    // Tech 2, QuickDtc or the ICM2 UI. targetMode is cleared (and returningFromStandalone set)
     // before the standalone mode starts, so any crash / WDT / key-off recovers into ICM67.
     const uint8_t standaloneTarget = icmHandoffConsumeStandaloneTarget();
     if (standaloneTarget != ICM_BOOT_NORMAL) {

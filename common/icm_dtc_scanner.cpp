@@ -1,8 +1,8 @@
-#include "icm_gocan_scanner.h"
+#include "icm_dtc_scanner.h"
 #include <string.h>
 
-void IcmGocanScanner::init(uint8_t busId,
-                           const GocanNodeDef* nodes,
+void IcmQscanScanner::init(uint8_t busId,
+                           const QscanNodeDef* nodes,
                            size_t nodeCount,
                            CanTxFn txFn,
                            IcmRouter* router,
@@ -18,7 +18,7 @@ void IcmGocanScanner::init(uint8_t busId,
     lastDtcCount_ = 0;
 }
 
-void IcmGocanScanner::startScan(uint8_t statusMask, uint32_t nowMs) {
+void IcmQscanScanner::startScan(uint8_t statusMask, uint32_t nowMs) {
     if (!nodes_ || nodeCount_ == 0U || !txFn_) {
         emitDone(ICM_DIAG_SCAN_ALL, 2U);
         return;
@@ -34,7 +34,7 @@ void IcmGocanScanner::startScan(uint8_t statusMask, uint32_t nowMs) {
     nextTxMs_      = nowMs;
 }
 
-void IcmGocanScanner::startClear(uint16_t currentRpm, uint32_t nowMs) {
+void IcmQscanScanner::startClear(uint16_t currentRpm, uint32_t nowMs) {
     if (currentRpm > 0U) {
         emitDone(ICM_DIAG_CLEAR_ALL, 1U); // ABORTED_RPM_GT_0
         return;
@@ -52,7 +52,7 @@ void IcmGocanScanner::startClear(uint16_t currentRpm, uint32_t nowMs) {
     nextTxMs_     = nowMs;
 }
 
-bool IcmGocanScanner::isDuplicateInNode(uint16_t raw, uint8_t ft) const {
+bool IcmQscanScanner::isDuplicateInNode(uint16_t raw, uint8_t ft) const {
     for (uint8_t i = 0; i < seenNodeCount_; i++) {
         if (seenNode_[i].raw == raw && seenNode_[i].ft == ft) {
             return true;
@@ -61,13 +61,13 @@ bool IcmGocanScanner::isDuplicateInNode(uint16_t raw, uint8_t ft) const {
     return false;
 }
 
-void IcmGocanScanner::recordInNode(uint16_t raw, uint8_t ft) {
+void IcmQscanScanner::recordInNode(uint16_t raw, uint8_t ft) {
     if (seenNodeCount_ < MAX_NODE_DTCS) {
         seenNode_[seenNodeCount_++] = { raw, ft };
     }
 }
 
-void IcmGocanScanner::emitDone(uint8_t cmd, uint8_t opResult) {
+void IcmQscanScanner::emitDone(uint8_t cmd, uint8_t opResult) {
     if (!router_) return;
     IcmDiagDonePayload done{};
     done.bus_id     = busId_;
@@ -79,7 +79,7 @@ void IcmGocanScanner::emitDone(uint8_t cmd, uint8_t opResult) {
     router_->send(ICM_NODE_S3_MASTER, ICM_MSG_DIAG_DONE, ICM_FLAG_HIGH_PRIO, &done, sizeof(done));
 }
 
-void IcmGocanScanner::advanceOrFinishScan(uint32_t nowMs) {
+void IcmQscanScanner::advanceOrFinishScan(uint32_t nowMs) {
     if (curNodeHeard_ && ecusHeard_ < 255U) {
         ecusHeard_++;
     }
@@ -96,7 +96,7 @@ void IcmGocanScanner::advanceOrFinishScan(uint32_t nowMs) {
     }
 }
 
-void IcmGocanScanner::advanceOrFinishClear(uint32_t nowMs) {
+void IcmQscanScanner::advanceOrFinishClear(uint32_t nowMs) {
     if (curNodeHeard_ && ecusHeard_ < 255U) {
         ecusHeard_++;
     }
@@ -112,9 +112,9 @@ void IcmGocanScanner::advanceOrFinishClear(uint32_t nowMs) {
     }
 }
 
-void IcmGocanScanner::onCanRx(uint16_t id, const uint8_t* data, uint8_t dlc, uint32_t nowMs) {
+void IcmQscanScanner::onCanRx(uint16_t id, const uint8_t* data, uint8_t dlc, uint32_t nowMs) {
     if (state_ == ST_IDLE || !data || !nodes_ || nodeIdx_ >= nodeCount_) return;
-    const GocanNodeDef& node = nodes_[nodeIdx_];
+    const QscanNodeDef& node = nodes_[nodeIdx_];
 
     if (state_ == ST_SCAN_WAIT) {
         if (id == node.usdt_id && dlc >= 2U) {
@@ -177,7 +177,7 @@ void IcmGocanScanner::onCanRx(uint16_t id, const uint8_t* data, uint8_t dlc, uin
     }
 }
 
-void IcmGocanScanner::tick(uint32_t nowMs) {
+void IcmQscanScanner::tick(uint32_t nowMs) {
     if (state_ == ST_IDLE || !nodes_ || nodeIdx_ >= nodeCount_ || !txFn_) return;
 
     if (state_ == ST_SCAN_SEND) {

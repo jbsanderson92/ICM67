@@ -1740,7 +1740,7 @@ void wisTask(void* arg) {
     s_canvas->setColorDepth(16);
     if (!s_canvas->createSprite(kW, kH)) sa::fatalMessage("SAAB WIS", "Out of PSRAM (canvas)");
 
-    // Model / year: handoff jump (GoCAN WIS FAULT TRACE) > NVS > default 9440 / 2006
+    // Model / year: handoff jump (QuickDtc WIS FAULT TRACE) > NVS > default 9440 / 2006
     const IcmBootHandoff& ho = icmHandoffCurrent();
     char model[8] = "9440", year[6] = "2006", jumpDoc[24] = "";
     {

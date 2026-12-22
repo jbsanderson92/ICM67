@@ -474,7 +474,7 @@ void handleLine(const char* s, size_t len, char term) {
         return;
     }
 
-    // Lawicel SLCAN + goCAN / TrionicCANFlasher / SavvyCAN serial commands
+    // Lawicel SLCAN / TrionicCANFlasher / SavvyCAN serial commands
     if (len == 1U && s[0] == '\x1B') { g_slcanOpen = false; Serial.write('\r'); return; }
     if (len == 1U && (s[0] == 'O' || s[0] == 'L')) { g_slcanOpen = true; Serial.write('\r'); return; }
     if (len == 1U && s[0] == 'C') { g_slcanOpen = false; Serial.write('\r'); return; }
@@ -546,8 +546,8 @@ void handleLine(const char* s, size_t len, char term) {
         Serial.println("  busdiag                 : Compact UART, TH8056, I-Bus, P-Bus & SID-HPD diagnostics");
         Serial.println("  save                    : Flush & sync /logs/ SD files immediately");
         Serial.println("  snoop                   : Toggle live CAN monitor");
-        Serial.println("  scan                    : Run GoCAN $A9 DTC scan on P-Bus + I-Bus");
-        Serial.println("  clear                   : Run GoCAN $04 DTC clear (RPM == 0)");
+        Serial.println("  scan                    : Run QuickDtc $A9 DTC scan on P-Bus + I-Bus");
+        Serial.println("  clear                   : Run QuickDtc $04 DTC clear (RPM == 0)");
         Serial.println("  rtc YYYY-MM-DD HH:MM:SS : Set DS1339 RTC & sync BCM (0x670)");
         Serial.println("  sid [next|clear]        : Show SID-HPD state / step page / CLEAR warning");
         Serial.println("  immo                    : Run 5-vector KEEYSEED.csv cipher self-test");
@@ -611,7 +611,7 @@ void handleLine(const char* s, size_t len, char term) {
         cmd.data.diagCmd.bus_mask    = 0x03U;
         cmd.data.diagCmd.status_mask = 0x1AU;
         pushUiCommand(cmd);
-        Serial.println("[GOCAN] Queued P-Bus + I-Bus $A9 DTC scan");
+        Serial.println("[DTC] Queued P-Bus + I-Bus $A9 DTC scan");
     } else if (strcasecmp(s, "clear") == 0) {
         UiOutboundCmd cmd{};
         cmd.type = UI_CMD_DIAG_CMD;
@@ -619,7 +619,7 @@ void handleLine(const char* s, size_t len, char term) {
         cmd.data.diagCmd.bus_mask    = 0x03U;
         cmd.data.diagCmd.status_mask = 0x00U;
         pushUiCommand(cmd);
-        Serial.println("[GOCAN] Queued P-Bus + I-Bus $04 DTC clear");
+        Serial.println("[DTC] Queued P-Bus + I-Bus $04 DTC clear");
     } else if (strcasecmp(s, "sid") == 0) {
         readSnapshot(s_cliSnap);
         Serial.printf("[SIDHPD] Page=%u (%s) Icon=%u Warns=%u\n",

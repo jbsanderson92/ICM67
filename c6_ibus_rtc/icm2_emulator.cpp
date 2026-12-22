@@ -4,7 +4,7 @@
 
 namespace {
 // ROM-corrected 14-node I-Bus diagnostic targets (openLAN93ng verified)
-const GocanNodeDef kIBusGocanNodes[] = {
+const QscanNodeDef kIBusQscanNodes[] = {
     { "CIM",  0x241U, 0x641U, 0x541U },
     { "BCM",  0x242U, 0x642U, 0x542U },
     { "DDM",  0x243U, 0x643U, 0x543U },
@@ -48,7 +48,7 @@ bool Icm2Emulator::diagCanTxCb(uint16_t canId, const uint8_t data[8], uint8_t dl
     return (self && self->ibus_) ? self->ibus_->transmit(canId, data, dlc, true) : false;
 }
 
-// GoCAN DTC SCAN/CLEAR only: temporary user-initiated diagnostic bypass of the Passive TX inhibit.
+// Quick DTC SCAN/CLEAR only: temporary user-initiated diagnostic bypass of the Passive TX inhibit.
 // Frames exist only while the scanner is actively running; idle Passive stays strictly zero-TX.
 bool Icm2Emulator::scannerTxCb(uint16_t canId, const uint8_t data[8], uint8_t dlc, void* ctx) {
     Icm2Emulator* self = static_cast<Icm2Emulator*>(ctx);
@@ -80,8 +80,8 @@ void Icm2Emulator::begin(IcmRouter* router, IBusDriver* ibus, RtcDs1339* rtc, Ch
         chime_->begin(chimeEventCb, this);
     }
     diag_.init(false, VIRTUAL_OBUS_NODE_MASK, diagCanTxCb, obusEventCb, this);
-    scanner_.init(ICM_BUS_IBUS, kIBusGocanNodes,
-                  sizeof(kIBusGocanNodes) / sizeof(kIBusGocanNodes[0]),
+    scanner_.init(ICM_BUS_IBUS, kIBusQscanNodes,
+                  sizeof(kIBusQscanNodes) / sizeof(kIBusQscanNodes[0]),
                   scannerTxCb, router_, this);
 
     memset(vinBuf_, 0, sizeof(vinBuf_));
@@ -2386,7 +2386,7 @@ void Icm2Emulator::noteDiagRequest(uint16_t canId, const uint8_t* data, uint8_t 
 
 bool Icm2Emulator::lightingBaseTxAllowed() const {
     // Hard safety gate for every lighting/turn frame: never while the bus is asleep, never with
-    // ignition/key OFF, never during Flash-Safe, GoCAN scan, or a GMLAN $28 comm mute (diag session).
+    // ignition/key OFF, never during Flash-Safe, QuickDtc scan, or a GMLAN $28 comm mute (diag session).
     return ibus_ && busAwake_ && !flashSafeMode_ && !isCommMuted28Now() && !scanner_.isBusy() &&
            isSpecialLightingAllowed() && (powerMode_ >= ICM_PWR_IGN_ON);
 }

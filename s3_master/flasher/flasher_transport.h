@@ -224,7 +224,7 @@ C6BridgeCanPort& flasherC6Port();
 // ---- ICM67 integration hooks (called from s3_master.ino / CLI) -----------------------------
 // "Pause non-essential S3 CAN polling" gate: while a session holds a bus, s3_master.ino sets the
 // heartbeat FLASH_SAFE flag (C6s stop ICM2 emulation TX, O-Bus responder, T8 Card-7 polling,
-// GoCAN scanner, crank/windows) and blocks UI GoCAN/window/crank commands + SLCAN injection.
+// QuickDtc scanner, crank/windows) and blocks UI QuickDtc/window/crank commands + SLCAN injection.
 bool flasherBusSessionActive();               // any flasher session holding a bus
 bool flasherBusStreamWanted(uint8_t busId);   // heartbeat STREAM_* request for that bus
 // Feed: call from pushCanRecord() (UART task) for every received CAN record.

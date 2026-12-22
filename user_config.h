@@ -35,7 +35,7 @@
 // Default car-safe startup Bus Mode (can also be changed on the screen & saved in NVS):
 //   0 = OFF          : Full 1:1 Virginized/Tech 2-marriable ICM2 + Virtual O-Bus
 //   1 = ON - PASSIVE : RECOMMENDED DEFAULT. Listen-only telemetry, gauges & SID-HPD
-//                      (only transmits when you explicitly press Window/GoCAN controls)
+//                      (only transmits when you explicitly press Window/QuickDtc controls)
 //   2 = ON - ESP BTN : Passive + Saab factory SIDC/ESP/NightPanel/Custom broadcasts
 //   3 = ON - FAKE    : Emulates a pre-married original ICM2 + auto 0x040->0x045 reply
 #define DEFAULT_DEBUG_BUS_MODE       1

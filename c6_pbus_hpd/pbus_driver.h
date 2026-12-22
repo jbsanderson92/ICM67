@@ -11,7 +11,7 @@
 #include "../common/icm_link.h"
 #include "../common/icm_t8_cipher.h"
 #include "../common/icm_obus_diag.h"
-#include "../common/icm_gocan_scanner.h"
+#include "../common/icm_dtc_scanner.h"
 #include "../common/icm_twai_rate.h"
 
 class PBusDriver {
@@ -101,7 +101,7 @@ private:
 
     IcmRouter*           router_        = nullptr;
     IcmObusDiagResponder diag_{};
-    IcmGocanScanner      scanner_{};
+    IcmQscanScanner      scanner_{};
     Preferences          prefs_{};
     bool                 marMarried_    = false;
     uint16_t             marCodeA_      = 0U;

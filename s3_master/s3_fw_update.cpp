@@ -41,7 +41,7 @@ void flushSdLogging() {
     vTaskDelay(pdMS_TO_TICKS(250));
 }
 
-// Pause the bus / bridge tasks (C6 UART router, USB SLCAN/GoCAN CLI) so no further vehicle-bus
+// Pause the bus / bridge tasks (C6 UART router, USB SLCAN/QuickDtc CLI) so no further vehicle-bus
 // traffic or USB CDC activity happens. The C6 nodes restore their nominal state on lease expiry.
 void pauseBusTasks() {
     if (g_taskHandleUsb && g_taskHandleUsb != xTaskGetCurrentTaskHandle()) vTaskSuspend(g_taskHandleUsb);

@@ -1,5 +1,5 @@
-#ifndef ICM_COMMON_GOCAN_SCANNER_H
-#define ICM_COMMON_GOCAN_SCANNER_H
+#ifndef ICM_COMMON_DTC_SCANNER_H
+#define ICM_COMMON_DTC_SCANNER_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -7,19 +7,19 @@
 #include "../shared_protocol.h"
 #include "icm_link.h"
 
-struct GocanNodeDef {
+struct QscanNodeDef {
     const char* tag;
     uint16_t    req_id;
     uint16_t    usdt_id;
     uint16_t    uudt_id;
 };
 
-class IcmGocanScanner {
+class IcmQscanScanner {
 public:
     using CanTxFn = bool (*)(uint16_t canId, const uint8_t data[8], uint8_t dlc, void* ctx);
 
     void init(uint8_t busId,
-              const GocanNodeDef* nodes,
+              const QscanNodeDef* nodes,
               size_t nodeCount,
               CanTxFn txFn,
               IcmRouter* router,
@@ -57,7 +57,7 @@ private:
     void recordInNode(uint16_t raw, uint8_t ft);
 
     uint8_t             busId_          = ICM_BUS_NONE;
-    const GocanNodeDef* nodes_          = nullptr;
+    const QscanNodeDef* nodes_          = nullptr;
     size_t              nodeCount_      = 0;
     CanTxFn             txFn_           = nullptr;
     IcmRouter*          router_         = nullptr;
@@ -77,4 +77,4 @@ private:
     uint8_t             seenNodeCount_  = 0;
 };
 
-#endif // ICM_COMMON_GOCAN_SCANNER_H
+#endif // ICM_COMMON_DTC_SCANNER_H
