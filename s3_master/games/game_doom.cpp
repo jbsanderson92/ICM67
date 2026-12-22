@@ -1,3 +1,5 @@
+#include "../build_profile.h"
+#if ICM_ENABLE_GPL_GAMES
 // =============================================================================
 // games/game_doom.cpp - ESP-DOOM (doomgeneric) on ICM67 hardware (targetMode 4)
 // -----------------------------------------------------------------------------
@@ -22,6 +24,7 @@
 
 #include "../user_config.h"
 #include "../shared_state.h"
+#include "../boot_handoff.h"
 #include "game_overlay.h"
 #include "game_audio.h"
 
@@ -155,9 +158,9 @@ int pickSlot(const char* title, bool forLoad) {
 
 // Returns true when the user chose EXIT TO ICM67 (presenter left paused).
 bool runMenu() {
-    static const char* const kItems[] = { "DOOM MENU", "SAVE GAME", "LOAD GAME", "AUDIO / VOL", "EXIT TO ICM67" };
+    static const char* const kItems[] = { "ESP-DOOM MENU", "SAVE GAME", "LOAD GAME", "AUDIO / VOL", "EXIT TO ICM67" };
     for (;;) {
-        const int sel = ov::menu("DOOM - ICM67", kItems, 5, true);
+        const int sel = ov::menu("ESP-DOOM - ICM67", kItems, 5, true);
         if (sel == 0) {
             postKey(true, KEY_ESCAPE);
             postKey(false, KEY_ESCAPE);
@@ -202,7 +205,7 @@ void shutdownAndExit() {
 
 void doomTask(void* arg) {
     (void)arg;
-    if (!sa::sdReady()) sa::fatalMessage("DOOM", "No microSD card detected", "Insert the card with /doom/*.wad");
+    if (!sa::sdReady()) sa::fatalMessage("ESP-DOOM", "No microSD card detected", "Insert the card with /doom/*.wad");
 
     static char* wads[kMaxWads];
     int nWads = 0;
@@ -228,19 +231,19 @@ void doomTask(void* arg) {
         }
         if (dir) dir.close();
     }
-    if (nWads == 0) sa::fatalMessage("DOOM", "No .wad file in /doom/", "Copy doom1.wad (or doom.wad / doom2.wad) to /doom/");
+    if (nWads == 0) sa::fatalMessage("ESP-DOOM", "No .wad file in /doom/", "Copy doom1.wad (or doom.wad / doom2.wad) to /doom/");
     int pick = 0;
     if (nWads > 1) {
-        pick = sa::pickFromList("DOOM - SELECT WAD", wads, nWads);
+        pick = sa::pickFromList("ESP-DOOM - SELECT WAD", wads, nWads);
         if (pick < 0) sa::exitToIcm67();
     }
     static char wadPath[96];
     snprintf(wadPath, sizeof(wadPath), "/doom/%s", wads[pick]);
 
     if (heap_caps_get_free_size(MALLOC_CAP_SPIRAM) < 6800000U) {
-        sa::fatalMessage("DOOM", "Not enough free PSRAM (needs ~6.5 MB)");
+        sa::fatalMessage("ESP-DOOM", "Not enough free PSRAM (needs ~6.5 MB)");
     }
-    message("LOADING DOOM...", wadPath, TFT_WHITE);
+    message("LOADING ESP-DOOM...", wadPath, TFT_WHITE);
 
     ov::Layout lay{};
     lay.a = "FIRE";
@@ -251,7 +254,7 @@ void doomTask(void* arg) {
     lay.pill[0] = "OPTIONS";
     lay.pill[1] = "MAP";
     const ov::Video vid{ kViewW, kViewH, 0, static_cast<int16_t>(TOP_CROP_PIXELS + 2), 480, 300, 0x0000 };
-    if (!ov::begin(lay, vid, false)) sa::fatalMessage("DOOM", "Display pipeline unavailable");
+    if (!ov::begin(lay, vid, false)) sa::fatalMessage("ESP-DOOM", "Display pipeline unavailable");
 
     DG_FS      = &SD;
     DG_Display = &s_disp;
@@ -264,6 +267,23 @@ void doomTask(void* arg) {
     // so they interleave safely with the core-0 LCD DMA flush.
     DoomGlue_Begin(wadPath);
     if (key_nextweapon == 0) key_nextweapon = ']';
+
+    const uint8_t cheatMask = icmHandoffCurrent().doomCheatMask;
+    const bool isDoom2Wad = (strcasestr(wads[pick], "doom2") != nullptr) ||
+                            (strcasestr(wads[pick], "plutonia") != nullptr) ||
+                            (strcasestr(wads[pick], "tnt") != nullptr);
+    int      cheatQueue[64]{};
+    uint8_t  cheatLen        = 0U;
+    uint8_t  cheatPos        = 0U;
+    uint8_t  cheatTickDiv    = 0U;
+    uint8_t  levelSettleTick = 0U;
+    bool     wasInLevel      = false;
+    auto pushCheatStr = [&](const char* str) {
+        if (!str) return;
+        while (*str && cheatLen < 62U) {
+            cheatQueue[cheatLen++] = static_cast<unsigned char>(*str++);
+        }
+    };
 
     for (;;) {
         if (ov::takeMenuTap()) {
@@ -284,6 +304,39 @@ void doomTask(void* arg) {
         }
         s_held = want;
 
+        const bool inLevel = (gamestate == 0) && (usergame != 0U) && (demoplayback == 0U);
+        if (!inLevel) {
+            wasInLevel      = false;
+            levelSettleTick = 0U;
+            cheatPos        = cheatLen;
+        } else if (cheatMask != 0U && !wasInLevel && menuactive == 0U) {
+            if (++levelSettleTick >= 18U) {
+                wasInLevel   = true;
+                cheatLen     = 0U;
+                cheatPos     = 0U;
+                cheatTickDiv = 0U;
+                if (cheatMask & ICM_DOOM_CHT_GOD)     pushCheatStr("iddqd");
+                if (cheatMask & ICM_DOOM_CHT_IDKFA)   pushCheatStr("idkfa");
+                else if (cheatMask & ICM_DOOM_CHT_IDFA) pushCheatStr("idfa");
+                if (cheatMask & ICM_DOOM_CHT_NOCLIP)  pushCheatStr(isDoom2Wad ? "idclip" : "idspispopd");
+                if (cheatMask & ICM_DOOM_CHT_AUTOMAP) {
+                    if (cheatLen + 10U <= 62U) {
+                        cheatQueue[cheatLen++] = KEY_TAB;
+                        pushCheatStr("iddt");
+                        pushCheatStr("iddt");
+                        cheatQueue[cheatLen++] = KEY_TAB;
+                    }
+                }
+            }
+        }
+        if (cheatPos < cheatLen && menuactive == 0U) {
+            if ((++cheatTickDiv & 1U) == 0U) {
+                const int ck = cheatQueue[cheatPos++];
+                postKey(true, ck);
+                postKey(false, ck);
+            }
+        }
+
         DoomGlue_Tick();
         if (DoomGlue_IsQuitRequested()) shutdownAndExit();   // Doom's own "Quit game"
         vTaskDelay(1);   // yield every tick: idle task + watchdogs stay fed
@@ -299,3 +352,5 @@ void gameDoomRun() {
 }
 
 #endif // ICM_ENABLE_DOOM
+
+#endif

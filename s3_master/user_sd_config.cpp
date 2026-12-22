@@ -1,6 +1,7 @@
 #include "user_sd_config.h"
 #include "../common/sid_strings.h"
 #include <SD.h>
+#include <esp_heap_caps.h>
 #include <ctype.h>
 #include <math.h>
 #include <stdio.h>
@@ -45,7 +46,7 @@ constexpr const char kDefaultUserConfigJson[] =
     "    \"orange_fmt\": \"{DATE}\"\n"
     "  },\n"
     "  \"security_keys\": {\n"
-    "    \"T8_7E8_L01\": { \"seed\": \"\", \"key\": \"\" },\n"
+    "    \"T8_7E8_L01\": { \"seed\": \"E77F\", \"key\": \"B8C3\" },\n"
     "    \"CIM_645_L01\": { \"seed\": \"\", \"key\": \"\" }\n"
     "  },\n"
     "  \"starter_ae\": {\n"
@@ -234,7 +235,7 @@ int hexNibble(char c) {
     return -1;
 }
 
-// "1234" / "0x1234" / "12 34" -> bytes. Returns byte count, 0 for empty, -1 on malformed input.
+// "E77F" / "0xE77F" / "E7 7F" -> bytes. Returns byte count, 0 for empty, -1 on malformed input.
 int parseHexBytes(const char* s, uint8_t* out, size_t cap) {
     if (!s) return 0;
     while (*s == ' ') s++;
@@ -384,14 +385,17 @@ uint8_t parseSecurityKeys(const char* objStart, const char* objEnd, SecKeyEntryI
 } // namespace
 
 void userSdConfigLoadOrCreate() {
-    static char buf[4096];   // static: keeps the larger config off the caller's task stack
-    memset(buf, 0, sizeof(buf));
+    constexpr size_t kCfgBufCap = 4096U;
+    char* buf = static_cast<char*>(heap_caps_calloc(1U, kCfgBufCap, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    if (!buf) buf = static_cast<char*>(heap_caps_calloc(1U, kCfgBufCap, MALLOC_CAP_8BIT));
+    if (!buf) return;
     size_t readBytes = 0U;
     bool loadedFile  = false;
 
     {
         Spi2Guard guard(true);
         if (SD.cardType() == CARD_NONE) {
+            heap_caps_free(buf);
             return;
         }
         if (!SD.exists(USER_SD_CONFIG_PATH)) {
@@ -406,7 +410,7 @@ void userSdConfigLoadOrCreate() {
         File rf = SD.open(USER_SD_CONFIG_PATH, FILE_READ);
         if (rf && !rf.isDirectory()) {
             const size_t sz = static_cast<size_t>(rf.size());
-            if (sz > 0U && sz < sizeof(buf)) {
+            if (sz > 0U && sz < kCfgBufCap) {
                 readBytes  = rf.read(reinterpret_cast<uint8_t*>(buf), sz);
                 buf[readBytes] = '\0';
                 loadedFile = (readBytes > 0U);
@@ -476,6 +480,7 @@ void userSdConfigLoadOrCreate() {
     g_cfgGen++;
     if (g_cfgGen == 0U) g_cfgGen = 1U;
     taskEXIT_CRITICAL(&g_cfgMux);
+    heap_caps_free(buf);
 }
 
 void userSdConfigGetSidPage0(SidPage0UserConfig& out, uint32_t* outGen) {

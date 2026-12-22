@@ -1,0 +1,2105 @@
+{
+  "schema_version": 3,
+  "module": {
+    "module_id": "gmlan_ecm_pbus_7e0",
+    "code": "ECM",
+    "name": "Engine Control Module",
+    "protocol": "GMLAN_ISOTP",
+    "bus": "PBUS_500K",
+    "obd_pins": [
+      6,
+      14
+    ],
+    "baud_rate": 500000,
+    "req_id": "0x7E0",
+    "resp_id": "0x7E8",
+    "uudt_id": "0x5E8",
+    "wakeup_id": "0x211",
+    "default_session": {
+      "service": "0x10",
+      "subfunction": "0x02"
+    },
+    "tester_present": {
+      "service": "0x3E",
+      "payload": "0x3E",
+      "interval_ms": 2500
+    },
+    "dtc_profile_id": "gmlan_powertrain_dtc_a9_14",
+    "eras": [
+      "NG93_FACELIFT_08_11",
+      "NG93_MOST_03_06",
+      "NG93_TRANSITION_07",
+      "SAAB95_CANDI"
+    ],
+    "year_ranges_seen": [
+      "2002-2004",
+      "2004-2004",
+      "2005-2006",
+      "2010-2010"
+    ]
+  },
+  "live_data_pids": [
+    {
+      "id": "did_gmlan_ecm_pbus_7e0_0x90",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Vehicle Identification Number (VIN)",
+      "service": "0x1A",
+      "did_or_pid": "0x90",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 136,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ecm_pbus_7e0_0x97",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "System Name / Engine Type",
+      "service": "0x1A",
+      "did_or_pid": "0x97",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 128,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ecm_pbus_7e0_0xc1",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Hardware Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xC1",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ecm_pbus_7e0_0xcb",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "End Model Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xCB",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ecm_pbus_7e0_0xc2",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Software Module Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xC2",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ecm_pbus_7e0_0xcc",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Base Model Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xCC",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ecm_pbus_7e0_0xdb",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Calibration Alpha Code",
+      "service": "0x1A",
+      "did_or_pid": "0xDB",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ecm_pbus_7e0_0x99",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Programming Date",
+      "service": "0x1A",
+      "did_or_pid": "0x99",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "bcd_date"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ecm_pbus_7e0_0x98",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Repair Shop / Tester Serial",
+      "service": "0x1A",
+      "did_or_pid": "0x98",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 80,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ecm_pbus_7e0_0x9a",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Diagnostic Data / State",
+      "service": "0x1A",
+      "did_or_pid": "0x9A",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ecm_pbus_7e0_0xb0",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECU GMLAN Diagnostic Address",
+      "service": "0x1A",
+      "did_or_pid": "0xB0",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "pid_gmlan_ecm_pbus_7e0_01_0c",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Engine Speed",
+      "service": "0x01",
+      "did_or_pid": "0x0C",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 1,
+        "b": 0,
+        "c": 4,
+        "expression": "raw / 4"
+      },
+      "unit": "RPM"
+    },
+    {
+      "id": "pid_gmlan_ecm_pbus_7e0_01_0d",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Vehicle Speed",
+      "service": "0x01",
+      "did_or_pid": "0x0D",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 1,
+        "b": 0,
+        "c": 1,
+        "expression": "raw"
+      },
+      "unit": "km/h"
+    },
+    {
+      "id": "pid_gmlan_ecm_pbus_7e0_01_42",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Control Module Voltage",
+      "service": "0x01",
+      "did_or_pid": "0x42",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 1,
+        "b": 0,
+        "c": 1000,
+        "expression": "raw / 1000"
+      },
+      "unit": "V"
+    },
+    {
+      "id": "pid_gmlan_ecm_pbus_7e0_01_05",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Engine Coolant Temperature",
+      "service": "0x01",
+      "did_or_pid": "0x05",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 1,
+        "b": -40,
+        "c": 1,
+        "expression": "raw - 40"
+      },
+      "unit": "C"
+    },
+    {
+      "id": "pid_gmlan_ecm_pbus_7e0_01_0f",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Intake Air Temperature",
+      "service": "0x01",
+      "did_or_pid": "0x0F",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 1,
+        "b": -40,
+        "c": 1,
+        "expression": "raw - 40"
+      },
+      "unit": "C"
+    },
+    {
+      "id": "pid_gmlan_ecm_pbus_7e0_01_0b",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Intake Manifold Absolute Pressure",
+      "service": "0x01",
+      "did_or_pid": "0x0B",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 1,
+        "b": 0,
+        "c": 1,
+        "expression": "raw"
+      },
+      "unit": "kPa"
+    },
+    {
+      "id": "pid_gmlan_ecm_pbus_7e0_01_33",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Barometric Pressure",
+      "service": "0x01",
+      "did_or_pid": "0x33",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 1,
+        "b": 0,
+        "c": 1,
+        "expression": "raw"
+      },
+      "unit": "kPa"
+    },
+    {
+      "id": "pid_gmlan_ecm_pbus_7e0_01_10",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Mass Air Flow Rate",
+      "service": "0x01",
+      "did_or_pid": "0x10",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 1,
+        "b": 0,
+        "c": 100,
+        "expression": "raw / 100"
+      },
+      "unit": "g/s"
+    },
+    {
+      "id": "pid_gmlan_ecm_pbus_7e0_01_11",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Absolute Throttle Position",
+      "service": "0x01",
+      "did_or_pid": "0x11",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 100,
+        "b": 0,
+        "c": 255,
+        "expression": "(100 * raw) / 255"
+      },
+      "unit": "%"
+    },
+    {
+      "id": "pid_gmlan_ecm_pbus_7e0_01_04",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Calculated Engine Load",
+      "service": "0x01",
+      "did_or_pid": "0x04",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 100,
+        "b": 0,
+        "c": 255,
+        "expression": "(100 * raw) / 255"
+      },
+      "unit": "%"
+    },
+    {
+      "id": "pid_gmlan_ecm_pbus_7e0_01_0e",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Ignition Timing Advance Cyl 1",
+      "service": "0x01",
+      "did_or_pid": "0x0E",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 1,
+        "b": -128,
+        "c": 2,
+        "expression": "(raw - 128) / 2"
+      },
+      "unit": "deg"
+    },
+    {
+      "id": "pid_gmlan_ecm_pbus_7e0_01_06",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Short Term Fuel Trim Bank 1",
+      "service": "0x01",
+      "did_or_pid": "0x06",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 100,
+        "b": -12800,
+        "c": 128,
+        "expression": "(100 * raw - 12800) / 128"
+      },
+      "unit": "%"
+    },
+    {
+      "id": "pid_gmlan_ecm_pbus_7e0_01_07",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Long Term Fuel Trim Bank 1",
+      "service": "0x01",
+      "did_or_pid": "0x07",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 100,
+        "b": -12800,
+        "c": 128,
+        "expression": "(100 * raw - 12800) / 128"
+      },
+      "unit": "%"
+    },
+    {
+      "id": "pid_gmlan_ecm_pbus_7e0_01_46",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Ambient Air Temperature",
+      "service": "0x01",
+      "did_or_pid": "0x46",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 1,
+        "b": -40,
+        "c": 1,
+        "expression": "raw - 40"
+      },
+      "unit": "C"
+    },
+    {
+      "id": "pid_gmlan_ecm_pbus_7e0_01_1f",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Run Time Since Engine Start",
+      "service": "0x01",
+      "did_or_pid": "0x1F",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 1,
+        "b": 0,
+        "c": 1,
+        "expression": "raw"
+      },
+      "unit": "s"
+    },
+    {
+      "id": "pid_gmlan_ecm_pbus_7e0_0x01_mil_state",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "MIL Check Engine Commanded",
+      "service": "0x01",
+      "did_or_pid": "0x01",
+      "byte_offset": 0,
+      "bit_offset": 7,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "OFF",
+          "1": "ON"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "pid_gmlan_ecm_pbus_7e0_0x01_dtc_count",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Emission Stored DTC Count",
+      "service": "0x01",
+      "did_or_pid": "0x01",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 7,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 1,
+        "b": 0,
+        "c": 1,
+        "expression": "raw"
+      },
+      "unit": ""
+    },
+    {
+      "id": "pid_gmlan_ecm_pbus_7e0_0x2f_fuel_level",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Fuel Tank Level Input",
+      "service": "0x01",
+      "did_or_pid": "0x2F",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 100,
+        "b": 0,
+        "c": 255,
+        "expression": "(100 * raw) / 255"
+      },
+      "unit": "%"
+    },
+    {
+      "id": "pid_gmlan_ecm_pbus_7e0_0x21_dist_mil_on",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Distance Traveled With MIL On",
+      "service": "0x01",
+      "did_or_pid": "0x21",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 1,
+        "b": 0,
+        "c": 1,
+        "expression": "raw"
+      },
+      "unit": "km"
+    },
+    {
+      "id": "pid_gmlan_ecm_pbus_7e0_0x31_dist_dtc_clr",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Distance Since DTCs Cleared",
+      "service": "0x01",
+      "did_or_pid": "0x31",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 1,
+        "b": 0,
+        "c": 1,
+        "expression": "raw"
+      },
+      "unit": "km"
+    },
+    {
+      "id": "pid_gmlan_ecm_pbus_7e0_0x30_warmups_clr",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Warm-Ups Since DTCs Cleared",
+      "service": "0x01",
+      "did_or_pid": "0x30",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 1,
+        "b": 0,
+        "c": 1,
+        "expression": "raw"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ecm_pbus_7e0_0x04_b0_mff_ecm_market",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM Market ($04)",
+      "service": "0x1A",
+      "did_or_pid": "0x04",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "EU / US",
+          "1": "LA / CA",
+          "2": "PA",
+          "3": "ME",
+          "4": "GB",
+          "5": "AU"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ecm_pbus_7e0_0x92_supplier_id",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECU Supplier Code ($92)",
+      "service": "0x1A",
+      "did_or_pid": "0x92",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 72,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ecm_pbus_7e0_0xb2_mfg_data",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECU Manufacturing Data ($B2)",
+      "service": "0x1A",
+      "did_or_pid": "0xB2",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 40,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ecm_pbus_7e0_0xd1_sw_ver_d1",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECU Software Version ($D1)",
+      "service": "0x1A",
+      "did_or_pid": "0xD1",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    }
+  ],
+  "actuator_tests": [
+    {
+      "id": "act_ae_gmlan_ecm_pbus_7e0_01_bcv_bypass",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM Charge Air Bypass Solenoid Valve",
+      "service": "0xAE",
+      "cpid": "0x01",
+      "param_len": 1,
+      "control_bytes_activate": "0x01",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ecm_pbus_7e0_04_evap_vent",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM EVAP Canister Close / Vent Valve",
+      "service": "0xAE",
+      "cpid": "0x04",
+      "param_len": 1,
+      "control_bytes_activate": "0x01",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ecm_pbus_7e0_05_evap_purge_50",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM EVAP Canister Purge Valve (50%)",
+      "service": "0xAE",
+      "cpid": "0x05",
+      "param_len": 2,
+      "control_bytes_activate": "0x01F4",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ecm_pbus_7e0_06_mil_lamp",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM Check Engine (MIL) Telltale Request",
+      "service": "0xAE",
+      "cpid": "0x06",
+      "param_len": 1,
+      "control_bytes_activate": "0x01",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ecm_pbus_7e0_07_fuel_pump",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM Fuel Pump Relay Prime Override",
+      "service": "0xAE",
+      "cpid": "0x07",
+      "param_len": 2,
+      "control_bytes_activate": "0x03E8",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ecm_pbus_7e0_08_o2_htr_1",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM Upstream O2 Sensor 1 Heater (50%)",
+      "service": "0xAE",
+      "cpid": "0x08",
+      "param_len": 2,
+      "control_bytes_activate": "0x0032",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ecm_pbus_7e0_09_o2_htr_2",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM Downstream O2 Sensor 2 Heater (50%)",
+      "service": "0xAE",
+      "cpid": "0x09",
+      "param_len": 2,
+      "control_bytes_activate": "0x0032",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ecm_pbus_7e0_0a_ac_clutch",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM A/C Compressor Clutch Relay",
+      "service": "0xAE",
+      "cpid": "0x0A",
+      "param_len": 1,
+      "control_bytes_activate": "0x01",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ecm_pbus_7e0_0b_boost_apc_50",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM Turbo Boost Control APC Valve (50%)",
+      "service": "0xAE",
+      "cpid": "0x0B",
+      "param_len": 2,
+      "control_bytes_activate": "0x01F4",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ecm_pbus_7e0_0c_fan_stage_1",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM Radiator Cooling Fan Stage 1 (Low)",
+      "service": "0xAE",
+      "cpid": "0x0C",
+      "param_len": 1,
+      "control_bytes_activate": "0x01",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ecm_pbus_7e0_0c_fan_stage_2",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM Radiator Cooling Fan Stage 2 (High)",
+      "service": "0xAE",
+      "cpid": "0x0C",
+      "param_len": 1,
+      "control_bytes_activate": "0x02",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ecm_pbus_7e0_0e_throttle_sweep",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM Electronic Throttle Blade Sweep",
+      "service": "0xAE",
+      "cpid": "0x0E",
+      "param_len": 1,
+      "control_bytes_activate": "0x01",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ecm_pbus_7e0_10_inj_cyl_1",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM Fuel Injector Cylinder 1 Pulse/Cut",
+      "service": "0xAE",
+      "cpid": "0x10",
+      "param_len": 1,
+      "control_bytes_activate": "0x01",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ecm_pbus_7e0_10_inj_cyl_2",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM Fuel Injector Cylinder 2 Pulse/Cut",
+      "service": "0xAE",
+      "cpid": "0x10",
+      "param_len": 1,
+      "control_bytes_activate": "0x02",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ecm_pbus_7e0_10_inj_cyl_3",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM Fuel Injector Cylinder 3 Pulse/Cut",
+      "service": "0xAE",
+      "cpid": "0x10",
+      "param_len": 1,
+      "control_bytes_activate": "0x04",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ecm_pbus_7e0_10_inj_cyl_4",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM Fuel Injector Cylinder 4 Pulse/Cut",
+      "service": "0xAE",
+      "cpid": "0x10",
+      "param_len": 1,
+      "control_bytes_activate": "0x08",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ecm_pbus_7e0_11_coil_cyl_1",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM Ignition Coil Cylinder 1 Spark Test",
+      "service": "0xAE",
+      "cpid": "0x11",
+      "param_len": 1,
+      "control_bytes_activate": "0x01",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ecm_pbus_7e0_11_coil_cyl_2",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM Ignition Coil Cylinder 2 Spark Test",
+      "service": "0xAE",
+      "cpid": "0x11",
+      "param_len": 1,
+      "control_bytes_activate": "0x02",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ecm_pbus_7e0_11_coil_cyl_3",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM Ignition Coil Cylinder 3 Spark Test",
+      "service": "0xAE",
+      "cpid": "0x11",
+      "param_len": 1,
+      "control_bytes_activate": "0x04",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ecm_pbus_7e0_11_coil_cyl_4",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM Ignition Coil Cylinder 4 Spark Test",
+      "service": "0xAE",
+      "cpid": "0x11",
+      "param_len": 1,
+      "control_bytes_activate": "0x08",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ecm_pbus_7e0_13_rst_fuel_trims",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM Reset Fuel Trim Adaptations",
+      "service": "0xAE",
+      "cpid": "0x13",
+      "param_len": 0,
+      "control_bytes_activate": "",
+      "control_bytes_release": "",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ecm_pbus_7e0_14_rst_misfire_knk",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM Reset Misfire & Knock Counters",
+      "service": "0xAE",
+      "cpid": "0x14",
+      "param_len": 0,
+      "control_bytes_activate": "",
+      "control_bytes_release": "",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    }
+  ],
+  "configurations_3b": [
+    {
+      "id": "cfg_gmlan_ecm_pbus_7e0_did_04_b0_mff_market",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECM Market",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x04",
+      "did_length_bytes": 1,
+      "byte_index": 0,
+      "bitmask": "0xFF",
+      "bit_shift": 0,
+      "options": {
+        "EU": "0x00",
+        "US": "0x00",
+        "LA": "0x01",
+        "CA": "0x01",
+        "PA": "0x02",
+        "ME": "0x03",
+        "GB": "0x04",
+        "AU": "0x05"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "EU": "0x00",
+        "US": "0x00",
+        "LA": "0x01",
+        "CA": "0x01",
+        "PA": "0x02",
+        "ME": "0x03",
+        "GB": "0x04",
+        "AU": "0x05"
+      },
+      "value_to_label": {
+        "0x00": "EU / US",
+        "0x01": "LA / CA",
+        "0x02": "PA",
+        "0x03": "ME",
+        "0x04": "GB",
+        "0x05": "AU"
+      }
+    }
+  ],
+  "procedures": [
+    {
+      "id": "proc_ident_dtc_gmlan_ecm_pbus_7e0",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "diagnostics_and_dtc",
+      "title": "ECM Identification & Fault Code Scan",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x90",
+          "save_as": "vin"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0xCB",
+          "save_as": "part_num"
+        },
+        {
+          "op": "read_dtc",
+          "service": "0xA9",
+          "subfunction": "0x81",
+          "status_mask": "0xFF"
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_ecm_pbus_7e0_did_04_b0_mff_market",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ECM Market",
+      "config_ref": "cfg_gmlan_ecm_pbus_7e0_did_04_b0_mff_market",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x04",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 0,
+          "bitmask": "0xFF",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "EU",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x04",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ecm_pbus_7e0_01_bcv_bypass",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "ECM Charge Air Bypass Solenoid Valve",
+      "actuator_ref": "act_ae_gmlan_ecm_pbus_7e0_01_bcv_bypass",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x01",
+          "control_bytes": "0x01"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ecm_pbus_7e0_04_evap_vent",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "ECM EVAP Canister Close / Vent Valve",
+      "actuator_ref": "act_ae_gmlan_ecm_pbus_7e0_04_evap_vent",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x04",
+          "control_bytes": "0x01"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ecm_pbus_7e0_05_evap_purge_50",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "ECM EVAP Canister Purge Valve (50%)",
+      "actuator_ref": "act_ae_gmlan_ecm_pbus_7e0_05_evap_purge_50",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x05",
+          "control_bytes": "0x01F4"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ecm_pbus_7e0_06_mil_lamp",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "ECM Check Engine (MIL) Telltale Request",
+      "actuator_ref": "act_ae_gmlan_ecm_pbus_7e0_06_mil_lamp",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x06",
+          "control_bytes": "0x01"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ecm_pbus_7e0_07_fuel_pump",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "ECM Fuel Pump Relay Prime Override",
+      "actuator_ref": "act_ae_gmlan_ecm_pbus_7e0_07_fuel_pump",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x07",
+          "control_bytes": "0x03E8"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ecm_pbus_7e0_08_o2_htr_1",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "ECM Upstream O2 Sensor 1 Heater (50%)",
+      "actuator_ref": "act_ae_gmlan_ecm_pbus_7e0_08_o2_htr_1",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x08",
+          "control_bytes": "0x0032"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ecm_pbus_7e0_09_o2_htr_2",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "ECM Downstream O2 Sensor 2 Heater (50%)",
+      "actuator_ref": "act_ae_gmlan_ecm_pbus_7e0_09_o2_htr_2",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x09",
+          "control_bytes": "0x0032"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ecm_pbus_7e0_0a_ac_clutch",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "ECM A/C Compressor Clutch Relay",
+      "actuator_ref": "act_ae_gmlan_ecm_pbus_7e0_0a_ac_clutch",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x0A",
+          "control_bytes": "0x01"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ecm_pbus_7e0_0b_boost_apc_50",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "ECM Turbo Boost Control APC Valve (50%)",
+      "actuator_ref": "act_ae_gmlan_ecm_pbus_7e0_0b_boost_apc_50",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x0B",
+          "control_bytes": "0x01F4"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ecm_pbus_7e0_0c_fan_stage_1",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "ECM Radiator Cooling Fan Stage 1 (Low)",
+      "actuator_ref": "act_ae_gmlan_ecm_pbus_7e0_0c_fan_stage_1",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x0C",
+          "control_bytes": "0x01"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ecm_pbus_7e0_0c_fan_stage_2",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "ECM Radiator Cooling Fan Stage 2 (High)",
+      "actuator_ref": "act_ae_gmlan_ecm_pbus_7e0_0c_fan_stage_2",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x0C",
+          "control_bytes": "0x02"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ecm_pbus_7e0_0e_throttle_sweep",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "ECM Electronic Throttle Blade Sweep",
+      "actuator_ref": "act_ae_gmlan_ecm_pbus_7e0_0e_throttle_sweep",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x0E",
+          "control_bytes": "0x01"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ecm_pbus_7e0_10_inj_cyl_1",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "ECM Fuel Injector Cylinder 1 Pulse/Cut",
+      "actuator_ref": "act_ae_gmlan_ecm_pbus_7e0_10_inj_cyl_1",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x10",
+          "control_bytes": "0x01"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ecm_pbus_7e0_10_inj_cyl_2",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "ECM Fuel Injector Cylinder 2 Pulse/Cut",
+      "actuator_ref": "act_ae_gmlan_ecm_pbus_7e0_10_inj_cyl_2",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x10",
+          "control_bytes": "0x02"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ecm_pbus_7e0_10_inj_cyl_3",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "ECM Fuel Injector Cylinder 3 Pulse/Cut",
+      "actuator_ref": "act_ae_gmlan_ecm_pbus_7e0_10_inj_cyl_3",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x10",
+          "control_bytes": "0x04"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ecm_pbus_7e0_10_inj_cyl_4",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "ECM Fuel Injector Cylinder 4 Pulse/Cut",
+      "actuator_ref": "act_ae_gmlan_ecm_pbus_7e0_10_inj_cyl_4",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x10",
+          "control_bytes": "0x08"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ecm_pbus_7e0_11_coil_cyl_1",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "ECM Ignition Coil Cylinder 1 Spark Test",
+      "actuator_ref": "act_ae_gmlan_ecm_pbus_7e0_11_coil_cyl_1",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x11",
+          "control_bytes": "0x01"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ecm_pbus_7e0_11_coil_cyl_2",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "ECM Ignition Coil Cylinder 2 Spark Test",
+      "actuator_ref": "act_ae_gmlan_ecm_pbus_7e0_11_coil_cyl_2",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x11",
+          "control_bytes": "0x02"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ecm_pbus_7e0_11_coil_cyl_3",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "ECM Ignition Coil Cylinder 3 Spark Test",
+      "actuator_ref": "act_ae_gmlan_ecm_pbus_7e0_11_coil_cyl_3",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x11",
+          "control_bytes": "0x04"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ecm_pbus_7e0_11_coil_cyl_4",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "ECM Ignition Coil Cylinder 4 Spark Test",
+      "actuator_ref": "act_ae_gmlan_ecm_pbus_7e0_11_coil_cyl_4",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x11",
+          "control_bytes": "0x08"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ecm_pbus_7e0_13_rst_fuel_trims",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "ECM Reset Fuel Trim Adaptations",
+      "actuator_ref": "act_ae_gmlan_ecm_pbus_7e0_13_rst_fuel_trims",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x13",
+          "control_bytes": ""
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ecm_pbus_7e0_14_rst_misfire_knk",
+      "module_id": "gmlan_ecm_pbus_7e0",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "ECM Reset Misfire & Knock Counters",
+      "actuator_ref": "act_ae_gmlan_ecm_pbus_7e0_14_rst_misfire_knk",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x14",
+          "control_bytes": ""
+        }
+      ]
+    }
+  ]
+}

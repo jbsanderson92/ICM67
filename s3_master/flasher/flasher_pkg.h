@@ -29,8 +29,19 @@ inline uint16_t flasherCrc16Mcrf4xx(const uint8_t* buf, size_t len) { return fla
 // string representation into a uint32_t. Rejects empty, trailing garbage, overflow.
 bool flasherParseU32(const char* s, uint32_t& out);
 
-// Create /FLASHER, /FLASHER/_LOGS and /FLASHER/_DUMPS if missing. SD must be mounted.
+// Create /FLASHER, /FLASHER/_LOGS, /FLASHER/_DUMPS and /FLASHER/BACKUPS if missing. SD must be mounted.
 bool flasherEnsureDirs();
+
+// Total bytes written by PROGRAM (loader + app or loader + all segments[]).
+uint32_t flasherManifestFlashBytes(const FlashManifest& m);
+// Build a legacy FlashFileSpec view of segments[i] (internal_crc NONE) for load/verify/download.
+bool flasherSegmentFileSpec(const FlashManifest& m, size_t i, FlashFileSpec& out);
+// Live $1A badge: "UPDATE AVAILABLE" / "UP TO DATE" / "CUSTOM PATCH WARNING" /
+// "PREVIEW ONLY / HW MISMATCH" / "NO ECU RESPONSE".
+const char* flasherPackageBadge(const FlashManifest& m, bool hasEndModel, uint32_t endModelPn,
+                                bool hasCal, uint32_t calPn);
+// True when the live End-Model PN is outside manifest compatible_hw[] and enforce_hw_match is set.
+bool flasherHwMismatch(const FlashManifest& m, bool hasEndModel, uint32_t endModelPn);
 
 // ---- Package manager -------------------------------------------------------------
 class FlashPackageManager {
@@ -63,6 +74,8 @@ public:
     size_t               loaderLen() const { return loaderLen_; }
     const uint8_t*       appBuf() const { return appBuf_; }
     size_t               appLen() const { return appLen_; }
+    const uint8_t*       segBuf(size_t i) const { return i < FLASHER_MAX_SEGMENTS ? segBuf_[i] : nullptr; }
+    size_t               segLen(size_t i) const { return i < FLASHER_MAX_SEGMENTS ? segLen_[i] : 0U; }
 
     // Stateless helpers (exposed for self-test / future transport layer) -------------
     // Parse manifest JSON text into out (dirName/dirPath left untouched).
@@ -79,6 +92,9 @@ public:
     //   "CIM_3BANK_MCRF4XX"  -> 3-bank CRC-16/MCRF4XX vs. big-endian header buf[0..5]
     //   anything else        -> false ("unsupported internal_crc")
     static bool verifyInternalChecksum(const char* type, const uint8_t* buf, size_t len, String& errOut);
+
+    // Recompute & write internal checksum header in-place (used by FLASH_MODE_PATCH after live buffer patching).
+    static bool updateInternalChecksum(const char* type, uint8_t* buf, size_t len, String& errOut);
 
     // For "CIM_3BANK_MCRF4XX": cross-check the manifest's optional bank_crcs[] against
     // the image header. Other types: declared bank_crcs are not interpretable -> error
@@ -103,6 +119,8 @@ private:
     size_t           loaderLen_       = 0;
     uint8_t*         appBuf_          = nullptr;
     size_t           appLen_          = 0;
+    uint8_t*         segBuf_[FLASHER_MAX_SEGMENTS] = {};
+    size_t           segLen_[FLASHER_MAX_SEGMENTS] = {};
 };
 
 // Process-wide instance used by the CLI and (later) the flasher UI/transport.

@@ -12,26 +12,12 @@
 // Bench-Tunable Constants for DASH CONTROLS: Push-to-Start & Trunk Release
 // =============================================================================
 
-// --- Push-to-Start (START): GMLAN Service $AE DeviceControl on P-Bus 0x7E0 (response 0x7E8) ---
-// The legacy periodic/idle P-Bus 0x120 starter frame has been REMOVED completely.
-// CPID / mask / state bytes and max_crank_ms come from /user_config.json "starter_ae" (no recompiling).
-//   While held : 0x7E0 [07 AE cpid mask_hi mask_lo state_hi state_lo 00] + [01 3E 00 ..] every 1500 ms
-//   On release : 0x7E0 [01 20 00 00 00 00 00 00] ReturnToNormalMode x2 (20 ms apart), then silence
-constexpr uint16_t START_AE_CAN_ID       = 0x7E0U; // T8 / ECM physical diagnostic request ID
-constexpr uint16_t CRANK_PBUS_CAN_ID     = START_AE_CAN_ID; // legacy name kept for UI error codes
-constexpr uint32_t START_AE_TP_PERIOD_MS = 1500UL; // TesterPresent + $AE re-assert interval while held
-constexpr uint8_t  START_AE_RTN_COUNT    = 2U;     // $20 ReturnToNormalMode frames on stop
-constexpr uint32_t START_AE_RTN_GAP_MS   = 20UL;   // gap between the two $20 frames
-constexpr uint16_t CRANK_RPM_CUTOFF      = 400U;   // Disable/stop cranking when engine_rpm >= 400
-constexpr uint32_t MAX_CRANK_MS          = 8000UL; // Hard maximum crank duration ceiling (starter_ae.max_crank_ms <= this)
-constexpr uint32_t CRANK_HOLD_TTL_MS     = 160UL;  // Core-0 hold watchdog lease (UI refreshes every 50 ms)
-
-enum StartAeReady : uint8_t {
-    START_AE_READY        = 0,
-    START_AE_NEED_CPID    = 1,   // starter_ae.cpid == 0x00 -> "SET AE CPID"
-    START_AE_DISABLED     = 2    // starter_ae.enabled == false
-};
-StartAeReady dashStartAeReadiness();   // UI pre-check (toast) before a START press is armed
+// --- Push-to-Start (START): Unified on C6_1 verified P-Bus 0x245 ($28/$20) + 0x380 (CRANK) engine ---
+// Legacy 0x7E0 Service $AE starter injection is retired (stock Trionic 8 has no $AE CPID for Relay R8).
+constexpr uint16_t CRANK_PBUS_CAN_ID     = 0x380U;                 // CIM -> T8 P-Bus SystemPowerMode / Crank ID
+constexpr uint16_t CRANK_RPM_CUTOFF      = PUSH_START_RPM_CUTOFF;  // Release starter at >= 650 RPM
+constexpr uint32_t MAX_CRANK_MS          = PUSH_START_MAX_CRANK_MS;// 5000 ms hard crank ceiling
+constexpr uint32_t CRANK_HOLD_TTL_MS     = PUSH_START_CMD_TTL_MS;  // 240 ms hold watchdog lease (80 ms UI cadence)
 
 // --- Trunk Release (TRUNK) I-Bus Helper (0 = GMLAN $AE on REC 0x249, 1 = Raw I-Bus Frame) ---
 #ifndef TRUNK_USE_RAW_IBUS_FRAME

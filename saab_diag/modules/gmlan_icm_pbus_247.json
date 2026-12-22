@@ -1,0 +1,3992 @@
+{
+  "schema_version": 3,
+  "module": {
+    "module_id": "gmlan_icm_pbus_247",
+    "code": "ICM",
+    "name": "Infotainment Control Module",
+    "protocol": "GMLAN_ISOTP",
+    "bus": "PBUS_500K",
+    "obd_pins": [
+      6,
+      14
+    ],
+    "baud_rate": 500000,
+    "req_id": "0x247",
+    "resp_id": "0x647",
+    "uudt_id": "0x547",
+    "wakeup_id": "0x262",
+    "default_session": {
+      "service": "0x10",
+      "subfunction": "0x02"
+    },
+    "tester_present": {
+      "service": "0x3E",
+      "payload": "0x3E",
+      "interval_ms": 2500
+    },
+    "dtc_profile_id": "gmlan_body_dtc_a9_14",
+    "eras": [
+      "NG93_FACELIFT_08_11",
+      "NG93_MOST_03_06",
+      "NG93_TRANSITION_07"
+    ],
+    "year_ranges_seen": [
+      "2003-2006",
+      "2004-2005",
+      "2007-2007",
+      "2008-2008",
+      "2009-2010"
+    ]
+  },
+  "live_data_pids": [
+    {
+      "id": "did_gmlan_icm_pbus_247_0x90",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Vehicle Identification Number (VIN)",
+      "service": "0x1A",
+      "did_or_pid": "0x90",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 136,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x97",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "System Name / Engine Type",
+      "service": "0x1A",
+      "did_or_pid": "0x97",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 128,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0xc1",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Hardware Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xC1",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0xcb",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "End Model Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xCB",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0xc2",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Software Module Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xC2",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0xcc",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Base Model Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xCC",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0xdb",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Calibration Alpha Code",
+      "service": "0x1A",
+      "did_or_pid": "0xDB",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x99",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Programming Date",
+      "service": "0x1A",
+      "did_or_pid": "0x99",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "bcd_date"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x98",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Repair Shop / Tester Serial",
+      "service": "0x1A",
+      "did_or_pid": "0x98",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 80,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x9a",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Diagnostic Data / State",
+      "service": "0x1A",
+      "did_or_pid": "0x9A",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0xb0",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ECU GMLAN Diagnostic Address",
+      "service": "0x1A",
+      "did_or_pid": "0xB0",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x41_fw_build_41",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Firmware Build Version ($41)",
+      "service": "0x1A",
+      "did_or_pid": "0x41",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 168,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x01_mar_stat_01",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Security Marriage State ($01)",
+      "service": "0x1A",
+      "did_or_pid": "0x01",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x05_disp_var_05",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Display Type Variant ($05)",
+      "service": "0x1A",
+      "did_or_pid": "0x05",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x0b_aud_cfg_0b",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Audio Amplifier Config ($0B)",
+      "service": "0x1A",
+      "did_or_pid": "0x0B",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x0d_clk_unit_0d",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Clock & Units Setting ($0D)",
+      "service": "0x1A",
+      "did_or_pid": "0x0D",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x13_dimmer_13",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Night Panel / Dimmer Cal ($13)",
+      "service": "0x1A",
+      "did_or_pid": "0x13",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x1c_sid_bl_1c",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM SID Backlight Level ($1C)",
+      "service": "0x1A",
+      "did_or_pid": "0x1C",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 1,
+        "b": 0,
+        "c": 1,
+        "expression": "raw"
+      },
+      "unit": "%"
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x1d_icm_bl_1d",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Screen Backlight Level ($1D)",
+      "service": "0x1A",
+      "did_or_pid": "0x1D",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 1,
+        "b": 0,
+        "c": 1,
+        "expression": "raw"
+      },
+      "unit": "%"
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x33_spa_cfg_33",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Park Assist Audio Config ($33)",
+      "service": "0x1A",
+      "did_or_pid": "0x33",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x34_aux_heat_34",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Aux Parking Heater Config ($34)",
+      "service": "0x1A",
+      "did_or_pid": "0x34",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x3f_obus_cnt_3f",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM MOST O-Bus Ring Node Count ($3F)",
+      "service": "0x1A",
+      "did_or_pid": "0x3F",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 1,
+        "b": 0,
+        "c": 1,
+        "expression": "raw"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x77_hw_rev_77",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Hardware Revision ($77)",
+      "service": "0x1A",
+      "did_or_pid": "0x77",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x78_sw_rev_78",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Software Revision ($78)",
+      "service": "0x1A",
+      "did_or_pid": "0x78",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 24,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x08_b3_m80_icm_cd_player_in_d",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM CD player in dash ($08)",
+      "service": "0x1A",
+      "did_or_pid": "0x08",
+      "byte_offset": 3,
+      "bit_offset": 7,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "CDCF / CDF",
+          "1": "No CD"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x08_b3_m40_icm_cd_player_in_d",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM CD player in dash ($08)",
+      "service": "0x1A",
+      "did_or_pid": "0x08",
+      "byte_offset": 3,
+      "bit_offset": 6,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "CDF / CDCF",
+          "1": "No CD"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x08_b2_m40_icm_telephone_type",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Telephone Type ($08)",
+      "service": "0x1A",
+      "did_or_pid": "0x08",
+      "byte_offset": 2,
+      "bit_offset": 6,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "AMPS",
+          "1": "Without phone / GSM"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x08_b4_m40_icm_navigation_sys",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Navigation System ($08)",
+      "service": "0x1A",
+      "did_or_pid": "0x08",
+      "byte_offset": 4,
+      "bit_offset": 6,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "Without / With",
+          "1": "Prepared for GPS Navigation"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x08_b5_m04_icm_navigation_sys",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Navigation System ($08)",
+      "service": "0x1A",
+      "did_or_pid": "0x08",
+      "byte_offset": 5,
+      "bit_offset": 2,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "Without / With",
+          "1": "Prepared for GPS Navigation"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x0c_b0_mff_icm_engine_denomin",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Engine denomination ($0C)",
+      "service": "0x1A",
+      "did_or_pid": "0x0C",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "Z19DT, 1.9TiD (8v 120hp) / B207E, 1.8t",
+          "1": "Z19DTH, 1.9TiD (16v 150hp) / B207L, 2.0t",
+          "2": "B207R, 2.0T (AERO)",
+          "3": "B207S, 2.0t (CV US) - 210hp",
+          "4": "D223L, 2.2TiD",
+          "5": "Z18XE, 1.8i",
+          "6": "B284E, 2.8T (230 hp)",
+          "7": "B284L, 2.8T AERO (250 hp)"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x22_b0_m0f_icm_engine_denomin",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Engine denomination ($22)",
+      "service": "0x1A",
+      "did_or_pid": "0x22",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 4,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "D223L, 2.2TiD / B207E, 1.8t",
+          "1": "B207L, 2.0t",
+          "2": "B207R, 2.0T (AERO)",
+          "3": "B207S, 2.0t (CV US) - 210hp",
+          "4": "Z18XE, 1.8i",
+          "5": "Z19DT, 1.9TiD (8v 120hp)",
+          "6": "Z19DTH, 1.9TiD (16v 150hp)",
+          "7": "B284E, 2.8T (230 hp)",
+          "8": "B284L, 2.8T AERO (250 hp)"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x30_b7_mff_icm_engine_denomin",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Engine denomination ($30)",
+      "service": "0x1A",
+      "did_or_pid": "0x30",
+      "byte_offset": 7,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "B207E, 1.8t / Z18XE, 1.8i",
+          "1": "B207L, 2.0t",
+          "2": "B207R, 2.0T (AERO)",
+          "3": "B207S, 2.0t (CV US) - 210hp",
+          "4": "D223L, 2.2TiD",
+          "5": "Z19DT, 1.9TiD (8v 120hp)",
+          "6": "Z19DTH, 1.9TiD (16v 150hp)",
+          "7": "B284E, 2.8T (230 hp)",
+          "8": "B284L, 2.8T AERO (250 hp)"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x08_b4_m04_icm_voice_control",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Voice Control ($08)",
+      "service": "0x1A",
+      "did_or_pid": "0x08",
+      "byte_offset": 4,
+      "bit_offset": 2,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "Without / Advanced",
+          "1": ">"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x08_b4_m01_icm_voice_control",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Voice Control ($08)",
+      "service": "0x1A",
+      "did_or_pid": "0x08",
+      "byte_offset": 4,
+      "bit_offset": 0,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "Without / >",
+          "1": "Advanced"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x08_b5_m02_icm_radio",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Radio ($08)",
+      "service": "0x1A",
+      "did_or_pid": "0x08",
+      "byte_offset": 5,
+      "bit_offset": 1,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "Japan / EU",
+          "1": "Asia Pacific / US"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_icm_pbus_247_0x08_b5_m01_icm_radio",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Radio ($08)",
+      "service": "0x1A",
+      "did_or_pid": "0x08",
+      "byte_offset": 5,
+      "bit_offset": 0,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "Japan / EU",
+          "1": "Asia Pacific / US"
+        }
+      },
+      "unit": ""
+    }
+  ],
+  "actuator_tests": [
+    {
+      "id": "act_ae_gmlan_icm_pbus_247_1c_sid_illum_50",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM SID Upper Display Backlight (50%)",
+      "service": "0xAE",
+      "cpid": "0x1C",
+      "param_len": 1,
+      "control_bytes_activate": "0x32",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_icm_pbus_247_1d_icm_illum_50",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Center Screen Backlight (50%)",
+      "service": "0xAE",
+      "cpid": "0x1D",
+      "param_len": 1,
+      "control_bytes_activate": "0x32",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_icm_pbus_247_1e_btn_illum_50",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM & SIDC Button Illumination (50%)",
+      "service": "0xAE",
+      "cpid": "0x1E",
+      "param_len": 1,
+      "control_bytes_activate": "0x32",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_icm_pbus_247_d0_sid_pixel_test",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM SID Display Pixel Self-Test",
+      "service": "0xAE",
+      "cpid": "0xD0",
+      "param_len": 1,
+      "control_bytes_activate": "0x01",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    }
+  ],
+  "configurations_3b": [
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b3_m80_cd_player_in_dash",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM CD player in dash",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 3,
+      "bitmask": "0x80",
+      "bit_shift": 7,
+      "options": {
+        "CDCF": "0x00",
+        "CDF": "0x00",
+        "No CD": "0x80"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "CDCF": "0x00",
+        "CDF": "0x00",
+        "No CD": "0x80"
+      },
+      "value_to_label": {
+        "0x00": "CDCF / CDF",
+        "0x80": "No CD"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b3_m40_cd_player_in_dash",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM CD player in dash",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 3,
+      "bitmask": "0x40",
+      "bit_shift": 6,
+      "options": {
+        "CDF": "0x00",
+        "CDCF": "0x00",
+        "No CD": "0x40"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "CDF": "0x00",
+        "CDCF": "0x00",
+        "No CD": "0x40"
+      },
+      "value_to_label": {
+        "0x00": "CDF / CDCF",
+        "0x40": "No CD"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b2_m40_telephone_type",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Telephone Type",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 2,
+      "bitmask": "0x40",
+      "bit_shift": 6,
+      "options": {
+        "AMPS": "0x00",
+        "Without phone": "0x40",
+        "GSM": "0x40"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "AMPS": "0x00",
+        "Without phone": "0x40",
+        "GSM": "0x40"
+      },
+      "value_to_label": {
+        "0x00": "AMPS",
+        "0x40": "Without phone / GSM"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b4_m40_navigation_system",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Navigation System",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 4,
+      "bitmask": "0x40",
+      "bit_shift": 6,
+      "options": {
+        "Without": "0x00",
+        "With": "0x00",
+        "Prepared for GPS Navigation": "0x40"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Without": "0x00",
+        "With": "0x00",
+        "Prepared for GPS Navigation": "0x40"
+      },
+      "value_to_label": {
+        "0x00": "Without / With",
+        "0x40": "Prepared for GPS Navigation"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b5_m04_navigation_system",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Navigation System",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 5,
+      "bitmask": "0x04",
+      "bit_shift": 2,
+      "options": {
+        "Without": "0x00",
+        "With": "0x00",
+        "Prepared for GPS Navigation": "0x04"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Without": "0x00",
+        "With": "0x00",
+        "Prepared for GPS Navigation": "0x04"
+      },
+      "value_to_label": {
+        "0x00": "Without / With",
+        "0x04": "Prepared for GPS Navigation"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_0c_b0_mff_engine_denominatio",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Engine denomination",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x0C",
+      "did_length_bytes": 1,
+      "byte_index": 0,
+      "bitmask": "0xFF",
+      "bit_shift": 0,
+      "options": {
+        "Z19DT, 1.9TiD (8v 120hp)": "0x00",
+        "B207E, 1.8t": "0x00",
+        "Z19DTH, 1.9TiD (16v 150hp)": "0x01",
+        "B207L, 2.0t": "0x01",
+        "B207R, 2.0T (AERO)": "0x02",
+        "B207S, 2.0t (CV US) - 210hp": "0x03",
+        "D223L, 2.2TiD": "0x04",
+        "Z18XE, 1.8i": "0x05",
+        "B284E, 2.8T (230 hp)": "0x06",
+        "B284L, 2.8T AERO (250 hp)": "0x07"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Z19DT, 1.9TiD (8v 120hp)": "0x00",
+        "B207E, 1.8t": "0x00",
+        "Z19DTH, 1.9TiD (16v 150hp)": "0x01",
+        "B207L, 2.0t": "0x01",
+        "B207R, 2.0T (AERO)": "0x02",
+        "B207S, 2.0t (CV US) - 210hp": "0x03",
+        "D223L, 2.2TiD": "0x04",
+        "Z18XE, 1.8i": "0x05",
+        "B284E, 2.8T (230 hp)": "0x06",
+        "B284L, 2.8T AERO (250 hp)": "0x07"
+      },
+      "value_to_label": {
+        "0x00": "Z19DT, 1.9TiD (8v 120hp) / B207E, 1.8t",
+        "0x01": "Z19DTH, 1.9TiD (16v 150hp) / B207L, 2.0t",
+        "0x02": "B207R, 2.0T (AERO)",
+        "0x03": "B207S, 2.0t (CV US) - 210hp",
+        "0x04": "D223L, 2.2TiD",
+        "0x05": "Z18XE, 1.8i",
+        "0x06": "B284E, 2.8T (230 hp)",
+        "0x07": "B284L, 2.8T AERO (250 hp)"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_22_b0_m0f_engine_denominatio",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Engine denomination",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x22",
+      "did_length_bytes": 1,
+      "byte_index": 0,
+      "bitmask": "0x0F",
+      "bit_shift": 0,
+      "options": {
+        "D223L, 2.2TiD": "0x00",
+        "B207E, 1.8t": "0x00",
+        "B207L, 2.0t": "0x01",
+        "B207R, 2.0T (AERO)": "0x02",
+        "B207S, 2.0t (CV US) - 210hp": "0x03",
+        "Z18XE, 1.8i": "0x04",
+        "Z19DT, 1.9TiD (8v 120hp)": "0x05",
+        "Z19DTH, 1.9TiD (16v 150hp)": "0x06",
+        "B284E, 2.8T (230 hp)": "0x07",
+        "B284L, 2.8T AERO (250 hp)": "0x08"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "D223L, 2.2TiD": "0x00",
+        "B207E, 1.8t": "0x00",
+        "B207L, 2.0t": "0x01",
+        "B207R, 2.0T (AERO)": "0x02",
+        "B207S, 2.0t (CV US) - 210hp": "0x03",
+        "Z18XE, 1.8i": "0x04",
+        "Z19DT, 1.9TiD (8v 120hp)": "0x05",
+        "Z19DTH, 1.9TiD (16v 150hp)": "0x06",
+        "B284E, 2.8T (230 hp)": "0x07",
+        "B284L, 2.8T AERO (250 hp)": "0x08"
+      },
+      "value_to_label": {
+        "0x00": "D223L, 2.2TiD / B207E, 1.8t",
+        "0x01": "B207L, 2.0t",
+        "0x02": "B207R, 2.0T (AERO)",
+        "0x03": "B207S, 2.0t (CV US) - 210hp",
+        "0x04": "Z18XE, 1.8i",
+        "0x05": "Z19DT, 1.9TiD (8v 120hp)",
+        "0x06": "Z19DTH, 1.9TiD (16v 150hp)",
+        "0x07": "B284E, 2.8T (230 hp)",
+        "0x08": "B284L, 2.8T AERO (250 hp)"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_30_b7_mff_engine_denominatio",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Engine denomination",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x30",
+      "did_length_bytes": 17,
+      "byte_index": 7,
+      "bitmask": "0xFF",
+      "bit_shift": 0,
+      "options": {
+        "B207E, 1.8t": "0x00",
+        "Z18XE, 1.8i": "0x00",
+        "B207L, 2.0t": "0x01",
+        "B207R, 2.0T (AERO)": "0x02",
+        "B207S, 2.0t (CV US) - 210hp": "0x03",
+        "D223L, 2.2TiD": "0x04",
+        "Z19DT, 1.9TiD (8v 120hp)": "0x05",
+        "Z19DTH, 1.9TiD (16v 150hp)": "0x06",
+        "B284E, 2.8T (230 hp)": "0x07",
+        "B284L, 2.8T AERO (250 hp)": "0x08"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "B207E, 1.8t": "0x00",
+        "Z18XE, 1.8i": "0x00",
+        "B207L, 2.0t": "0x01",
+        "B207R, 2.0T (AERO)": "0x02",
+        "B207S, 2.0t (CV US) - 210hp": "0x03",
+        "D223L, 2.2TiD": "0x04",
+        "Z19DT, 1.9TiD (8v 120hp)": "0x05",
+        "Z19DTH, 1.9TiD (16v 150hp)": "0x06",
+        "B284E, 2.8T (230 hp)": "0x07",
+        "B284L, 2.8T AERO (250 hp)": "0x08"
+      },
+      "value_to_label": {
+        "0x00": "B207E, 1.8t / Z18XE, 1.8i",
+        "0x01": "B207L, 2.0t",
+        "0x02": "B207R, 2.0T (AERO)",
+        "0x03": "B207S, 2.0t (CV US) - 210hp",
+        "0x04": "D223L, 2.2TiD",
+        "0x05": "Z19DT, 1.9TiD (8v 120hp)",
+        "0x06": "Z19DTH, 1.9TiD (16v 150hp)",
+        "0x07": "B284E, 2.8T (230 hp)",
+        "0x08": "B284L, 2.8T AERO (250 hp)"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b4_m04_voice_control",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Voice Control",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 4,
+      "bitmask": "0x04",
+      "bit_shift": 2,
+      "options": {
+        "Without": "0x00",
+        "Advanced": "0x00",
+        ">": "0x04"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Without": "0x00",
+        "Advanced": "0x00",
+        ">": "0x04"
+      },
+      "value_to_label": {
+        "0x00": "Without / Advanced",
+        "0x04": ">"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b4_m01_voice_control",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Voice Control",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 4,
+      "bitmask": "0x01",
+      "bit_shift": 0,
+      "options": {
+        "Without": "0x00",
+        ">": "0x00",
+        "Advanced": "0x01"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Without": "0x00",
+        ">": "0x00",
+        "Advanced": "0x01"
+      },
+      "value_to_label": {
+        "0x00": "Without / >",
+        "0x01": "Advanced"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b5_m02_radio",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Radio",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 5,
+      "bitmask": "0x02",
+      "bit_shift": 1,
+      "options": {
+        "Japan": "0x00",
+        "EU": "0x00",
+        "Asia Pacific": "0x02",
+        "US": "0x02"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Japan": "0x00",
+        "EU": "0x00",
+        "Asia Pacific": "0x02",
+        "US": "0x02"
+      },
+      "value_to_label": {
+        "0x00": "Japan / EU",
+        "0x02": "Asia Pacific / US"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b5_m01_radio",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Radio",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 5,
+      "bitmask": "0x01",
+      "bit_shift": 0,
+      "options": {
+        "Japan": "0x00",
+        "EU": "0x00",
+        "Asia Pacific": "0x01",
+        "US": "0x01"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Japan": "0x00",
+        "EU": "0x00",
+        "Asia Pacific": "0x01",
+        "US": "0x01"
+      },
+      "value_to_label": {
+        "0x00": "Japan / EU",
+        "0x01": "Asia Pacific / US"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b5_m80_tilt_sensor",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Tilt Sensor",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 5,
+      "bitmask": "0x80",
+      "bit_shift": 7,
+      "options": {
+        "Without": "0x00",
+        "With": "0x80"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Without": "0x00",
+        "With": "0x80"
+      },
+      "value_to_label": {
+        "0x00": "Without",
+        "0x80": "With"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b2_m10_market",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Market",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 2,
+      "bitmask": "0x10",
+      "bit_shift": 4,
+      "options": {
+        "EU": "0x00",
+        "US": "0x00",
+        "GB": "0x10",
+        "CA": "0x10"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "EU": "0x00",
+        "US": "0x00",
+        "GB": "0x10",
+        "CA": "0x10"
+      },
+      "value_to_label": {
+        "0x00": "EU / US",
+        "0x10": "GB / CA"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b4_m80_market",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Market",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 4,
+      "bitmask": "0x80",
+      "bit_shift": 7,
+      "options": {
+        "GB": "0x00",
+        "US": "0x00",
+        "ME": "0x80"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "GB": "0x00",
+        "US": "0x00",
+        "ME": "0x80"
+      },
+      "value_to_label": {
+        "0x00": "GB / US",
+        "0x80": "ME"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b4_m08_market",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Market",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 4,
+      "bitmask": "0x08",
+      "bit_shift": 3,
+      "options": {
+        "EU": "0x00",
+        "US": "0x00",
+        "GB": "0x08",
+        "CA": "0x08"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "EU": "0x00",
+        "US": "0x00",
+        "GB": "0x08",
+        "CA": "0x08"
+      },
+      "value_to_label": {
+        "0x00": "EU / US",
+        "0x08": "GB / CA"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b4_m01_market",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Market",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 4,
+      "bitmask": "0x01",
+      "bit_shift": 0,
+      "options": {
+        "EU": "0x00",
+        "US": "0x00",
+        "GB": "0x01",
+        "CA": "0x01"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "EU": "0x00",
+        "US": "0x00",
+        "GB": "0x01",
+        "CA": "0x01"
+      },
+      "value_to_label": {
+        "0x00": "EU / US",
+        "0x01": "GB / CA"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_21_b0_m02_market",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Market",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x21",
+      "did_length_bytes": 2,
+      "byte_index": 0,
+      "bitmask": "0x02",
+      "bit_shift": 1,
+      "options": {
+        "EU": "0x00",
+        "ME": "0x00",
+        "GB": "0x02"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "EU": "0x00",
+        "ME": "0x00",
+        "GB": "0x02"
+      },
+      "value_to_label": {
+        "0x00": "EU / ME",
+        "0x02": "GB"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b1_m40_radio_type",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Radio Type",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 1,
+      "bitmask": "0x40",
+      "bit_shift": 6,
+      "options": {
+        "Prepared": "0x00",
+        "IHU - Infotainment Head Unit": "0x40",
+        "EHU - Entertainment Head": "0x40"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Prepared": "0x00",
+        "IHU - Infotainment Head Unit": "0x40",
+        "EHU - Entertainment Head": "0x40"
+      },
+      "value_to_label": {
+        "0x00": "Prepared",
+        "0x40": "IHU - Infotainment Head Unit / EHU - Entertainment Head"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b1_m04_radio_type",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Radio Type",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 1,
+      "bitmask": "0x04",
+      "bit_shift": 2,
+      "options": {
+        "Prepared": "0x00",
+        "IHU - Infotainment Head Unit": "0x00",
+        "EHU - Entertainment Head": "0x04"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Prepared": "0x00",
+        "IHU - Infotainment Head Unit": "0x00",
+        "EHU - Entertainment Head": "0x04"
+      },
+      "value_to_label": {
+        "0x00": "Prepared / IHU - Infotainment Head Unit",
+        "0x04": "EHU - Entertainment Head"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b4_m20_radio_type",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Radio Type",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 4,
+      "bitmask": "0x20",
+      "bit_shift": 5,
+      "options": {
+        "Prepared": "0x00",
+        "EHU - Entertainment Head": "0x00",
+        "IHU - Infotainment Head Unit": "0x20"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Prepared": "0x00",
+        "EHU - Entertainment Head": "0x00",
+        "IHU - Infotainment Head Unit": "0x20"
+      },
+      "value_to_label": {
+        "0x00": "Prepared / EHU - Entertainment Head",
+        "0x20": "IHU - Infotainment Head Unit"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b1_m80_telephone",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Telephone",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 1,
+      "bitmask": "0x80",
+      "bit_shift": 7,
+      "options": {
+        "Prepared without Microphone": "0x00",
+        "Prepared with Microphone": "0x80"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Prepared without Microphone": "0x00",
+        "Prepared with Microphone": "0x80"
+      },
+      "value_to_label": {
+        "0x00": "Prepared without Microphone",
+        "0x80": "Prepared with Microphone"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b1_m40_telephone",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Telephone",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 1,
+      "bitmask": "0x40",
+      "bit_shift": 6,
+      "options": {
+        "Prepared without Microphone": "0x00",
+        "Prepared with Microphone": "0x40",
+        "OnStar": "0x40"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Prepared without Microphone": "0x00",
+        "Prepared with Microphone": "0x40",
+        "OnStar": "0x40"
+      },
+      "value_to_label": {
+        "0x00": "Prepared without Microphone",
+        "0x40": "Prepared with Microphone / OnStar"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b1_m20_telephone",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Telephone",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 1,
+      "bitmask": "0x20",
+      "bit_shift": 5,
+      "options": {
+        "Prepared without Microphone": "0x00",
+        "OnStar": "0x20"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Prepared without Microphone": "0x00",
+        "OnStar": "0x20"
+      },
+      "value_to_label": {
+        "0x00": "Prepared without Microphone",
+        "0x20": "OnStar"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b1_m04_telephone",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Telephone",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 1,
+      "bitmask": "0x04",
+      "bit_shift": 2,
+      "options": {
+        "Prepared without Microphone": "0x00",
+        "Prepared with Microphone": "0x04"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Prepared without Microphone": "0x00",
+        "Prepared with Microphone": "0x04"
+      },
+      "value_to_label": {
+        "0x00": "Prepared without Microphone",
+        "0x04": "Prepared with Microphone"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b2_m80_telephone",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Telephone",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 2,
+      "bitmask": "0x80",
+      "bit_shift": 7,
+      "options": {
+        "Prepared without Microphone": "0x00",
+        "OnStar": "0x80"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Prepared without Microphone": "0x00",
+        "OnStar": "0x80"
+      },
+      "value_to_label": {
+        "0x00": "Prepared without Microphone",
+        "0x80": "OnStar"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b2_m40_telephone",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Telephone",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 2,
+      "bitmask": "0x40",
+      "bit_shift": 6,
+      "options": {
+        "Prepared without Microphone": "0x00",
+        "Prepared with Microphone": "0x40",
+        "OnStar": "0x40"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Prepared without Microphone": "0x00",
+        "Prepared with Microphone": "0x40",
+        "OnStar": "0x40"
+      },
+      "value_to_label": {
+        "0x00": "Prepared without Microphone",
+        "0x40": "Prepared with Microphone / OnStar"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b2_m20_telephone",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Telephone",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 2,
+      "bitmask": "0x20",
+      "bit_shift": 5,
+      "options": {
+        "Prepared without Microphone": "0x00",
+        "OnStar": "0x20"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Prepared without Microphone": "0x00",
+        "OnStar": "0x20"
+      },
+      "value_to_label": {
+        "0x00": "Prepared without Microphone",
+        "0x20": "OnStar"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b4_m20_telephone",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Telephone",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 4,
+      "bitmask": "0x20",
+      "bit_shift": 5,
+      "options": {
+        "Prepared without Microphone": "0x00",
+        "Prepared with Microphone": "0x20"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Prepared without Microphone": "0x00",
+        "Prepared with Microphone": "0x20"
+      },
+      "value_to_label": {
+        "0x00": "Prepared without Microphone",
+        "0x20": "Prepared with Microphone"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b4_m01_telephone",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Telephone",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 4,
+      "bitmask": "0x01",
+      "bit_shift": 0,
+      "options": {
+        "Prepared without Microphone": "0x00",
+        "OnStar": "0x01"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Prepared without Microphone": "0x00",
+        "OnStar": "0x01"
+      },
+      "value_to_label": {
+        "0x00": "Prepared without Microphone",
+        "0x01": "OnStar"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b0_mff_telephone",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Telephone",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 0,
+      "bitmask": "0xFF",
+      "bit_shift": 0,
+      "options": {
+        "OnStar": "0x00",
+        "Prepared without Microphone": "0x30",
+        "Prepared with Microphone": "0x31"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "OnStar": "0x00",
+        "Prepared without Microphone": "0x30",
+        "Prepared with Microphone": "0x31"
+      },
+      "value_to_label": {
+        "0x00": "OnStar",
+        "0x30": "Prepared without Microphone",
+        "0x31": "Prepared with Microphone"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_08_b0_mff_country_setting",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Country setting",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 6,
+      "byte_index": 0,
+      "bitmask": "0xFF",
+      "bit_shift": 0,
+      "options": {
+        "South Africa": "0x00",
+        "United States of America": "0x00",
+        "Korea": "0x00",
+        "Japan": "0x00",
+        "China": "0x01",
+        "Canada": "0x01",
+        "Taiwan": "0x01",
+        "Cyprus": "0x02",
+        "Mexico": "0x02",
+        "Singapore": "0x02",
+        "Greece": "0x03",
+        "Thailand": "0x03",
+        "Israel": "0x04",
+        "Malysia": "0x04",
+        "Turkey": "0x05",
+        "Irland": "0x06",
+        "England": "0x07",
+        "Malta": "0x08",
+        "Argentine": "0x09",
+        "Chile": "0x0A",
+        "Belgium": "0x0B",
+        "France": "0x0C",
+        "Holland": "0x0D",
+        "Italy": "0x0E",
+        "Portugal": "0x0F",
+        "Spain": "0x10",
+        "Germany": "0x11",
+        "Austria": "0x12",
+        "Switzerland": "0x13",
+        "Russia": "0x14",
+        "Ukraine": "0x15",
+        "Poland": "0x16",
+        "Hungary": "0x17",
+        "Czech Republic": "0x18",
+        "Sweden": "0x19",
+        "Norway": "0x1A",
+        "Finland": "0x1B",
+        "Denmark": "0x1C",
+        "Iceland": "0x1D",
+        "Lativa": "0x1E",
+        "Estonia": "0x1F",
+        "Lithuania": "0x20",
+        "Bahrain": "0x21",
+        "United Arab Emirates": "0x22",
+        "Kuwait": "0x23",
+        "Qatar": "0x24",
+        "Saudi Arabia": "0x25",
+        "Lebanon": "0x26",
+        "Jordan": "0x27",
+        "Hong Kong": "0x28",
+        "Oman": "0x29",
+        "Australia": "0x2A",
+        "New Zealand": "0x2B",
+        "Slovenia": "0x2C",
+        "Croatia": "0x2D"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "South Africa": "0x00",
+        "United States of America": "0x00",
+        "Korea": "0x00",
+        "Japan": "0x00",
+        "China": "0x01",
+        "Canada": "0x01",
+        "Taiwan": "0x01",
+        "Cyprus": "0x02",
+        "Mexico": "0x02",
+        "Singapore": "0x02",
+        "Greece": "0x03",
+        "Thailand": "0x03",
+        "Israel": "0x04",
+        "Malysia": "0x04",
+        "Turkey": "0x05",
+        "Irland": "0x06",
+        "England": "0x07",
+        "Malta": "0x08",
+        "Argentine": "0x09",
+        "Chile": "0x0A",
+        "Belgium": "0x0B",
+        "France": "0x0C",
+        "Holland": "0x0D",
+        "Italy": "0x0E",
+        "Portugal": "0x0F",
+        "Spain": "0x10",
+        "Germany": "0x11",
+        "Austria": "0x12",
+        "Switzerland": "0x13",
+        "Russia": "0x14",
+        "Ukraine": "0x15",
+        "Poland": "0x16",
+        "Hungary": "0x17",
+        "Czech Republic": "0x18",
+        "Sweden": "0x19",
+        "Norway": "0x1A",
+        "Finland": "0x1B",
+        "Denmark": "0x1C",
+        "Iceland": "0x1D",
+        "Lativa": "0x1E",
+        "Estonia": "0x1F",
+        "Lithuania": "0x20",
+        "Bahrain": "0x21",
+        "United Arab Emirates": "0x22",
+        "Kuwait": "0x23",
+        "Qatar": "0x24",
+        "Saudi Arabia": "0x25",
+        "Lebanon": "0x26",
+        "Jordan": "0x27",
+        "Hong Kong": "0x28",
+        "Oman": "0x29",
+        "Australia": "0x2A",
+        "New Zealand": "0x2B",
+        "Slovenia": "0x2C",
+        "Croatia": "0x2D"
+      },
+      "value_to_label": {
+        "0x00": "South Africa / United States of America / Korea / Japan",
+        "0x01": "China / Canada / Taiwan",
+        "0x02": "Cyprus / Mexico / Singapore",
+        "0x03": "Greece / Thailand",
+        "0x04": "Israel / Malysia",
+        "0x05": "Turkey",
+        "0x06": "Irland",
+        "0x07": "England",
+        "0x08": "Malta",
+        "0x09": "Argentine",
+        "0x0A": "Chile",
+        "0x0B": "Belgium",
+        "0x0C": "France",
+        "0x0D": "Holland",
+        "0x0E": "Italy",
+        "0x0F": "Portugal",
+        "0x10": "Spain",
+        "0x11": "Germany",
+        "0x12": "Austria",
+        "0x13": "Switzerland",
+        "0x14": "Russia",
+        "0x15": "Ukraine",
+        "0x16": "Poland",
+        "0x17": "Hungary",
+        "0x18": "Czech Republic",
+        "0x19": "Sweden",
+        "0x1A": "Norway",
+        "0x1B": "Finland",
+        "0x1C": "Denmark",
+        "0x1D": "Iceland",
+        "0x1E": "Lativa",
+        "0x1F": "Estonia",
+        "0x20": "Lithuania",
+        "0x21": "Bahrain",
+        "0x22": "United Arab Emirates",
+        "0x23": "Kuwait",
+        "0x24": "Qatar",
+        "0x25": "Saudi Arabia",
+        "0x26": "Lebanon",
+        "0x27": "Jordan",
+        "0x28": "Hong Kong",
+        "0x29": "Oman",
+        "0x2A": "Australia",
+        "0x2B": "New Zealand",
+        "0x2C": "Slovenia",
+        "0x2D": "Croatia"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_0a_b0_m0f_country_setting",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Country setting",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x0A",
+      "did_length_bytes": 9,
+      "byte_index": 0,
+      "bitmask": "0x0F",
+      "bit_shift": 0,
+      "options": {
+        "South Africa": "0x00",
+        "Irland": "0x00",
+        "United States of America": "0x00",
+        "China": "0x01",
+        "Malta": "0x01",
+        "Korea": "0x02",
+        "England": "0x02",
+        "Taiwan": "0x03",
+        "Cyprus": "0x04",
+        "Greece": "0x05",
+        "Israel": "0x06",
+        "Turkey": "0x07",
+        "Argentine": "0x08",
+        "Chile": "0x09",
+        "Belgium": "0x0A",
+        "France": "0x0B",
+        "Holland": "0x0C",
+        "Italy": "0x0D",
+        "Portugal": "0x0E",
+        "Spain": "0x0F"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "South Africa": "0x00",
+        "Irland": "0x00",
+        "United States of America": "0x00",
+        "China": "0x01",
+        "Malta": "0x01",
+        "Korea": "0x02",
+        "England": "0x02",
+        "Taiwan": "0x03",
+        "Cyprus": "0x04",
+        "Greece": "0x05",
+        "Israel": "0x06",
+        "Turkey": "0x07",
+        "Argentine": "0x08",
+        "Chile": "0x09",
+        "Belgium": "0x0A",
+        "France": "0x0B",
+        "Holland": "0x0C",
+        "Italy": "0x0D",
+        "Portugal": "0x0E",
+        "Spain": "0x0F"
+      },
+      "value_to_label": {
+        "0x00": "South Africa / Irland / United States of America",
+        "0x01": "China / Malta",
+        "0x02": "Korea / England",
+        "0x03": "Taiwan",
+        "0x04": "Cyprus",
+        "0x05": "Greece",
+        "0x06": "Israel",
+        "0x07": "Turkey",
+        "0x08": "Argentine",
+        "0x09": "Chile",
+        "0x0A": "Belgium",
+        "0x0B": "France",
+        "0x0C": "Holland",
+        "0x0D": "Italy",
+        "0x0E": "Portugal",
+        "0x0F": "Spain"
+      }
+    },
+    {
+      "id": "cfg_gmlan_icm_pbus_247_did_0a_b2_m0f_country_setting",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ICM Country setting",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x0A",
+      "did_length_bytes": 9,
+      "byte_index": 2,
+      "bitmask": "0x0F",
+      "bit_shift": 0,
+      "options": {
+        "South Africa": "0x00",
+        "United States of America": "0x00",
+        "China": "0x01",
+        "Mexico": "0x01",
+        "Korea": "0x02",
+        "Japan": "0x02",
+        "Taiwan": "0x03",
+        "Canada": "0x03",
+        "Cyprus": "0x04",
+        "Greece": "0x05",
+        "Israel": "0x06",
+        "Turkey": "0x07",
+        "Irland": "0x08",
+        "England": "0x09",
+        "Malta": "0x0A",
+        "Argentine": "0x0B",
+        "Chile": "0x0C",
+        "Belgium": "0x0D",
+        "France": "0x0E",
+        "Holland": "0x0F"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "South Africa": "0x00",
+        "United States of America": "0x00",
+        "China": "0x01",
+        "Mexico": "0x01",
+        "Korea": "0x02",
+        "Japan": "0x02",
+        "Taiwan": "0x03",
+        "Canada": "0x03",
+        "Cyprus": "0x04",
+        "Greece": "0x05",
+        "Israel": "0x06",
+        "Turkey": "0x07",
+        "Irland": "0x08",
+        "England": "0x09",
+        "Malta": "0x0A",
+        "Argentine": "0x0B",
+        "Chile": "0x0C",
+        "Belgium": "0x0D",
+        "France": "0x0E",
+        "Holland": "0x0F"
+      },
+      "value_to_label": {
+        "0x00": "South Africa / United States of America",
+        "0x01": "China / Mexico",
+        "0x02": "Korea / Japan",
+        "0x03": "Taiwan / Canada",
+        "0x04": "Cyprus",
+        "0x05": "Greece",
+        "0x06": "Israel",
+        "0x07": "Turkey",
+        "0x08": "Irland",
+        "0x09": "England",
+        "0x0A": "Malta",
+        "0x0B": "Argentine",
+        "0x0C": "Chile",
+        "0x0D": "Belgium",
+        "0x0E": "France",
+        "0x0F": "Holland"
+      }
+    }
+  ],
+  "procedures": [
+    {
+      "id": "proc_ident_dtc_gmlan_icm_pbus_247",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "diagnostics_and_dtc",
+      "title": "ICM Identification & Fault Code Scan",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x90",
+          "save_as": "vin"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0xCB",
+          "save_as": "part_num"
+        },
+        {
+          "op": "read_dtc",
+          "service": "0xA9",
+          "subfunction": "0x81",
+          "status_mask": "0xFF"
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b3_m80_cd_player_in_dash",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM CD player in dash",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b3_m80_cd_player_in_dash",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 3,
+          "bitmask": "0x80",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "CDCF",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b3_m40_cd_player_in_dash",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM CD player in dash",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b3_m40_cd_player_in_dash",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 3,
+          "bitmask": "0x40",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "CDF",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b2_m40_telephone_type",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Telephone Type",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b2_m40_telephone_type",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 2,
+          "bitmask": "0x40",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "AMPS",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b4_m40_navigation_system",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Navigation System",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b4_m40_navigation_system",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 4,
+          "bitmask": "0x40",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Without",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b5_m04_navigation_system",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Navigation System",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b5_m04_navigation_system",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 5,
+          "bitmask": "0x04",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Without",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_0c_b0_mff_engine_denominatio",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Engine denomination",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_0c_b0_mff_engine_denominatio",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x0C",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 0,
+          "bitmask": "0xFF",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Z19DT, 1.9TiD (8v 120hp)",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x0C",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_22_b0_m0f_engine_denominatio",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Engine denomination",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_22_b0_m0f_engine_denominatio",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x22",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 0,
+          "bitmask": "0x0F",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "D223L, 2.2TiD",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x22",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_30_b7_mff_engine_denominatio",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Engine denomination",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_30_b7_mff_engine_denominatio",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x30",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 7,
+          "bitmask": "0xFF",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "B207E, 1.8t",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x30",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b4_m04_voice_control",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Voice Control",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b4_m04_voice_control",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 4,
+          "bitmask": "0x04",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Without",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b4_m01_voice_control",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Voice Control",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b4_m01_voice_control",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 4,
+          "bitmask": "0x01",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Without",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b5_m02_radio",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Radio",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b5_m02_radio",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 5,
+          "bitmask": "0x02",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Japan",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b5_m01_radio",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Radio",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b5_m01_radio",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 5,
+          "bitmask": "0x01",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Japan",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b5_m80_tilt_sensor",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Tilt Sensor",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b5_m80_tilt_sensor",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 5,
+          "bitmask": "0x80",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Without",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b2_m10_market",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Market",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b2_m10_market",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 2,
+          "bitmask": "0x10",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "EU",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b4_m80_market",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Market",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b4_m80_market",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 4,
+          "bitmask": "0x80",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "GB",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b4_m08_market",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Market",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b4_m08_market",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 4,
+          "bitmask": "0x08",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "EU",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b4_m01_market",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Market",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b4_m01_market",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 4,
+          "bitmask": "0x01",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "EU",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_21_b0_m02_market",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Market",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_21_b0_m02_market",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x21",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 0,
+          "bitmask": "0x02",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "EU",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x21",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b1_m40_radio_type",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Radio Type",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b1_m40_radio_type",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 1,
+          "bitmask": "0x40",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Prepared",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b1_m04_radio_type",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Radio Type",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b1_m04_radio_type",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 1,
+          "bitmask": "0x04",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Prepared",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b4_m20_radio_type",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Radio Type",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b4_m20_radio_type",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 4,
+          "bitmask": "0x20",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Prepared",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b1_m80_telephone",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Telephone",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b1_m80_telephone",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 1,
+          "bitmask": "0x80",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Prepared without Microphone",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b1_m40_telephone",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Telephone",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b1_m40_telephone",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 1,
+          "bitmask": "0x40",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Prepared without Microphone",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b1_m20_telephone",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Telephone",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b1_m20_telephone",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 1,
+          "bitmask": "0x20",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Prepared without Microphone",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b1_m04_telephone",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Telephone",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b1_m04_telephone",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 1,
+          "bitmask": "0x04",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Prepared without Microphone",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b2_m80_telephone",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Telephone",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b2_m80_telephone",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 2,
+          "bitmask": "0x80",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Prepared without Microphone",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b2_m40_telephone",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Telephone",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b2_m40_telephone",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 2,
+          "bitmask": "0x40",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Prepared without Microphone",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b2_m20_telephone",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Telephone",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b2_m20_telephone",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 2,
+          "bitmask": "0x20",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Prepared without Microphone",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b4_m20_telephone",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Telephone",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b4_m20_telephone",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 4,
+          "bitmask": "0x20",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Prepared without Microphone",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b4_m01_telephone",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Telephone",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b4_m01_telephone",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 4,
+          "bitmask": "0x01",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Prepared without Microphone",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b0_mff_telephone",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Telephone",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b0_mff_telephone",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 0,
+          "bitmask": "0xFF",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "OnStar",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_08_b0_mff_country_setting",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Country setting",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_08_b0_mff_country_setting",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 0,
+          "bitmask": "0xFF",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "South Africa",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_0a_b0_m0f_country_setting",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Country setting",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_0a_b0_m0f_country_setting",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x0A",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 0,
+          "bitmask": "0x0F",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "South Africa",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x0A",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_icm_pbus_247_did_0a_b2_m0f_country_setting",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ICM Country setting",
+      "config_ref": "cfg_gmlan_icm_pbus_247_did_0a_b2_m0f_country_setting",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x0A",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 2,
+          "bitmask": "0x0F",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "South Africa",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x0A",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_icm_pbus_247_1c_sid_illum_50",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "ICM SID Upper Display Backlight (50%)",
+      "actuator_ref": "act_ae_gmlan_icm_pbus_247_1c_sid_illum_50",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x1C",
+          "control_bytes": "0x32"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_icm_pbus_247_1d_icm_illum_50",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "ICM Center Screen Backlight (50%)",
+      "actuator_ref": "act_ae_gmlan_icm_pbus_247_1d_icm_illum_50",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x1D",
+          "control_bytes": "0x32"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_icm_pbus_247_1e_btn_illum_50",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "ICM & SIDC Button Illumination (50%)",
+      "actuator_ref": "act_ae_gmlan_icm_pbus_247_1e_btn_illum_50",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x1E",
+          "control_bytes": "0x32"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_icm_pbus_247_d0_sid_pixel_test",
+      "module_id": "gmlan_icm_pbus_247",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "ICM SID Display Pixel Self-Test",
+      "actuator_ref": "act_ae_gmlan_icm_pbus_247_d0_sid_pixel_test",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0xD0",
+          "control_bytes": "0x01"
+        }
+      ]
+    }
+  ]
+}

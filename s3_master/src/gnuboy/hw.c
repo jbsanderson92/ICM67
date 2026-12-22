@@ -1,3 +1,5 @@
+#include "../../build_profile.h"
+#if ICM_ENABLE_GPL_GAMES
 #include <string.h>
 #include <stdlib.h>
 #include "gnuboy.h"
@@ -727,3 +729,5 @@ byte gb_hw_read(unsigned a)
 	}
 	return 0xFF;
 }
+
+#endif

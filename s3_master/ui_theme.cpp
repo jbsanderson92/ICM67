@@ -1,4 +1,6 @@
 #include "ui_theme.h"
+#include "display_hw.h"
+#include "icm2_ui.h"
 #include <Preferences.h>
 
 namespace {
@@ -227,7 +229,7 @@ bool loadTouchThemeNvs(bool& outSwipeMode, uint8_t& outTouchColorIdx) {
     prefs.end();
 
     outSwipeMode     = (sw != 0U);
-    outTouchColorIdx = (col < NAV_TOUCH_COLOR_COUNT) ? col : NAV_TCOL_CURRENT;
+    outTouchColorIdx = (col < NAV_TOUCH_COLOR_COUNT) ? col : static_cast<uint8_t>(NAV_TCOL_CURRENT);
     return true;
 }
 
@@ -245,7 +247,230 @@ bool saveTouchThemeNvs(bool swipeMode, uint8_t touchColorIdx) {
         prefs.putUChar("bg", def.bgLevel);
     }
     prefs.putUChar("swipe", swipeMode ? 1U : 0U);
-    prefs.putUChar("tcolor", (touchColorIdx < NAV_TOUCH_COLOR_COUNT) ? touchColorIdx : NAV_TCOL_CURRENT);
+    prefs.putUChar("tcolor", (touchColorIdx < NAV_TOUCH_COLOR_COUNT) ? touchColorIdx : static_cast<uint8_t>(NAV_TCOL_CURRENT));
     prefs.end();
+    return true;
+}
+
+uint32_t uiBlendRgb(uint32_t a, uint32_t b, uint8_t t255) {
+    const uint32_t ar = (a >> 16) & 0xFFUL, ag = (a >> 8) & 0xFFUL, ab = a & 0xFFUL;
+    const uint32_t br = (b >> 16) & 0xFFUL, bg = (b >> 8) & 0xFFUL, bb = b & 0xFFUL;
+    const uint32_t inv = 255UL - static_cast<uint32_t>(t255);
+    const uint32_t t   = static_cast<uint32_t>(t255);
+    return (((ar * inv + br * t) / 255UL) << 16) |
+           (((ag * inv + bg * t) / 255UL) << 8)  |
+           ((ab * inv + bb * t) / 255UL);
+}
+
+uint32_t uiRecessedWellCol(const UiThemePalette& p) {
+    return uiBlendRgb(0x070A0DUL, p.panel, 84U);
+}
+
+uint32_t uiElevatedCardCol(const UiThemePalette& p, bool selected) {
+    return selected ? uiBlendRgb(0x141A20UL, p.primary, 32U) : uiBlendRgb(0x11161CUL, p.card, 92U);
+}
+
+uint32_t uiSubtleTextCol(const UiThemePalette& p) {
+    return uiBlendRgb(0x7A8896UL, p.bright, 88U);
+}
+
+uint32_t uiFrameBorderCol(const UiThemePalette& p, uint8_t borderStyle, bool selected) {
+    if (selected) return p.primary;
+    return (borderStyle == 0U) ? uiBlendRgb(0x28323CUL, p.line, 128U) : uiBlendRgb(p.line, p.primary, 80U);
+}
+
+void uiResolveLinkBadgeColors(uint8_t linkState, const UiThemePalette& p,
+                              uint32_t& outFill, uint32_t& outBorder, uint32_t& outText) {
+    switch (linkState) {
+        case 2U: // ICM_LINK_ST_LIVE (harmonized matte active theme accent)
+            outFill   = uiBlendRgb(0x0C1317UL, p.card, 120U);
+            outBorder = p.primary;
+            outText   = p.bright;
+            break;
+        case 1U: // ICM_LINK_ST_NO_BUS (desk / unplugged matte slate)
+            outFill   = 0x11161CUL;
+            outBorder = 0x3D4956UL;
+            outText   = 0x9AA8B6UL;
+            break;
+        case 3U: // ICM_LINK_ST_QUIET / SLEEP
+            outFill   = 0x0C1920UL;
+            outBorder = 0x367F96UL;
+            outText   = 0x7CCCE4UL;
+            break;
+        default: // NO_C6 / NO_ACK / ERR (matte crimson)
+            outFill   = 0x220B0CUL;
+            outBorder = 0xCC3B3BUL;
+            outText   = 0xF08A8AUL;
+            break;
+    }
+}
+
+void uiResolveActionBtnColors(UiActionStyle style, bool activeOrArmed, const UiThemePalette& p,
+                              uint32_t& outFill, uint32_t& outBorder, uint32_t& outText, uint32_t& outSub) {
+    const uint32_t hairline = uiBlendRgb(0x2D3843UL, p.line, 110U);
+    switch (style) {
+        case UI_ACT_STYLE_PRIMARY:
+            outFill   = activeOrArmed
+                            ? uiBlendRgb(0x1B2631UL, p.primary, 96U)
+                            : uiBlendRgb(uiBlendRgb(0x131B23UL, p.card, 120U), p.primary, 38U);
+            outBorder = p.primary;
+            outText   = p.bright;
+            outSub    = p.primary;
+            break;
+
+        case UI_ACT_STYLE_ACCENT:
+            outFill   = activeOrArmed
+                            ? uiBlendRgb(0x18222CUL, p.primary, 72U)
+                            : uiBlendRgb(0x10161CUL, p.panel, 88U);
+            outBorder = activeOrArmed ? p.primary : uiBlendRgb(hairline, p.primary, 118U);
+            outText   = activeOrArmed ? p.bright : p.primary;
+            outSub    = uiSubtleTextCol(p);
+            break;
+
+        case UI_ACT_STYLE_SUCCESS:
+            outFill   = activeOrArmed ? 0x113620UL : 0x0C1E14UL;
+            outBorder = activeOrArmed ? 0x34F078UL : 0x18B854UL;
+            outText   = activeOrArmed ? 0xE8FFF0UL : 0x3CE078UL;
+            outSub    = 0x24B85CUL;
+            break;
+
+        case UI_ACT_STYLE_WARN:
+            outFill   = activeOrArmed ? 0x3A2808UL : 0x1B1408UL;
+            outBorder = activeOrArmed ? 0xF5C756UL : 0xC88A16UL;
+            outText   = activeOrArmed ? 0xFFF2D0UL : 0xE8B246UL;
+            outSub    = 0xB07C18UL;
+            break;
+
+        case UI_ACT_STYLE_DANGER:
+            outFill   = activeOrArmed ? 0x441214UL : 0x1D0B0CUL;
+            outBorder = activeOrArmed ? 0xF07878UL : 0xC43838UL;
+            outText   = activeOrArmed ? 0xFFF0F0UL : 0xEE7272UL;
+            outSub    = 0xB04848UL;
+            break;
+
+        case UI_ACT_STYLE_DISABLED:
+            outFill   = 0x0C1014UL;
+            outBorder = 0x222A32UL;
+            outText   = 0x4A5662UL;
+            outSub    = 0x3C4650UL;
+            break;
+
+        case UI_ACT_STYLE_NEUTRAL:
+        default:
+            outFill   = activeOrArmed ? p.primary : uiBlendRgb(0x141A21UL, p.panel, 80U);
+            outBorder = activeOrArmed ? p.bright : uiBlendRgb(0x323E4AUL, p.line, 110U);
+            outText   = activeOrArmed ? p.onPrimary : p.bright;
+            outSub    = activeOrArmed ? p.onPrimary : uiSubtleTextCol(p);
+            break;
+    }
+}
+
+namespace {
+
+volatile bool s_uiBusyLockActive = false;
+volatile bool s_uiBusyLockDirty  = false;
+
+struct BusyModalDrawCtx {
+    UiThemePalette pal;
+    const char*    title;
+    const char*    detail;
+};
+
+void drawBusyLockStripCb(LGFX_Sprite& sp, int16_t stripY, int16_t stripH, void* rawCtx) {
+    const BusyModalDrawCtx* ctx = static_cast<const BusyModalDrawCtx*>(rawCtx);
+    if (!ctx) return;
+
+    UiStripSpriteAdapter c(sp, stripY, stripH, ICM_LCD_WIDTH);
+    const int16_t uiTop = static_cast<int16_t>(TOP_CROP_PIXELS);
+    if (stripY < uiTop) {
+        const int16_t blkH = (stripY + stripH <= uiTop) ? stripH : static_cast<int16_t>(uiTop - stripY);
+        c.fillRect(0, stripY, ICM_LCD_WIDTH, blkH, 0x000000UL);
+    }
+    if ((stripY + stripH) <= uiTop) return;
+
+    const UiThemePalette& p = ctx->pal;
+    const int visY0 = (stripY > uiTop) ? stripY : uiTop;
+    const int visY1 = stripY + stripH;
+    c.fillRect(0, visY0, ICM_LCD_WIDTH, visY1 - visY0, uiBlendRgb(0x05070AUL, p.bg, 72U));
+
+    constexpr int mx = 40;
+    constexpr int my = 96;
+    constexpr int mw = 400;
+    constexpr int mh = 136;
+    if (!c.intersectsY(my, mh)) return;
+
+    const uint32_t cardFill = uiBlendRgb(0x11171EUL, p.panel, 112U);
+    const uint32_t rimCol   = p.primary;
+    c.fillRoundRect(mx, my, mw, mh, 6, cardFill);
+    c.drawFastHLine(mx + 6, my + 1, mw - 12, uiBlendRgb(cardFill, p.bright, 22U));
+    c.drawRoundRect(mx, my, mw, mh, 6, rimCol);
+    c.drawRoundRect(mx + 1, my + 1, mw - 2, mh - 2, 5, uiBlendRgb(p.line, p.primary, 136U));
+    c.fillRoundRect(mx + 4, my + 10, 4, mh - 20, 2, p.primary);
+
+    const lgfx::IFont* f30 = icm2UiFont30();
+    const lgfx::IFont* f24 = icm2UiFont24();
+    const lgfx::IFont* titleFont = f30 ? f30 : static_cast<const lgfx::IFont*>(&fonts::Font4);
+    const lgfx::IFont* bodyFont  = f24 ? f24 : static_cast<const lgfx::IFont*>(&fonts::Font2);
+
+    c.setTextDatum(MC_DATUM);
+    c.setTextColor(p.primary);
+    c.drawString((ctx->title && ctx->title[0] != '\0') ? ctx->title : "PLEASE WAIT...",
+                 mx + mw / 2, my + 34, titleFont);
+    c.drawFastHLine(mx + 18, my + 58, mw - 36, uiBlendRgb(0x2D3843UL, p.line, 128U));
+
+    if (ctx->detail && ctx->detail[0] != '\0') {
+        c.setClipRect(mx + 16, my + 64, mw - 32, 34);
+        c.setTextDatum(MC_DATUM);
+        c.setTextColor(p.bright);
+        c.drawString(ctx->detail, mx + mw / 2, my + 80, bodyFont);
+        c.clearClipRect();
+    } else {
+        c.setTextDatum(MC_DATUM);
+        c.setTextColor(uiSubtleTextCol(p));
+        c.drawString("SYNCHRONOUS I/O IN PROGRESS", mx + mw / 2, my + 80, bodyFont);
+    }
+
+    uiDrawIcmProgressBar(c, mx + 24, my + 106, mw - 48, 12, 100U, false, 0U, p, p.primary);
+}
+
+} // namespace
+
+void uiDrawBusyLockModal(const char* title, const char* detail) {
+    s_uiBusyLockActive = true;
+    if (!g_displayHw.isInitialized() || !g_displayHw.spriteReady() || g_displayHw.isPanelSleeping()) {
+        return;
+    }
+    // Skip visible push while cold-boot / transition-ON reveal is still holding backlight at 0
+    if (g_displayHw.isRevealPending() || g_displayHw.liveBacklightLevel() == 0U) {
+        return;
+    }
+
+    BusyModalDrawCtx ctx{};
+    ctx.pal    = icm2UiActivePalette();
+    ctx.title  = (title && title[0] != '\0') ? title : "PLEASE WAIT...";
+    ctx.detail = detail;
+
+    FrameRenderTimings timings{};
+    const uint32_t mask = g_displayHw.dirtyMaskForYRange(TOP_CROP_PIXELS, ICM_LCD_HEIGHT);
+    (void)g_displayHw.renderDirtyStrips(mask, drawBusyLockStripCb, &ctx, timings);
+    {
+        Spi2Guard guard(false);
+        g_displayHw.rawTft().waitDMA();
+    }
+}
+
+void uiReleaseBusyLockModal() {
+    s_uiBusyLockActive = false;
+    s_uiBusyLockDirty  = true;
+    icm2UiMarkAllDirty();
+}
+
+bool uiIsBusyLockActive() {
+    return s_uiBusyLockActive;
+}
+
+bool uiConsumeBusyLockDirty() {
+    if (!s_uiBusyLockDirty) return false;
+    s_uiBusyLockDirty = false;
     return true;
 }

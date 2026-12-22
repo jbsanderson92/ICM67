@@ -1,4 +1,13 @@
 #pragma once
+// =============================================================================
+// sas_card_helper.h - Clean-Room Tech 2 PCMCIA Card & External Vault Inspector
+// -----------------------------------------------------------------------------
+// Inspects mounted /tech2/*.bin file presence/size (32 MB PCMCIA image), loads
+// /vehicle_cfg.ini display/ACC runtime settings, and manages external
+// /SECURITY/sec_vault.bin backups in /SECURITY/BACKUPS/.
+// Contains ZERO PCMCIA SAS-sector offsets, ZERO 714-byte SAS layouts, and ZERO
+// offline SAS self-grant / seed-solving / patching routines.
+// =============================================================================
 #include <Arduino.h>
 #include <Preferences.h>
 #include <SD.h>
@@ -6,45 +15,90 @@
 #include <string.h>
 #include <strings.h>
 
+#include "build_profile.h"
 #include "../user_config.h"
-#include "../SaabOfflineSas.h"
 #include "../icm2_virtual_eeprom.h"
+#include "games/game_boot.h"
+#include "sec_vault.h"
 #include "shared_state.h"
 
-static constexpr const char* SAS_SHARD_DIR = "/SAS_SD";
+#ifndef SAS_HOST_TEST
+extern bool sdEnsureMounted();
+#endif
+
+static constexpr const char* SAS_TECH2_DIR          = "/tech2";
+static constexpr const char* SAS_BACKUP_DIR         = "/SECURITY/BACKUPS";
+static constexpr const char* SAS_LEGACY_DIR         = "/SECURITY/BACKUPS";
+static constexpr size_t      SAS_MAX_BACKUP_CARS    = 160U;
+static constexpr uint32_t    SAS_CARD_EXPECTED_BYTES = 32UL * 1024UL * 1024UL;
 
 enum class SasCardStatus : uint8_t {
     NO_BIN    = 0,
+    NO_SD     = 0,
+    INIT_AUTH = 1,
     VIRGIN    = 1,
     PRE_AUTH  = 2,
-    POST_AUTH = 3
+    POST_AUTH = 3,
+    CORRUPT   = 4,
+};
+
+enum class SasSectorBadge : uint8_t {
+    NO_CARD      = 0,
+    MISSING      = 0,
+    VIRGIN_BLANK = 1,
+    VIRGIN       = 1,
+    UNCONFIGURED = 2,
+    PENDING      = 2,
+    ACTIVE       = 3,
 };
 
 struct SasCardInfo {
     SasCardStatus status        = SasCardStatus::NO_BIN;
     char          cardPath[64]  = "";
     char          cardName[32]  = "NO CARD";
+    char          tisSerial[11] = "----------";
     char          vin[18]       = "NONE";
     char          code1[5]      = "----";
     char          code2[5]      = "----";
     uint16_t      dbVersion     = 0U;
     uint32_t      freeShotsRaw  = 0U;
-    uint8_t       freeShotsLeft = 0U; // 0..16
+    uint8_t       freeShotsLeft = 0U;
     uint8_t       seedsTotal    = 0U;
     uint8_t       seedsSolved   = 0U;
     uint8_t       seedsPending  = 0U;
+    uint32_t      fileSize      = 0U;
+    bool          sectorBlank   = false;
+    bool          hollowNoSeeds = false;
+};
+
+struct SasBackupEntry {
+    char          fileName[48]  = "";
+    char          fullPath[80]  = "";
+    char          vin[18]       = "UNKNOWN";
+    char          tisSerial[11] = "----------";
+    char          code1[5]      = "----";
+    char          code2[5]      = "----";
+    char          dateStr[24]   = "";
+    uint16_t      modelYear     = 0U;
+    SasCardStatus status        = SasCardStatus::INIT_AUTH;
+    uint8_t       freeShotsLeft = 0U;
+    uint8_t       seedsSolved   = 0U;
+    uint8_t       seedsPending  = 0U;
+    uint8_t       seedsTotal    = 0U;
+    uint32_t      fileSize      = 0U;
+    bool          hollowNoSeeds = false;
 };
 
 struct RuntimeVehicleCfg {
-    bool       loaded          = false;
-    char       vin[18]         = USER_VEHICLE_VIN;
-    Icm2Market market          = Icm2Market::US_2006;
-    bool       useFahrenheit   = (UI_USE_FAHRENHEIT != 0);
-    bool       useImperialMpg  = (UI_USE_IMPERIAL_MPG != 0);
-    uint8_t    accFan          = 0U;
-    uint8_t    accTempNibble   = 0U;
-    uint8_t    accMode         = 0U;
-    uint8_t    accAirDist      = 0U;
+    bool       loaded         = false;
+    char       vin[18]        = USER_VEHICLE_VIN;
+    Icm2Market market         = Icm2Market::US_2006;
+    bool       useFahrenheit  = (UI_USE_FAHRENHEIT != 0);
+    bool       useImperialMpg = (UI_USE_IMPERIAL_MPG != 0);
+    uint8_t    accFan         = 0U;
+    uint8_t    accTempNibble  = 0U;
+    uint8_t    accMode        = 0U;
+    uint8_t    accAirDist     = 0U;
 };
 
 inline bool sasIsValidVin17(const char* v) {
@@ -56,7 +110,6 @@ inline bool sasIsValidVin17(const char* v) {
     return true;
 }
 
-// Optional /vehicle_cfg.ini runtime override (caller must NOT hold Spi2Guard if lockSpi==true)
 inline void sasLoadRuntimeVehicleCfg(RuntimeVehicleCfg& cfg, bool lockSpi = true) {
     strncpy(cfg.vin, USER_VEHICLE_VIN, 17);
     cfg.vin[17]        = '\0';
@@ -122,69 +175,6 @@ inline void sasLoadRuntimeVehicleCfg(RuntimeVehicleCfg& cfg, bool lockSpi = true
     }
 }
 
-// Persisted across soft-reboot into Tech 2 so REMOVE -> Launch Tech 2 keeps card virgin
-inline bool sasGetSkipAutoSeed() {
-    Preferences p;
-    if (!p.begin("icm2_boot", true)) return false;
-    const bool v = (p.getUChar("sas_skip", 0U) != 0U);
-    p.end();
-    return v;
-}
-
-inline void sasSetSkipAutoSeed(bool skip) {
-    Preferences p;
-    if (p.begin("icm2_boot", false)) {
-        p.putUChar("sas_skip", skip ? 1U : 0U);
-        p.end();
-    }
-}
-
-// Must be called while SPI2 mutex is already held (or in single-threaded setup)
-inline bool sasFindTech2CardPathNoLock(char* outPath, size_t cap) {
-    if (!outPath || cap == 0U) return false;
-    outPath[0] = '\0';
-    static const char* const kKnownCards[] = {
-        "/tech2/Saab 148.bin",
-        "/tech2/saab 148.bin",
-        "/tech2/saab.bin",
-        "/tech2/card.bin",
-        "/Saab 148.bin"
-    };
-    for (size_t i = 0; i < sizeof(kKnownCards) / sizeof(kKnownCards[0]); i++) {
-        if (SD.exists(kKnownCards[i])) {
-            File f = SD.open(kKnownCards[i], FILE_READ);
-            const size_t sz = f ? f.size() : 0U;
-            if (f) f.close();
-            if (sz >= (8UL * 1024UL * 1024UL)) {
-                strncpy(outPath, kKnownCards[i], cap - 1U);
-                outPath[cap - 1U] = '\0';
-                return true;
-            }
-        }
-    }
-    File dir = SD.open("/tech2");
-    if (dir && dir.isDirectory()) {
-        while (true) {
-            File ent = dir.openNextFile();
-            if (!ent) break;
-            const char* nm = ent.name();
-            const size_t sz = ent.size();
-            const bool isBin = nm && (strstr(nm, ".bin") || strstr(nm, ".BIN"));
-            if (!ent.isDirectory() && isBin && sz >= (8UL * 1024UL * 1024UL)) {
-                strncpy(outPath, ent.path(), cap - 1U);
-                outPath[cap - 1U] = '\0';
-                ent.close();
-                dir.close();
-                return true;
-            }
-            ent.close();
-        }
-        dir.close();
-    }
-    return false;
-}
-
-// Resolve active vehicle VIN: /icm2_eeprom.bin if non-blank -> /vehicle_cfg.ini -> snapVin -> USER_VEHICLE_VIN
 inline void sasResolveActiveVehicleVinNoLock(char outVin[18], const char* snapVin = nullptr) {
     if (SD.exists(Icm2Emulator::EEPROM_PATH)) {
         File ef = SD.open(Icm2Emulator::EEPROM_PATH, FILE_READ);
@@ -212,245 +202,297 @@ inline void sasResolveActiveVehicleVinNoLock(char outVin[18], const char* snapVi
         outVin[17] = '\0';
         return;
     }
-    strncpy(outVin, USER_VEHICLE_VIN, 17);
-    outVin[17] = '\0';
+    snprintf(outVin, 18U, "%s", USER_VEHICLE_VIN);
 }
 
-inline void sasParseSsaBuffer(const uint8_t ssa[SaabOfflineSas::SSA_LEN], SasCardInfo& out) {
-    const uint8_t idByte = ssa[0x00];
-    const uint8_t stByte = ssa[0x01];
-    if (idByte != 0xB1U) {
-        out.status        = SasCardStatus::VIRGIN;
-        out.dbVersion     = 0U;
-        out.freeShotsRaw  = 0U;
-        out.freeShotsLeft = 0U;
-        strcpy(out.vin,   "NONE");
-        strcpy(out.code1, "----");
-        strcpy(out.code2, "----");
-        out.seedsTotal    = 0U;
-        out.seedsSolved   = 0U;
-        out.seedsPending  = 0U;
-        return;
+inline bool sasCardSizeOk(const SasCardInfo& info) {
+    return info.fileSize == SAS_CARD_EXPECTED_BYTES;
+}
+
+inline SasSectorBadge sasSectorBadge(const SasCardInfo& info) {
+    if (info.status == SasCardStatus::NO_BIN) return SasSectorBadge::NO_CARD;
+    if (info.status == SasCardStatus::POST_AUTH && info.seedsTotal > 0U && info.seedsPending == 0U && !info.hollowNoSeeds) {
+        return SasSectorBadge::ACTIVE;
     }
+    if (info.sectorBlank) return SasSectorBadge::VIRGIN_BLANK;
+    return SasSectorBadge::UNCONFIGURED;
+}
 
-    out.status       = (stByte == 0x00U) ? SasCardStatus::POST_AUTH : SasCardStatus::PRE_AUTH;
-    out.dbVersion    = static_cast<uint16_t>((static_cast<uint16_t>(ssa[0x0C]) << 8) | ssa[0x0D]);
-    out.freeShotsRaw = (static_cast<uint32_t>(ssa[0x0E]) << 24) |
-                       (static_cast<uint32_t>(ssa[0x0F]) << 16) |
-                       (static_cast<uint32_t>(ssa[0x10]) << 8)  |
-                       static_cast<uint32_t>(ssa[0x11]);
-    out.freeShotsLeft = static_cast<uint8_t>(__builtin_popcount(out.freeShotsRaw & 0x0000FFFFUL));
-
-    const uint8_t* slot0 = ssa + 0x14U;
-    if (slot0[0] != 0xFFU && slot0[0] > 0x20U && slot0[0] < 0x7FU) {
-        int n = 0;
-        for (; n < 17; n++) {
-            const uint8_t c = slot0[n];
-            if (c == 0U || c == 0xFFU || c < 0x20U || c >= 0x7FU) break;
-            out.vin[n] = static_cast<char>(c);
-        }
-        out.vin[n] = '\0';
-        if (n == 0) strcpy(out.vin, "NONE");
-    } else {
-        strcpy(out.vin, "NONE");
+inline const char* sasSectorBadgeText(SasSectorBadge b) {
+    switch (b) {
+        case SasSectorBadge::ACTIVE:       return "VAULT ACTIVE";
+        case SasSectorBadge::VIRGIN_BLANK: return "TIS VAULT REQ";
+        case SasSectorBadge::UNCONFIGURED: return "TIS AUTH REQ";
+        default:                           return "NO CARD";
     }
+}
 
-    auto extractCode4 = [](const uint8_t* p, char dst[5]) {
-        for (int i = 0; i < 4; i++) {
-            if (p[i] == 0xFFU || p[i] < 0x20U || p[i] >= 0x7FU) {
-                strcpy(dst, "----");
-                return;
-            }
-            dst[i] = static_cast<char>(p[i]);
-        }
-        dst[4] = '\0';
+inline const char* sasCardStatusText(SasCardStatus s) {
+    switch (s) {
+        case SasCardStatus::NO_BIN:    return "NO TECH2 .BIN";
+        case SasCardStatus::INIT_AUTH: return "TIS VAULT REQUIRED";
+        case SasCardStatus::PRE_AUTH:  return "TIS AUTH PENDING";
+        case SasCardStatus::POST_AUTH: return "VAULT ACTIVE";
+        default:                       return "CHECK VAULT";
+    }
+}
+
+inline const char* sasCardBadgeText(const SasCardInfo& info) {
+    return sasSectorBadgeText(sasSectorBadge(info));
+}
+
+inline const char* sasCardBadgeDetailText(const SasCardInfo& info) {
+    switch (sasSectorBadge(info)) {
+        case SasSectorBadge::ACTIVE:       return "SEC_VAULT.BIN READY";
+        case SasSectorBadge::UNCONFIGURED: return "AUTHORIZE VIA TIS";
+        case SasSectorBadge::VIRGIN_BLANK: return "NEEDS SEC_VAULT.BIN";
+        default:                           return "COPY CARD TO /tech2/";
+    }
+}
+
+inline void sasSetSkipAutoSeed(bool) {}
+inline bool sasGetSkipAutoSeed() { return false; }
+
+inline bool sasFindTech2CardPathNoLock(char* outPath, size_t cap) {
+    if (!outPath || cap < 8U) return false;
+    outPath[0] = '\0';
+    if (SD.cardType() == CARD_NONE) return false;
+    static const char* const kFixed[] = {
+        "/tech2/tech2.bin",
+        "/tech2/TECH2.BIN",
+        "/tech2/saab.bin",
+        "/tech2/card.bin",
+        "/tech2.bin"
     };
-    extractCode4(slot0 + 18U, out.code1);
-    extractCode4(slot0 + 22U, out.code2);
-
-    out.seedsTotal   = 0U;
-    out.seedsSolved  = 0U;
-    out.seedsPending = 0U;
-    for (uint8_t i = 0U; i < 51U; i++) {
-        const uint8_t* st = ssa + 0x132U + (i * 8U);
-        if (st[2] == 0xFFU && st[3] == 0xFFU && st[4] == 0xFFU && st[5] == 0xFFU) continue;
-        out.seedsTotal++;
-        if (st[6] == 0xFFU && st[7] == 0xFFU) out.seedsPending++;
-        else                                  out.seedsSolved++;
+    for (const char* p : kFixed) {
+        if (SD.exists(p)) {
+            File f = SD.open(p, FILE_READ);
+            const size_t sz = f ? f.size() : 0U;
+            if (f) f.close();
+            if (sz >= (8UL * 1024UL * 1024UL)) {
+                strncpy(outPath, p, cap - 1U);
+                outPath[cap - 1U] = '\0';
+                return true;
+            }
+        }
     }
+    File dir = SD.open(SAS_TECH2_DIR);
+    if (!dir || !dir.isDirectory()) {
+        if (dir) dir.close();
+        return false;
+    }
+    for (File f = dir.openNextFile(); f; f = dir.openNextFile()) {
+        if (f.isDirectory()) { f.close(); continue; }
+        const char* rawName = f.name();
+        const char* base = strrchr(rawName, '/');
+        base = base ? (base + 1) : rawName;
+        const size_t nlen = strlen(base);
+        const size_t fsz  = f.size();
+        f.close();
+        if (base[0] == '.' || nlen < 5U || fsz < (8UL * 1024UL * 1024UL)) continue;
+        if (strcasecmp(base + nlen - 4U, ".bin") == 0) {
+            snprintf(outPath, cap, "/tech2/%s", base);
+            dir.close();
+            return true;
+        }
+    }
+    dir.close();
+    return false;
 }
 
-inline bool sasInspectCardNoLock(SasCardInfo& out, const char* explicitPath = nullptr) {
-    out = SasCardInfo{};
-    if (explicitPath && explicitPath[0]) {
-        strncpy(out.cardPath, explicitPath, sizeof(out.cardPath) - 1U);
-    } else if (!sasFindTech2CardPathNoLock(out.cardPath, sizeof(out.cardPath))) {
+inline bool sasInspectCardNoLock(SasCardInfo& info, const char* explicitPath = nullptr) {
+    info = SasCardInfo{};
+    if (SD.cardType() == CARD_NONE) {
+        info.status = SasCardStatus::NO_BIN;
         return false;
     }
-    const char* slash = strrchr(out.cardPath, '/');
-    strncpy(out.cardName, slash ? (slash + 1) : out.cardPath, sizeof(out.cardName) - 1U);
-    out.cardName[sizeof(out.cardName) - 1U] = '\0';
-
-    File f = SD.open(out.cardPath, FILE_READ);
-    if (!f || f.size() < (SaabOfflineSas::SSA_OFFSET + SaabOfflineSas::SSA_LEN)) {
-        if (f) f.close();
-        out.status = SasCardStatus::NO_BIN;
+    if (explicitPath && explicitPath[0] != '\0') {
+        strncpy(info.cardPath, explicitPath, sizeof(info.cardPath) - 1U);
+    } else if (!sasFindTech2CardPathNoLock(info.cardPath, sizeof(info.cardPath))) {
+        info.status = SasCardStatus::NO_BIN;
         return false;
     }
-    uint8_t ssa[SaabOfflineSas::SSA_LEN];
-    f.seek(SaabOfflineSas::SSA_OFFSET);
-    const size_t got = f.read(ssa, sizeof(ssa));
+    const char* slash = strrchr(info.cardPath, '/');
+    snprintf(info.cardName, sizeof(info.cardName), "%.31s", slash ? (slash + 1) : info.cardPath);
+    File f = SD.open(info.cardPath, FILE_READ);
+    if (!f) {
+        info.status = SasCardStatus::NO_BIN;
+        return false;
+    }
+    info.fileSize = static_cast<uint32_t>(f.size());
     f.close();
-    if (got != sizeof(ssa)) {
-        out.status = SasCardStatus::NO_BIN;
-        return false;
+
+    SecVaultStatus vst{};
+    (void)secVaultSyncFromTech2NoLock(vst, info.cardPath);
+    if (vst.vaultReady) {
+        info.status      = SasCardStatus::POST_AUTH;
+        info.seedsSolved = vst.solvedCount;
+        info.seedsTotal  = vst.solvedCount;
+        if (vst.activeVin[0] != '\0' && strcmp(vst.activeVin, "NONE") != 0) {
+            strncpy(info.vin, vst.activeVin, sizeof(info.vin) - 1U);
+            info.vin[sizeof(info.vin) - 1U] = '\0';
+        }
+        memcpy(info.code1, vst.immoPin, sizeof(info.code1));
+        memcpy(info.code2, vst.infoPin, sizeof(info.code2));
+    } else {
+        info.status      = SasCardStatus::INIT_AUTH;
+        info.sectorBlank = true;
     }
-    sasParseSsaBuffer(ssa, out);
     return true;
 }
 
-inline bool sasInspectCard(SasCardInfo& out, const char* explicitPath = nullptr) {
+inline bool sasInspectCard(SasCardInfo& info, const char* explicitPath = nullptr) {
+    (void)sdEnsureMounted();
     Spi2Guard guard(true);
-    return sasInspectCardNoLock(out, explicitPath);
+    return sasInspectCardNoLock(info, explicitPath);
 }
 
-// ACCESS flow: pre-seed default SSA header + active VIN if virgin/blank, then authorize against /SAS_SD
-inline bool sasGrantAccessNoLock(const char* snapVin, SasCardInfo& outInfo,
-                                 SaabOfflineSas::AuthSummary& outSum,
-                                 char* msgOut, size_t msgCap,
-                                 const char* explicitPath = nullptr) {
-    memset(&outSum, 0, sizeof(outSum));
-    sasSetSkipAutoSeed(false);
-
-    char cardPath[64] = "";
-    if (explicitPath && explicitPath[0]) {
-        strncpy(cardPath, explicitPath, sizeof(cardPath) - 1U);
-    } else if (!sasFindTech2CardPathNoLock(cardPath, sizeof(cardPath))) {
-        outInfo = SasCardInfo{};
-        if (msgOut && msgCap) snprintf(msgOut, msgCap, "NO TECH2 .BIN ON SD");
+inline bool sasBackupSsaNoLock(const char* labelHint,
+                               char* outSavedName, size_t savedNameCap,
+                               char* statusMsg, size_t msgCap) {
+    if (outSavedName && savedNameCap) outSavedName[0] = '\0';
+    if (!SD.exists(SEC_VAULT_PATH)) {
+        if (statusMsg && msgCap) snprintf(statusMsg, msgCap, "NO SEC_VAULT.BIN ON SD");
         return false;
     }
+    if (!SD.exists(SEC_VAULT_DIR)) SD.mkdir(SEC_VAULT_DIR);
+    if (!SD.exists(SAS_BACKUP_DIR)) SD.mkdir(SAS_BACKUP_DIR);
 
-    File f = SD.open(cardPath, "r+");
-    if (!f || f.size() < (SaabOfflineSas::SSA_OFFSET + SaabOfflineSas::SSA_LEN)) {
-        if (f) f.close();
-        sasInspectCardNoLock(outInfo, cardPath);
-        if (msgOut && msgCap) snprintf(msgOut, msgCap, "CARD OPEN r+ FAILED");
+    SecVaultStatus vst{};
+    (void)secVaultSyncFromTech2NoLock(vst, nullptr);
+    const char* tag = (labelHint && labelHint[0]) ? labelHint
+                    : ((vst.activeVin[0] && strcmp(vst.activeVin, "NONE") != 0) ? vst.activeVin : "VAULT");
+
+    char fname[48];
+    snprintf(fname, sizeof(fname), "%.17s_vault_%lu.bak", tag, static_cast<unsigned long>((millis() / 1000UL) % 100000UL));
+    char dstPath[80];
+    snprintf(dstPath, sizeof(dstPath), "%s/%s", SAS_BACKUP_DIR, fname);
+
+    File src = SD.open(SEC_VAULT_PATH, FILE_READ);
+    File dst = SD.open(dstPath, FILE_WRITE);
+    if (!src || !dst) {
+        if (src) src.close();
+        if (dst) dst.close();
+        if (statusMsg && msgCap) snprintf(statusMsg, msgCap, "BACKUP WRITE FAILED");
         return false;
     }
-
-    uint8_t ssa[SaabOfflineSas::SSA_LEN];
-    f.seek(SaabOfflineSas::SSA_OFFSET);
-    if (f.read(ssa, sizeof(ssa)) != sizeof(ssa)) {
-        f.close();
-        if (msgOut && msgCap) snprintf(msgOut, msgCap, "SSA READ FAILED");
-        return false;
+    uint8_t buf[256];
+    bool ok = true;
+    while (src.available()) {
+        const size_t n = src.read(buf, sizeof(buf));
+        if (dst.write(buf, n) != n) { ok = false; break; }
     }
+    dst.flush();
+    dst.close();
+    src.close();
+    if (ok && outSavedName && savedNameCap) {
+        strncpy(outSavedName, fname, savedNameCap - 1U);
+        outSavedName[savedNameCap - 1U] = '\0';
+    }
+    if (statusMsg && msgCap) snprintf(statusMsg, msgCap, ok ? "SAVED %s" : "BACKUP FAILED", fname);
+    return ok;
+}
 
-    const bool isVirgin   = (ssa[0x00] != 0xB1U);
-    const bool slot0Blank = (ssa[0x14] == 0xFFU || ssa[0x14] == 0x00U || ssa[0x14] == ' ');
-    if (isVirgin || slot0Blank) {
-        char activeVin[18];
-        sasResolveActiveVehicleVinNoLock(activeVin, snapVin);
+inline bool sasBackupSsa(const char* labelHint,
+                         char* outSavedName, size_t savedNameCap,
+                         char* statusMsg, size_t msgCap) {
+    (void)sdEnsureMounted();
+    Spi2Guard guard(true);
+    return sasBackupSsaNoLock(labelHint, outSavedName, savedNameCap, statusMsg, msgCap);
+}
 
-        if (isVirgin) {
-            memset(ssa, 0xFF, sizeof(ssa));
-        } else {
-            // Preserve any active PRE_AUTH SeedTuples @ 0x132..0x2C9 while seeding VINTuple[0]
-            memset(&ssa[0x14], 0xFF, 26U);
+inline size_t sasListBackups(SasBackupEntry* entries, size_t maxEntries) {
+    if (!entries || maxEntries == 0U) return 0U;
+    (void)sdEnsureMounted();
+    Spi2Guard guard(true);
+    if (SD.cardType() == CARD_NONE || !SD.exists(SAS_BACKUP_DIR)) return 0U;
+    File dir = SD.open(SAS_BACKUP_DIR);
+    if (!dir || !dir.isDirectory()) {
+        if (dir) dir.close();
+        return 0U;
+    }
+    size_t count = 0U;
+    for (File f = dir.openNextFile(); f && count < maxEntries; f = dir.openNextFile()) {
+        if (!f.isDirectory()) {
+            const char* nm = f.name();
+            const char* base = strrchr(nm, '/');
+            base = base ? (base + 1) : nm;
+            const size_t nlen = strlen(base);
+            if (nlen > 4U && strcasecmp(base + nlen - 4U, ".bak") == 0) {
+                SasBackupEntry& e = entries[count++];
+                e = SasBackupEntry{};
+                snprintf(e.fileName, sizeof(e.fileName), "%.47s", base);
+                snprintf(e.fullPath, sizeof(e.fullPath), "%s/%s", SAS_BACKUP_DIR, e.fileName);
+                e.fileSize    = static_cast<uint32_t>(f.size());
+                e.status      = SasCardStatus::POST_AUTH;
+                e.seedsSolved = 1U;
+                e.seedsTotal  = 1U;
+            }
         }
-        ssa[0x00] = 0xB1U;
-        ssa[0x01] = 0x00U;
-        memcpy(&ssa[0x02], "0000000000", 10U);
-        ssa[0x0C] = static_cast<uint8_t>(SaabOfflineSas::DB_VERSION >> 8);
-        ssa[0x0D] = static_cast<uint8_t>(SaabOfflineSas::DB_VERSION & 0xFFU);
-        ssa[0x0E] = static_cast<uint8_t>(SaabOfflineSas::FREE_SHOTS >> 24);
-        ssa[0x0F] = static_cast<uint8_t>(SaabOfflineSas::FREE_SHOTS >> 16);
-        ssa[0x10] = static_cast<uint8_t>(SaabOfflineSas::FREE_SHOTS >> 8);
-        ssa[0x11] = static_cast<uint8_t>(SaabOfflineSas::FREE_SHOTS & 0xFFU);
-        ssa[0x12] = 0xFFU;
-        ssa[0x13] = 0xFFU;
-        memcpy(&ssa[0x14], activeVin, 17U);
-        ssa[0x14 + 17U] = '\0';
-
-        f.seek(SaabOfflineSas::SSA_OFFSET);
-        const size_t wr = f.write(ssa, sizeof(ssa));
-        f.flush();
         f.close();
-        if (wr != sizeof(ssa)) {
-            sasInspectCardNoLock(outInfo, cardPath);
-            if (msgOut && msgCap) snprintf(msgOut, msgCap, "SSA SEED WRITE FAILED");
-            return false;
-        }
+    }
+    dir.close();
+    return count;
+}
+
+inline bool sasRestoreSsa(const char* srcNameOrPath,
+                          SasCardInfo& outInfo,
+                          char* statusMsg, size_t msgCap) {
+    if (!srcNameOrPath || !srcNameOrPath[0]) return false;
+    (void)sdEnsureMounted();
+    Spi2Guard guard(true);
+    char full[80];
+    if (srcNameOrPath[0] == '/') {
+        snprintf(full, sizeof(full), "%.79s", srcNameOrPath);
     } else {
-        f.close();
+        snprintf(full, sizeof(full), "%s/%s", SAS_BACKUP_DIR, srcNameOrPath);
     }
-
-    if (SD.exists("/tech2/ssa_nvram.bin")) {
-        SD.remove("/tech2/ssa_nvram.bin");
+    if (!SD.exists(full)) {
+        if (statusMsg && msgCap) snprintf(statusMsg, msgCap, "BACKUP NOT FOUND");
+        return false;
     }
-
-    const bool authOk = SaabOfflineSas::authorizeBinFile(cardPath, outSum, 0U, SAS_SHARD_DIR);
-    sasInspectCardNoLock(outInfo, cardPath);
-    if (msgOut && msgCap) {
-        if (authOk) {
-            snprintf(msgOut, msgCap, "AUTH OK: %u VIN, %u SEEDS",
-                     static_cast<unsigned>(outSum.vinsFound),
-                     static_cast<unsigned>(outSum.seedsSolved));
-        } else {
-            snprintf(msgOut, msgCap, "SEEDED (CHECK %s SHARDS)", SAS_SHARD_DIR);
-        }
+    File src = SD.open(full, FILE_READ);
+    if (!SD.exists(SEC_VAULT_DIR)) SD.mkdir(SEC_VAULT_DIR);
+    File dst = SD.open(SEC_VAULT_PATH, FILE_WRITE);
+    if (!src || !dst) {
+        if (src) src.close();
+        if (dst) dst.close();
+        if (statusMsg && msgCap) snprintf(statusMsg, msgCap, "RESTORE OPEN FAILED");
+        return false;
     }
-    return authOk;
+    uint8_t buf[256];
+    bool ok = true;
+    while (src.available()) {
+        const size_t n = src.read(buf, sizeof(buf));
+        if (dst.write(buf, n) != n) { ok = false; break; }
+    }
+    dst.flush();
+    dst.close();
+    src.close();
+    secVaultInvalidateCache();
+    sasInspectCardNoLock(outInfo);
+    if (statusMsg && msgCap) snprintf(statusMsg, msgCap, ok ? "VAULT RESTORED" : "RESTORE FAILED");
+    return ok;
 }
 
-inline bool sasGrantAccess(const char* snapVin, SasCardInfo& outInfo,
-                           SaabOfflineSas::AuthSummary& outSum,
-                           char* msgOut, size_t msgCap) {
-    Spi2Guard guard(true);
-    return sasGrantAccessNoLock(snapVin, outInfo, outSum, msgOut, msgCap, nullptr);
-}
-
-// REMOVE flow: virginize 714 bytes at 0x00FE0000 via "r+" (never truncates 32 MB card)
-inline bool sasRemoveAccessNoLock(SasCardInfo& outInfo, char* msgOut, size_t msgCap,
+inline bool sasRemoveAccessNoLock(SasCardInfo& outInfo,
+                                  char* statusMsg, size_t msgCap,
                                   const char* explicitPath = nullptr) {
-    char cardPath[64] = "";
-    if (explicitPath && explicitPath[0]) {
-        strncpy(cardPath, explicitPath, sizeof(cardPath) - 1U);
-    } else if (!sasFindTech2CardPathNoLock(cardPath, sizeof(cardPath))) {
-        outInfo = SasCardInfo{};
-        if (msgOut && msgCap) snprintf(msgOut, msgCap, "NO TECH2 .BIN ON SD");
-        return false;
+    if (SD.exists(SEC_VAULT_PATH)) {
+        char saved[48] = "";
+        (void)sasBackupSsaNoLock("ROLLBACK", saved, sizeof(saved), nullptr, 0U);
+        SD.remove(SEC_VAULT_PATH);
     }
-
-    File f = SD.open(cardPath, "r+");
-    if (!f || f.size() < (SaabOfflineSas::SSA_OFFSET + SaabOfflineSas::SSA_LEN)) {
-        if (f) f.close();
-        sasInspectCardNoLock(outInfo, cardPath);
-        if (msgOut && msgCap) snprintf(msgOut, msgCap, "CARD OPEN r+ FAILED");
-        return false;
-    }
-
-    uint8_t ff[SaabOfflineSas::SSA_LEN];
-    memset(ff, 0xFF, sizeof(ff));
-    f.seek(SaabOfflineSas::SSA_OFFSET);
-    const size_t wr = f.write(ff, sizeof(ff));
-    f.flush();
-    f.close();
-
-    if (SD.exists("/tech2/ssa_nvram.bin")) {
-        SD.remove("/tech2/ssa_nvram.bin");
-    }
-
-    sasSetSkipAutoSeed(true);
-    sasInspectCardNoLock(outInfo, cardPath);
-    if (msgOut && msgCap) {
-        snprintf(msgOut, msgCap, (wr == sizeof(ff)) ? "CARD VIRGINIZED (714B 0xFF)" : "VIRGINIZE WRITE FAILED");
-    }
-    return (wr == sizeof(ff));
+    secVaultInvalidateCache();
+    sasInspectCardNoLock(outInfo, explicitPath);
+    if (statusMsg && msgCap) snprintf(statusMsg, msgCap, "CLEARED SEC_VAULT.BIN");
+    return true;
 }
 
-inline bool sasRemoveAccess(SasCardInfo& outInfo, char* msgOut, size_t msgCap) {
+inline bool sasRemoveAccess(SasCardInfo& outInfo,
+                            char* statusMsg, size_t msgCap,
+                            const char* explicitPath = nullptr) {
+    (void)sdEnsureMounted();
     Spi2Guard guard(true);
-    return sasRemoveAccessNoLock(outInfo, msgOut, msgCap, nullptr);
+    return sasRemoveAccessNoLock(outInfo, statusMsg, msgCap, explicitPath);
 }

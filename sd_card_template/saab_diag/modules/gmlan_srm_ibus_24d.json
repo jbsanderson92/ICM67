@@ -1,0 +1,894 @@
+{
+  "schema_version": 3,
+  "module": {
+    "module_id": "gmlan_srm_ibus_24d",
+    "code": "SRM",
+    "name": "Sun Roof Module",
+    "protocol": "GMLAN_ISOTP",
+    "bus": "IBUS_33K3",
+    "obd_pins": [
+      1
+    ],
+    "baud_rate": 33333,
+    "req_id": "0x24D",
+    "resp_id": "0x64D",
+    "uudt_id": "0x54D",
+    "wakeup_id": "0x1A7",
+    "default_session": {
+      "service": "0x10",
+      "subfunction": "0x02"
+    },
+    "tester_present": {
+      "service": "0x3E",
+      "payload": "0x3E",
+      "interval_ms": 2500
+    },
+    "dtc_profile_id": "gmlan_body_dtc_a9_14",
+    "eras": [
+      "NG93_FACELIFT_08_11",
+      "NG93_MOST_03_06",
+      "NG93_TRANSITION_07"
+    ],
+    "year_ranges_seen": [
+      "2002-2004"
+    ]
+  },
+  "live_data_pids": [
+    {
+      "id": "did_gmlan_srm_ibus_24d_0x90",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Vehicle Identification Number (VIN)",
+      "service": "0x1A",
+      "did_or_pid": "0x90",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 136,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0x97",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "System Name / Engine Type",
+      "service": "0x1A",
+      "did_or_pid": "0x97",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 128,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0xc1",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Hardware Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xC1",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0xcb",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "End Model Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xCB",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0xc2",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Software Module Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xC2",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0xcc",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Base Model Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xCC",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0xdb",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Calibration Alpha Code",
+      "service": "0x1A",
+      "did_or_pid": "0xDB",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0x99",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Programming Date",
+      "service": "0x1A",
+      "did_or_pid": "0x99",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "bcd_date"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0x98",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Repair Shop / Tester Serial",
+      "service": "0x1A",
+      "did_or_pid": "0x98",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 80,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0x9a",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Diagnostic Data / State",
+      "service": "0x1A",
+      "did_or_pid": "0x9A",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0xb0",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ECU GMLAN Diagnostic Address",
+      "service": "0x1A",
+      "did_or_pid": "0xB0",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0x01_cfg_01",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "SRM Sunroof Config Byte ($01)",
+      "service": "0x1A",
+      "did_or_pid": "0x01",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0x02_cfg_02",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "SRM Anti-Pinch Profile ($02)",
+      "service": "0x1A",
+      "did_or_pid": "0x02",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0x05_cfg_05",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "SRM Comfort Close Setting ($05)",
+      "service": "0x1A",
+      "did_or_pid": "0x05",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0x06_cfg_06",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "SRM Glass Variant Setting ($06)",
+      "service": "0x1A",
+      "did_or_pid": "0x06",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0x60_pos_stat_60",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "SRM Hall Position & Switch State ($60)",
+      "service": "0x1A",
+      "did_or_pid": "0x60",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0x61_cal_stat_61",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "SRM Calibration Status ($61)",
+      "service": "0x1A",
+      "did_or_pid": "0x61",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0x62_mot_stat_62",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "SRM Motor Current & Thermal ($62)",
+      "service": "0x1A",
+      "did_or_pid": "0x62",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0x63_lim_open_63",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "SRM Learned Open Limit ($63)",
+      "service": "0x1A",
+      "did_or_pid": "0x63",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0x64_lim_cls_64",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "SRM Learned Close Limit ($64)",
+      "service": "0x1A",
+      "did_or_pid": "0x64",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0x65_lim_tilt_65",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "SRM Learned Tilt Limit ($65)",
+      "service": "0x1A",
+      "did_or_pid": "0x65",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0x66_cyc_cnt_66",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "SRM Cycle Counter Block ($66)",
+      "service": "0x1A",
+      "did_or_pid": "0x66",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0x79_diag_79",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "SRM Diagnostic Status ($79)",
+      "service": "0x1A",
+      "did_or_pid": "0x79",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0xa0_nvm_a0",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "SRM NVM Adaptation Data ($A0)",
+      "service": "0x1A",
+      "did_or_pid": "0xA0",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0x92_supplier_id",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ECU Supplier Code ($92)",
+      "service": "0x1A",
+      "did_or_pid": "0x92",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 72,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0xb2_mfg_data",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ECU Manufacturing Data ($B2)",
+      "service": "0x1A",
+      "did_or_pid": "0xB2",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 40,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0xd1_sw_ver_d1",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ECU Software Version ($D1)",
+      "service": "0x1A",
+      "did_or_pid": "0xD1",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_srm_ibus_24d_0xdc_base_alpha",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Base Calibration Alpha Code ($DC)",
+      "service": "0x1A",
+      "did_or_pid": "0xDC",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    }
+  ],
+  "actuator_tests": [
+    {
+      "id": "act_ae_gmlan_srm_ibus_24d_01_sunroof_close",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "SRM Sunroof Manual Close",
+      "service": "0xAE",
+      "cpid": "0x01",
+      "param_len": 1,
+      "control_bytes_activate": "0x40",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": true,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_srm_ibus_24d_01_sunroof_exp_cls",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "SRM Sunroof Express Close",
+      "service": "0xAE",
+      "cpid": "0x01",
+      "param_len": 1,
+      "control_bytes_activate": "0x20",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": true,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_srm_ibus_24d_01_sunroof_open",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "SRM Sunroof Manual Open",
+      "service": "0xAE",
+      "cpid": "0x01",
+      "param_len": 1,
+      "control_bytes_activate": "0x10",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": true,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_srm_ibus_24d_01_sunroof_exp_opn",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "SRM Sunroof Express Open",
+      "service": "0xAE",
+      "cpid": "0x01",
+      "param_len": 1,
+      "control_bytes_activate": "0x08",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": true,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_srm_ibus_24d_01_sunroof_tilt",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "SRM Sunroof Vent Tilt Up",
+      "service": "0xAE",
+      "cpid": "0x01",
+      "param_len": 1,
+      "control_bytes_activate": "0x04",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": true,
+      "keep_alive_3e_ms": 2000
+    }
+  ],
+  "configurations_3b": [],
+  "procedures": [
+    {
+      "id": "proc_ident_dtc_gmlan_srm_ibus_24d",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "diagnostics_and_dtc",
+      "title": "SRM Identification & Fault Code Scan",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x90",
+          "save_as": "vin"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0xCB",
+          "save_as": "part_num"
+        },
+        {
+          "op": "read_dtc",
+          "service": "0xA9",
+          "subfunction": "0x81",
+          "status_mask": "0xFF"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_srm_ibus_24d_01_sunroof_close",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "SRM Sunroof Manual Close",
+      "actuator_ref": "act_ae_gmlan_srm_ibus_24d_01_sunroof_close",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "security_access",
+          "level": "0x01"
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x01",
+          "control_bytes": "0x40"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_srm_ibus_24d_01_sunroof_exp_cls",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "SRM Sunroof Express Close",
+      "actuator_ref": "act_ae_gmlan_srm_ibus_24d_01_sunroof_exp_cls",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "security_access",
+          "level": "0x01"
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x01",
+          "control_bytes": "0x20"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_srm_ibus_24d_01_sunroof_open",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "SRM Sunroof Manual Open",
+      "actuator_ref": "act_ae_gmlan_srm_ibus_24d_01_sunroof_open",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "security_access",
+          "level": "0x01"
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x01",
+          "control_bytes": "0x10"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_srm_ibus_24d_01_sunroof_exp_opn",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "SRM Sunroof Express Open",
+      "actuator_ref": "act_ae_gmlan_srm_ibus_24d_01_sunroof_exp_opn",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "security_access",
+          "level": "0x01"
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x01",
+          "control_bytes": "0x08"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_srm_ibus_24d_01_sunroof_tilt",
+      "module_id": "gmlan_srm_ibus_24d",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "SRM Sunroof Vent Tilt Up",
+      "actuator_ref": "act_ae_gmlan_srm_ibus_24d_01_sunroof_tilt",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "security_access",
+          "level": "0x01"
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x01",
+          "control_bytes": "0x04"
+        }
+      ]
+    }
+  ]
+}

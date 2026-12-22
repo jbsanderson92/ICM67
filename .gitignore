@@ -1,24 +1,26 @@
-# Proprietary ROM / PCMCIA dumps (users supply their own legally obtained files on SD)
-*.bin
-*.gbf
-*.rom
-*.img
-
-# Personal / vehicle logs & CSV dumps
-/logs/
-logs/
-*.csv
-
-# Build & IDE artifacts
+# Strict Non-Commercial & OEM Asset Exclusions
+private_ext/
+dist_private/
+tools_private/
+PRIVATE_BUILD_BACKUP/
 build/
 .arduino/
-*.elf
-*.hex
-*.map
+__pycache__/
+*.pyc
 *.o
 *.d
+*.elf
+*.map
 
-# OS metadata
-.DS_Store
-Thumbs.db
-desktop.ini
+# Never commit OEM firmware, Tech 2 PCMCIA images, SAS sectors, security vaults, or WIS archives
+*.bin
+!releases/*.bin
+*.gbf
+*148.bin
+tech2.bin
+*.ssa
+sec_vault.bin
+*.wisz
+*.wad
+*.gb
+*.gbc

@@ -37,7 +37,7 @@ struct StarterAeConfig {
 void userSdConfigGetStarterAe(StarterAeConfig& out);
 
 // ---- "security_keys": per-module $27 seed/key table (no recompiling) ----
-//   "security_keys": { "<MODULE>_<RXID hex>_L<level hex>": { "seed": "1234", "key": "ABCD" }, ... }
+//   "security_keys": { "<MODULE>_<RXID hex>_L<level hex>": { "seed": "E77F", "key": "B8C3" }, ... }
 //   e.g. "T8_7E8_L01" / "CIM_645_L01". "seed": "" = any seed (static key). Empty "key" = unconfigured.
 #define USER_SEC_KEYS_MAX      16U
 #define USER_SEC_KEY_MAX_BYTES 8U

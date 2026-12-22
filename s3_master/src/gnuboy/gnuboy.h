@@ -136,3 +136,8 @@ int gnuboy_save_state(const char *file);
 int  gnuboy_has_rtc(void);
 void gnuboy_get_rtc(int *d, int *h, int *m, int *s, int *flags);
 void gnuboy_set_rtc(int d, int h, int m, int s, int flags);
+
+// ICM67 patch: 8-slot GameShark 01VVAAAA VBlank WRAM patch engine ($C000..$DFFF)
+#define GNUBOY_MAX_CHEATS 8
+void gnuboy_clear_cheats(void);
+void gnuboy_set_cheat(int slot, bool enabled, uint16_t addr, uint8_t val);

@@ -15,6 +15,7 @@
 
 #include "flasher_log.h"
 #include "flasher_engine.h"
+#include "flasher_security.h"
 #include "../shared_state.h"   // Spi2Guard (SD shares SPI2 with the LCD)
 #include "../sd_logger.h"      // sdEnsureMounted()
 
@@ -211,6 +212,32 @@ bool getU32(JsonVariantConst v, const char* name, uint32_t& out, bool required,
     return true;
 }
 
+bool parseHexByteStr(const char* hexStr, uint8_t* out, size_t cap, uint8_t& lenOut, String& err) {
+    lenOut = 0U;
+    if (!hexStr || !*hexStr) { err = "empty hex byte string"; return false; }
+    const char* p = hexStr;
+    if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) p += 2;
+    size_t count = 0U;
+    while (*p) {
+        while (*p == ' ' || *p == '\t') p++;
+        if (!*p) break;
+        uint32_t hi = 0U, lo = 0U;
+        if (!isHexDigit(p[0], hi) || !isHexDigit(p[1], lo)) {
+            err = fmt("invalid hex byte string \"%s\"", hexStr);
+            return false;
+        }
+        if (count >= cap) {
+            err = fmt("hex byte string exceeds max %u bytes", static_cast<unsigned>(cap));
+            return false;
+        }
+        out[count++] = static_cast<uint8_t>((hi << 4) | lo);
+        p += 2;
+    }
+    if (count == 0U) { err = "empty hex byte string"; return false; }
+    lenOut = static_cast<uint8_t>(count);
+    return true;
+}
+
 bool getBool(JsonVariantConst v, const char* name, bool& out, bool def, String& err) {
     if (v.isNull()) { out = def; return true; }
     if (!v.is<bool>()) { err = fmt("'%s' must be true/false", name); return false; }
@@ -315,6 +342,123 @@ int compareManifest(const FlashManifest& a, const FlashManifest& b) {
     return t != 0 ? t : strcasecmp(a.dirName, b.dirName);
 }
 
+// Leading decimal digits of a part number ("12842079AA" -> 12842079). 0 if none.
+uint32_t pkgPnStem(const char* pn) {
+    if (!pn) return 0UL;
+    uint32_t v = 0UL;
+    uint8_t  n = 0U;
+    for (const char* p = pn; *p && *p >= '0' && *p <= '9' && n < 9U; ++p, ++n) v = v * 10UL + static_cast<uint32_t>(*p - '0');
+    return v;
+}
+
+void parsePnArray(JsonVariantConst v, uint32_t* out, uint8_t cap, uint8_t& count) {
+    count = 0U;
+    if (!v.is<JsonArrayConst>()) return;
+    for (JsonVariantConst it : v.as<JsonArrayConst>()) {
+        if (count >= cap) break;
+        uint32_t pn = 0UL;
+        if (it.is<const char*>()) pn = pkgPnStem(it.as<const char*>());
+        else if (it.is<uint32_t>()) pn = it.as<uint32_t>();
+        if (pn != 0UL) out[count++] = pn;
+    }
+}
+
+// segments[]: ram_driver -> m.loader; flash_app / flash_calibration -> m.segs[]; undecoded -> preview only.
+bool parseSegments(JsonVariantConst sv, FlashManifest& m, String& err) {
+    m.segCount = 0U;
+    if (sv.isNull()) return true;
+    if (!sv.is<JsonArrayConst>()) { err = "'segments' must be an array"; return false; }
+    for (JsonVariantConst it : sv.as<JsonArrayConst>()) {
+        if (!it.is<JsonObjectConst>()) { err = "segments[] item must be an object"; return false; }
+        JsonObjectConst o = it.as<JsonObjectConst>();
+        const char* stage = o["stage"] | "";
+        if (strcasecmp(stage, "undecoded") == 0) {
+            m.previewOnly      = true;
+            m.programSupported = false;
+            continue;
+        }
+        const bool isDrv = strcasecmp(stage, "ram_driver") == 0;
+        const bool isApp = strcasecmp(stage, "flash_app") == 0;
+        const bool isCal = strcasecmp(stage, "flash_calibration") == 0;
+        if (!isDrv && !isApp && !isCal) continue;   // host_script (SPS utility) etc. never downloaded
+        FlashFileSpec f{};
+        String e;
+        if (!getStr(o["path"], "path", f.path, sizeof(f.path), true, false, "", e) ||
+            !getU32(o["addr"], "addr", f.addr, true, 0, 0, 0xFFFFFFFFUL, e) ||
+            !getU32(o["size"], "size", f.size, true, 0, 1, FLASHER_MAX_FILE_BYTES, e) ||
+            !getU32(o["crc32"], "crc32", f.crc32, true, 0, 0, 0xFFFFFFFFUL, e)) {
+            err = fmt("segments[]: %s", e.c_str());
+            return false;
+        }
+        if (!isSafeRelPath(f.path)) { err = fmt("segments[]: unsafe path \"%s\"", f.path); return false; }
+        if (!o["gbf_header"].isNull()) {
+            if (!jsonIsString(o["gbf_header"])) { err = "segments[]: gbf_header must be a hex string"; return false; }
+            if (!parseHexByteStr(o["gbf_header"].as<const char*>(), f.gbfHdr, sizeof(f.gbfHdr), f.gbfHdrLen, e)) {
+                err = fmt("segments[]: gbf_header: %s", e.c_str());
+                return false;
+            }
+        }
+        uint32_t rdszB = 0UL, tdSub = 0x80UL;
+        if (!getU32(o["xfer_base"], "xfer_base", f.xferBase, false, 0UL, 0UL, 0xFFFFFFFFUL, e) ||
+            !getU32(o["rd34_size"], "rd34_size", f.rd34Size, false, 0UL, 0UL, 0xFFFFFFFFUL, e) ||
+            !getU32(o["rd34_size_bytes"], "rd34_size_bytes", rdszB, false, 0UL, 0UL, 4UL, e) ||
+            !getU32(o["td36_sub"], "td36_sub", tdSub, false, 0x80UL, 0UL, 0xFFUL, e)) {
+            err = fmt("segments[]: %s", e.c_str());
+            return false;
+        }
+        f.rd34SizeBytes = (rdszB == 2UL || rdszB == 3UL || rdszB == 4UL) ? static_cast<uint8_t>(rdszB) : 0U;
+        f.hasTd36Sub    = !o["td36_sub"].isNull();
+        f.td36Sub       = static_cast<uint8_t>(tdSub);
+        if (isDrv) {
+            if (m.loader.present) { err = "segments[]: more than one ram_driver"; return false; }
+            copyBounded(f.internalCrc, sizeof(f.internalCrc), FLASHER_ICRC_NONE);
+            f.present   = true;
+            m.loader    = f;
+            m.hasLoader = true;
+            continue;
+        }
+        if (m.segCount >= FLASHER_MAX_SEGMENTS) {
+            err = fmt("segments[]: more than %u flash regions", static_cast<unsigned>(FLASHER_MAX_SEGMENTS));
+            return false;
+        }
+        FlashSegmentSpec& s = m.segs[m.segCount++];
+        copyBounded(s.path, sizeof(s.path), f.path);
+        s.addr          = f.addr;
+        s.size          = f.size;
+        s.crc32         = f.crc32;
+        s.role          = isApp ? FLASH_SEG_APP : FLASH_SEG_CAL;
+        s.moduleId      = static_cast<uint8_t>(o["module_id"] | 0);
+        s.gbfHdrLen     = f.gbfHdrLen;
+        s.xferBase      = f.xferBase;
+        s.rd34Size      = f.rd34Size;
+        s.rd34SizeBytes = f.rd34SizeBytes;
+        s.td36Sub       = f.td36Sub;
+        s.hasTd36Sub    = f.hasTd36Sub;
+        if (f.gbfHdrLen > 0U) memcpy(s.gbfHdr, f.gbfHdr, f.gbfHdrLen);
+    }
+    return true;
+}
+
+bool parseRegions(JsonVariantConst v, FlashManifest& m, String& err) {
+    m.dlRegionCount = 0U;
+    if (v.isNull()) return true;
+    if (!v.is<JsonArrayConst>()) { err = "'download_regions' must be an array"; return false; }
+    for (JsonVariantConst it : v.as<JsonArrayConst>()) {
+        if (m.dlRegionCount >= FLASHER_MAX_DL_REGIONS) break;
+        if (!it.is<JsonObjectConst>()) { err = "download_regions[] item must be an object"; return false; }
+        JsonObjectConst o = it.as<JsonObjectConst>();
+        FlashRegionSpec& r = m.dlRegions[m.dlRegionCount];
+        String e;
+        if (!getU32(o["addr"], "addr", r.addr, true, 0, 0, 0xFFFFFFFFUL, e) ||
+            !getU32(o["size"], "size", r.size, true, 0, 1, 0x01000000UL, e)) {
+            err = fmt("download_regions[]: %s", e.c_str());
+            return false;
+        }
+        m.dlRegionCount++;
+    }
+    return true;
+}
+
 } // namespace
 
 // =============================================================================
@@ -364,7 +508,7 @@ bool flasherEnsureDirs() {
     if (!sdEnsureMounted()) return false;
     Spi2Guard guard(true);
     bool ok = true;
-    const char* dirs[] = {FLASHER_ROOT_DIR, FLASHER_LOG_DIR, FLASHER_DUMP_DIR};
+    const char* dirs[] = {FLASHER_ROOT_DIR, FLASHER_LOG_DIR, FLASHER_DUMP_DIR, FLASHER_BACKUP_DIR};
     for (const char* d : dirs) {
         if (!SD.exists(d) && !SD.mkdir(d)) ok = false;
     }
@@ -374,6 +518,61 @@ bool flasherEnsureDirs() {
 FlashPackageManager& flasherPkgManager() {
     static FlashPackageManager s_inst;
     return s_inst;
+}
+
+uint32_t flasherManifestFlashBytes(const FlashManifest& m) {
+    uint32_t total = m.hasLoader ? m.loader.size : 0UL;
+    if (m.segCount > 0U) {
+        for (uint8_t i = 0U; i < m.segCount; i++) total += m.segs[i].size;
+    } else if (m.app.present) {
+        total += m.app.size;
+    }
+    return total;
+}
+
+bool flasherSegmentFileSpec(const FlashManifest& m, size_t i, FlashFileSpec& out) {
+    memset(&out, 0, sizeof(out));
+    if (i >= m.segCount) return false;
+    const FlashSegmentSpec& s = m.segs[i];
+    copyBounded(out.path, sizeof(out.path), s.path);
+    copyBounded(out.internalCrc, sizeof(out.internalCrc), FLASHER_ICRC_NONE);
+    out.addr          = s.addr;
+    out.size          = s.size;
+    out.crc32         = s.crc32;
+    out.gbfHdrLen     = s.gbfHdrLen;
+    out.xferBase      = s.xferBase;
+    out.rd34Size      = s.rd34Size;
+    out.rd34SizeBytes = s.rd34SizeBytes;
+    out.td36Sub       = s.td36Sub;
+    out.hasTd36Sub    = s.hasTd36Sub;
+    if (s.gbfHdrLen > 0U) memcpy(out.gbfHdr, s.gbfHdr, s.gbfHdrLen);
+    out.present   = true;
+    return true;
+}
+
+bool flasherHwMismatch(const FlashManifest& m, bool hasEndModel, uint32_t endModelPn) {
+    if (!m.enforceHwMatch || m.compatHwCount == 0U || !hasEndModel) return false;
+    for (uint8_t i = 0U; i < m.compatHwCount; i++) {
+        if (m.compatHw[i] == endModelPn) return false;
+    }
+    return true;
+}
+
+const char* flasherPackageBadge(const FlashManifest& m, bool hasEndModel, uint32_t endModelPn,
+                                bool hasCal, uint32_t calPn) {
+    if (m.previewOnly || !m.programSupported) return "PREVIEW ONLY / HW MISMATCH";
+    if (!hasEndModel && !hasCal) return "NO ECU RESPONSE";
+    if (flasherHwMismatch(m, hasEndModel, endModelPn)) return "PREVIEW ONLY / HW MISMATCH";
+    const bool isStockRestore = (strstr(m.id, "stock") != nullptr) || (strstr(m.id, "STOCK") != nullptr);
+    if (m.customImage || (m.patchSigCount > 0U && !isStockRestore) || strcasecmp(m.module, "ECM") == 0) {
+        return "CUSTOM PATCH WARNING";
+    }
+    const uint32_t pkgPn = pkgPnStem(m.partNumber);
+    bool match = (pkgPn != 0UL) && ((hasCal && calPn == pkgPn) || (hasEndModel && endModelPn == pkgPn));
+    for (uint8_t i = 0U; !match && i < m.calPnCount; i++) {
+        match = hasCal && calPn == m.calPns[i];
+    }
+    return match ? "UP TO DATE" : "UPDATE AVAILABLE";
 }
 
 // =============================================================================
@@ -445,6 +644,11 @@ void FlashPackageManager::releaseBuffers() {
     appBuf_    = nullptr;
     loaderLen_ = 0;
     appLen_    = 0;
+    for (size_t i = 0; i < FLASHER_MAX_SEGMENTS; i++) {
+        heap_caps_free(segBuf_[i]);
+        segBuf_[i] = nullptr;
+        segLen_[i] = 0;
+    }
     loadedIdx_ = -1;
 }
 
@@ -498,7 +702,10 @@ FlashScanStatus FlashPackageManager::scan() {
             }
             e.close();
         }
-        if (!isDir || nm[0] == '\0' || nm[0] == '_' || nm[0] == '.') continue;  // reserved / hidden / files
+        if (!isDir || nm[0] == '\0' || nm[0] == '_' || nm[0] == '.' ||
+            strcasecmp(nm, "BACKUPS") == 0 ||
+            strcasecmp(nm, "DUMPS") == 0 ||
+            strcasecmp(nm, "LOGS") == 0) continue;  // reserved / hidden / files
         if (tooLong) { addSkipped(nm, "directory name too long"); continue; }
         if (nDirs >= kMaxDirs) { addSkipped(nm, "too many package directories"); continue; }
         copyBounded(names[nDirs++], FLASHER_DIRNAME_LEN, nm);
@@ -642,9 +849,10 @@ bool FlashPackageManager::parseManifest(const char* json, size_t len, FlashManif
         FlashSecuritySpec& ss = m.security;
         uint32_t rootSecAlgo = 0;
         bool rootSecOpt = false;
-        const bool hasRootSecAlgo = !root["sec_algo"].isNull();
+        JsonVariantConst rootSecField = !root["sec_algo"].isNull() ? root["sec_algo"] : root["algo_id"];
+        const bool hasRootSecAlgo = !rootSecField.isNull();
         const bool hasRootSecOpt  = !root["security_optional"].isNull();
-        if (hasRootSecAlgo && !getU32(root["sec_algo"], "sec_algo", rootSecAlgo, false, 0, 0, 0xFFFFUL, e)) {
+        if (hasRootSecAlgo && !getU32(rootSecField, "algo_id", rootSecAlgo, false, 0, 0, 0xFFFFUL, e)) {
             errOut = String("security: ") + e;
             return false;
         }
@@ -654,7 +862,7 @@ bool FlashPackageManager::parseManifest(const char* json, size_t len, FlashManif
         }
 
         if (sv.isNull()) {
-            if (hasRootSecAlgo) {
+            if (hasRootSecAlgo && rootSecAlgo != 0UL) {
                 ss.hasSecAlgo = true;
                 ss.secAlgo    = static_cast<uint16_t>(rootSecAlgo);
                 snprintf(ss.algo, sizeof(ss.algo), "0x%04X", static_cast<unsigned>(ss.secAlgo));
@@ -671,28 +879,57 @@ bool FlashPackageManager::parseManifest(const char* json, size_t len, FlashManif
             uint32_t lvl = 0;
             uint32_t skey = 0;
             uint32_t salgo = 0;
+            uint32_t altAlgo = 0;
             bool secOpt = rootSecOpt;
             if (!getStr(s["algo"], "algo", ss.algo, sizeof(ss.algo), false, false, "NONE", e)) {
                 errOut = String("security: ") + e;
                 return false;
             }
-            const bool hasSubSecAlgo = !s["sec_algo"].isNull();
+            JsonVariantConst subSecField = !s["sec_algo"].isNull() ? s["sec_algo"] : s["algo_id"];
+            const bool hasSubSecAlgo = !subSecField.isNull();
             if (hasSubSecAlgo) {
-                if (!getU32(s["sec_algo"], "sec_algo", salgo, false, 0, 0, 0xFFFFUL, e)) {
+                if (!getU32(subSecField, "algo_id", salgo, false, 0, 0, 0xFFFFUL, e)) {
                     errOut = String("security: ") + e;
                     return false;
                 }
-                ss.hasSecAlgo = true;
-                ss.secAlgo    = static_cast<uint16_t>(salgo);
-            } else if (hasRootSecAlgo) {
+                if (salgo != 0UL) {
+                    ss.hasSecAlgo = true;
+                    ss.secAlgo    = static_cast<uint16_t>(salgo);
+                }
+            }
+            if (!ss.hasSecAlgo && hasRootSecAlgo && rootSecAlgo != 0UL) {
                 ss.hasSecAlgo = true;
                 ss.secAlgo    = static_cast<uint16_t>(rootSecAlgo);
-            } else {
+            }
+            if (strcasecmp(ss.algo, FLASHER_SEC_ALGO_CIM_M16C) == 0 &&
+                (!ss.hasSecAlgo || ss.secAlgo == 0x0361U)) {
+                ss.hasSecAlgo = true;
+                ss.secAlgo    = 0x0365U;
+            }
+            if (!ss.hasSecAlgo) {
                 uint32_t parsedAlgo = 0;
-                if (ss.algo[0] != '\0' && strcasecmp(ss.algo, "NONE") != 0 &&
-                    flasherParseU32(ss.algo, parsedAlgo) && parsedAlgo <= 0xFFFFUL) {
-                    ss.hasSecAlgo = true;
-                    ss.secAlgo    = static_cast<uint16_t>(parsedAlgo);
+                uint16_t symAlgo    = 0U;
+                if (ss.algo[0] != '\0' && strcasecmp(ss.algo, "NONE") != 0) {
+                    if (flasherParseU32(ss.algo, parsedAlgo) && parsedAlgo > 0UL && parsedAlgo <= 0xFFFFUL) {
+                        ss.hasSecAlgo = true;
+                        ss.secAlgo    = static_cast<uint16_t>(parsedAlgo);
+                    } else if (flasherResolveSasAlgoByName(ss.algo, symAlgo)) {
+                        ss.hasSecAlgo = true;
+                        ss.secAlgo    = symAlgo;
+                    } else if (m.module[0] != '\0' && flasherResolveSasAlgoByName(m.module, symAlgo)) {
+                        ss.hasSecAlgo = true;
+                        ss.secAlgo    = symAlgo;
+                    }
+                }
+            }
+            if (!s["alt_sec_algo"].isNull()) {
+                if (!getU32(s["alt_sec_algo"], "alt_sec_algo", altAlgo, false, 0, 0, 0xFFFFUL, e)) {
+                    errOut = String("security: ") + e;
+                    return false;
+                }
+                if (altAlgo != 0UL) {
+                    ss.hasAltSecAlgo = true;
+                    ss.altSecAlgo    = static_cast<uint16_t>(altAlgo);
                 }
             }
             if (ss.hasSecAlgo && (ss.algo[0] == '\0' || strcasecmp(ss.algo, "NONE") == 0)) {
@@ -730,6 +967,7 @@ bool FlashPackageManager::parseManifest(const char* json, size_t len, FlashManif
             !getU32(p["enter_prog_sub"], "enter_prog_sub", sub, false, 0x03UL, 0, 0xFFUL, e) ||
             !getU32(p["chunk_size"], "chunk_size", chunk, false, 256UL, 1UL, 4095UL, e) ||
             !getU32(p["erase_timeout_ms"], "erase_timeout_ms", ps.eraseTimeoutMs, false, 10000UL, 0, 600000UL, e) ||
+            !getBool(p["functional_a5"], "functional_a5", ps.functionalA5, false, e) ||
             !getU32(p["bootloader_dump_addr"], "bootloader_dump_addr", ps.bootloaderDumpAddr, false, 0, 0, 0xFFFFFFFFUL, e) ||
             !getU32(p["bootloader_dump_size"], "bootloader_dump_size", ps.bootloaderDumpSize, false, 0, 0, FLASHER_MAX_FILE_BYTES, e)) {
             errOut = String("protocol: ") + e;
@@ -746,20 +984,125 @@ bool FlashPackageManager::parseManifest(const char* json, size_t len, FlashManif
         ps.hasBootloaderDump = hasAddr && ps.bootloaderDumpSize > 0U;
     }
 
-    // ---- files (app required, loader optional) ------------------------------------------
+    // ---- files (legacy loader/app) and/or segments[] (SPS multi-region) -------------------
     {
-        JsonVariantConst fv = root["files"];
-        if (!fv.is<JsonObjectConst>()) { errOut = "missing 'files' object"; return false; }
-        JsonObjectConst f = fv.as<JsonObjectConst>();
-        if (f["app"].isNull()) { errOut = "missing 'files.app'"; return false; }
-        if (!parseFileSpec(f["app"], "app", m.app, errOut)) return false;
-        if (!f["loader"].isNull()) {
-            if (!parseFileSpec(f["loader"], "loader", m.loader, errOut)) return false;
-            if (strcasecmp(m.loader.path, m.app.path) == 0) { errOut = "files: loader and app share a path"; return false; }
+        bool progSup = true, prev = false;
+        if (!getBool(root["program_supported"], "program_supported", progSup, true, e) ||
+            !getBool(root["preview_only"], "preview_only", prev, false, e) ||
+            !getBool(root["custom"], "custom", m.customImage, false, e) ||
+            !getBool(root["enforce_hw_match"], "enforce_hw_match", m.enforceHwMatch, false, e) ||
+            !getStr(root["notice"], "notice", m.notice, sizeof(m.notice), false, true, "", e)) {
+            errOut = e;
+            return false;
         }
-        m.hasLoader = m.loader.present;
+        m.programSupported = progSup && !prev;
+        m.previewOnly      = !m.programSupported;
+        if (!parseSegments(root["segments"], m, errOut)) return false;
+        if (!parseRegions(root["download_regions"], m, errOut)) return false;
+        parsePnArray(root["compatible_hw"], m.compatHw, FLASHER_MAX_COMPAT_HW, m.compatHwCount);
+        parsePnArray(root["calibration_pns"], m.calPns, FLASHER_MAX_CAL_PNS, m.calPnCount);
+
+        JsonVariantConst fv = root["files"];
+        if (fv.is<JsonObjectConst>()) {
+            JsonObjectConst f = fv.as<JsonObjectConst>();
+            const FlashFileSpec segDrv = m.loader;
+            const bool hadSegDrv = m.hasLoader;
+            memset(&m.loader, 0, sizeof(m.loader));
+            if (f["app"].isNull()) { errOut = "missing 'files.app'"; return false; }
+            if (!parseFileSpec(f["app"], "app", m.app, errOut)) return false;
+            if (!f["loader"].isNull()) {
+                if (!parseFileSpec(f["loader"], "loader", m.loader, errOut)) return false;
+                if (strcasecmp(m.loader.path, m.app.path) == 0) { errOut = "files: loader and app share a path"; return false; }
+            }
+            m.hasLoader = m.loader.present;
+            if (!m.hasLoader && hadSegDrv) { m.loader = segDrv; m.hasLoader = true; }
+            if (m.segCount <= 1U) m.segCount = 0U;   // single region: legacy files.app path (keeps internal_crc)
+        } else if (m.segCount > 0U) {
+            // segments-only package: mirror region 0 into app for display (present=false keeps legacy paths off)
+            copyBounded(m.app.path, sizeof(m.app.path), m.segs[0].path);
+            m.app.addr  = m.segs[0].addr;
+            m.app.size  = m.segs[0].size;
+            m.app.crc32 = m.segs[0].crc32;
+            m.app.present = false;
+        } else if (!m.previewOnly) {
+            errOut = "missing 'files' object or segments[]";
+            return false;
+        }
+    }
+
+    // ---- optional PN match guard + dynamic pre-patch byte signatures --------------------
+    {
+        if (!getBool(root["enforce_part_match"], "enforce_part_match", m.enforcePartMatch, false, e)) {
+            errOut = e;
+            return false;
+        }
+        JsonVariantConst psv = !root["patch_signatures"].isNull() ? root["patch_signatures"] : root["expected_signatures"];
+        if (!psv.isNull()) {
+            if (!psv.is<JsonArrayConst>()) {
+                errOut = "'patch_signatures' must be an array";
+                return false;
+            }
+            JsonArrayConst arr = psv.as<JsonArrayConst>();
+            if (arr.size() > FLASHER_MAX_PATCH_SIGS) {
+                errOut = fmt("patch_signatures: too many entries (max %u)", static_cast<unsigned>(FLASHER_MAX_PATCH_SIGS));
+                return false;
+            }
+            for (JsonVariantConst item : arr) {
+                if (!item.is<JsonObjectConst>()) {
+                    errOut = "patch_signatures[] item must be an object";
+                    return false;
+                }
+                JsonObjectConst so = item.as<JsonObjectConst>();
+                FlashPatchSig& sig = m.patchSigs[m.patchSigCount];
+                memset(&sig, 0, sizeof(sig));
+                char expStr[FLASHER_MAX_PATCH_SIG_BYTES * 3U + 8U]{};
+                char patStr[FLASHER_MAX_PATCH_SIG_BYTES * 3U + 8U]{};
+                char defName[16];
+                snprintf(defName, sizeof(defName), "SIG_%u", static_cast<unsigned>(m.patchSigCount));
+                if (!getStr(so["name"], "name", sig.name, sizeof(sig.name), false, true, defName, e) ||
+                    !getU32(so["addr"], "addr", sig.addr, true, 0, 0, 0x00FFFFFFUL, e) ||
+                    !getStr(so["expected"], "expected", expStr, sizeof(expStr), true, false, "", e) ||
+                    !getStr(so["patched"], "patched", patStr, sizeof(patStr), false, false, expStr, e)) {
+                    errOut = String("patch_signatures: ") + e;
+                    return false;
+                }
+                uint8_t expLen = 0U, patLen = 0U;
+                if (!parseHexByteStr(expStr, sig.expected, sizeof(sig.expected), expLen, e) ||
+                    !parseHexByteStr(patStr, sig.patched, sizeof(sig.patched), patLen, e)) {
+                    errOut = String("patch_signatures: ") + e;
+                    return false;
+                }
+                if (expLen != patLen) {
+                    errOut = fmt("patch_signatures[%s]: expected len (%u) != patched len (%u)",
+                                 sig.name, static_cast<unsigned>(expLen), static_cast<unsigned>(patLen));
+                    return false;
+                }
+                sig.len = expLen;
+                m.patchSigCount++;
+            }
+        }
     }
     return true;
+}
+
+bool FlashPackageManager::updateInternalChecksum(const char* type, uint8_t* buf, size_t len, String& errOut) {
+    if (isNoneType(type)) return true;
+    if (isCim3BankType(type)) {
+        if (!buf || len != FLASHER_CIM_APP_SIZE) {
+            errOut = "CIM_3BANK_MCRF4XX: invalid buffer/length for checksum update";
+            return false;
+        }
+        for (uint8_t i = 0; i < 3U; i++) {
+            const CimBank& b = kCimBanks[i];
+            const uint16_t calc = flasherCrc16Mcrf4xx(buf + b.start, b.endEx - b.start);
+            buf[b.hdrOff]      = static_cast<uint8_t>(calc >> 8);
+            buf[b.hdrOff + 1U] = static_cast<uint8_t>(calc & 0xFFU);
+            yield();
+        }
+        return verifyCim3Bank(buf, len, errOut);
+    }
+    errOut = fmt("unsupported internal_crc \"%s\"", type);
+    return false;
 }
 
 bool FlashPackageManager::verifyInternalChecksum(const char* type, const uint8_t* buf, size_t len, String& errOut) {
@@ -870,7 +1213,19 @@ bool FlashPackageManager::loadPackage(size_t idx, String& errOut) {
         releaseBuffers();
         return false;
     }
-    if (!loadFile(*m, m->app, "app", appBuf_, appLen_, errOut)) {
+    if (m->segCount > 0U) {
+        for (size_t i = 0; i < m->segCount; i++) {
+            FlashFileSpec f;
+            flasherSegmentFileSpec(*m, i, f);
+            char label[16];
+            snprintf(label, sizeof(label), "segment %u", static_cast<unsigned>(i));
+            if (!loadFile(*m, f, label, segBuf_[i], segLen_[i], errOut)) {
+                releaseBuffers();
+                return false;
+            }
+            yield();
+        }
+    } else if (m->app.present && !loadFile(*m, m->app, "app", appBuf_, appLen_, errOut)) {
         releaseBuffers();
         return false;
     }
@@ -1003,7 +1358,8 @@ bool flasherRunPkgSelfTest(Print& out) {
                     ts.txId == 0x245U && ts.rxId == 0x645U && ts.hasFuncId && ts.funcId == 0x101U &&
                     ts.disablePeers && ts.testerPresentMs == 2000U, "  transport (hex ids)");
             t.check(strcmp(m->security.algo, "CIM_M16C") == 0 && m->security.level == 0x01U &&
-                    strcmp(m->security.order, "PRE_A5") == 0, "  security");
+                    strcmp(m->security.order, "PRE_A5") == 0 &&
+                    m->security.hasSecAlgo && m->security.secAlgo == 0x0365U, "  security (synced sec_algo=0x0365)");
             const FlashProtocolSpec& ps = m->protocol;
             t.check(strcmp(ps.type, "GMLAN_LOADER_APP") == 0 && ps.enterProgSub == 0x03U && ps.chunkSize == 256U &&
                     ps.eraseTimeoutMs == 15000UL && ps.hasBootloaderDump && ps.bootloaderDumpAddr == 0x0FC000UL &&
@@ -1144,7 +1500,7 @@ void flasherCliCommand(const char* args, Print& out) {
         out.println("flasher tptest            : ISO-TP/GMLAN mock-ECU loopback test (no CAN)");
         out.println("flasher scan              : list /FLASHER/ packages (+ skipped dirs)");
         out.println("flasher verify <n>        : load package n into PSRAM, verify, log, release");
-        out.println("flasher run <mode> <n>    : mode = backup | dryrun | program (async engine)");
+        out.println("flasher run <mode> <n>    : mode = download | backup | ident | verify | patch | flash");
         out.println("flasher status | abort    : engine progress / request abort");
         return;
     }
@@ -1180,13 +1536,19 @@ void flasherCliCommand(const char* args, Print& out) {
         const char* p = args + 4;
         while (*p == ' ') p++;
         FlashMode mode;
-        if (strncasecmp(p, "backup", 6) == 0)       { mode = FLASH_MODE_READ_BACKUP; p += 6; }
-        else if (strncasecmp(p, "dryrun", 6) == 0)  { mode = FLASH_MODE_DRY_RUN;     p += 6; }
-        else if (strncasecmp(p, "program", 7) == 0) { mode = FLASH_MODE_PROGRAM;     p += 7; }
-        else { out.println("usage: flasher run backup|dryrun|program <n>"); return; }
+        if (strncasecmp(p, "backup", 6) == 0)            { mode = FLASH_MODE_READ_BACKUP; p += 6; }
+        else if (strncasecmp(p, "read_backup", 11) == 0) { mode = FLASH_MODE_READ_BACKUP; p += 11; }
+        else if (strncasecmp(p, "download", 8) == 0)     { mode = FLASH_MODE_DOWNLOAD;    p += 8; }
+        else if (strncasecmp(p, "ident", 5) == 0)        { mode = FLASH_MODE_IDENT;       p += 5; }
+        else if (strncasecmp(p, "dryrun", 6) == 0)       { mode = FLASH_MODE_DRY_RUN;     p += 6; }
+        else if (strncasecmp(p, "verify", 6) == 0)       { mode = FLASH_MODE_DRY_RUN;     p += 6; }
+        else if (strncasecmp(p, "patch", 5) == 0)        { mode = FLASH_MODE_PATCH;       p += 5; }
+        else if (strncasecmp(p, "program", 7) == 0)      { mode = FLASH_MODE_PROGRAM;     p += 7; }
+        else if (strncasecmp(p, "flash", 5) == 0)        { mode = FLASH_MODE_PROGRAM;     p += 5; }
+        else { out.println("usage: flasher run download|backup|ident|verify|patch|flash <n>"); return; }
         while (*p == ' ') p++;
         uint32_t idx = 0;
-        if (!flasherParseU32(p, idx)) { out.println("usage: flasher run backup|dryrun|program <n>"); return; }
+        if (!flasherParseU32(p, idx)) { out.println("usage: flasher run download|backup|ident|verify|patch|flash <n>"); return; }
         if (!eng.isRunning() && pm.count() == 0U) pm.scan();
         String err;
         if (!eng.start(mode, idx, err)) { out.printf("[FLASHER] start failed: %s\n", err.c_str()); return; }
@@ -1209,11 +1571,13 @@ void flasherCliCommand(const char* args, Print& out) {
                    static_cast<unsigned>(pm.skippedCount() + pm.skippedOverflow()), static_cast<unsigned long>(dt));
         for (size_t i = 0; i < pm.count(); i++) {
             const FlashManifest* p = pm.get(i);
-            out.printf("  [%u] %s  (%s, %s v%s) dir=%s tx=0x%03lX rx=0x%03lX app=%lu@0x%06lX%s\n",
+            out.printf("  [%u] %s  (%s, %s v%s) dir=%s tx=0x%03lX rx=0x%03lX flash=%luB segs=%u%s%s\n",
                        static_cast<unsigned>(i), p->title, p->id, p->module, p->version, p->dirName,
                        static_cast<unsigned long>(p->transport.txId), static_cast<unsigned long>(p->transport.rxId),
-                       static_cast<unsigned long>(p->app.size), static_cast<unsigned long>(p->app.addr),
-                       p->hasLoader ? " +loader" : "");
+                       static_cast<unsigned long>(flasherManifestFlashBytes(*p)),
+                       static_cast<unsigned>(p->segCount),
+                       p->hasLoader ? " +loader" : "",
+                       p->previewOnly ? " [PREVIEW]" : "");
         }
         for (size_t i = 0; i < pm.skippedCount(); i++) {
             const FlashSkippedPkg* s = pm.getSkipped(i);
@@ -1238,10 +1602,18 @@ void flasherCliCommand(const char* args, Print& out) {
         const bool ok = pm.loadPackage(idx, err);
         const uint32_t dt = millis() - t0;
         if (ok) {
-            log.log("PASS loader=%lu app=%lu bytes in %lu ms", static_cast<unsigned long>(pm.loaderLen()),
-                    static_cast<unsigned long>(pm.appLen()), static_cast<unsigned long>(dt));
-            out.printf("[FLASHER] PASS '%s' loader=%lu app=%lu bytes (%lu ms) - buffers released\n", p->id,
-                       static_cast<unsigned long>(pm.loaderLen()), static_cast<unsigned long>(pm.appLen()),
+            const uint32_t payloadBytes = (p->segCount > 0U)
+                                              ? (flasherManifestFlashBytes(*p) - (p->hasLoader ? p->loader.size : 0UL))
+                                              : static_cast<uint32_t>(pm.appLen());
+            log.log("PASS loader=%lu payload=%lu segs=%u bytes in %lu ms",
+                    static_cast<unsigned long>(pm.loaderLen()),
+                    static_cast<unsigned long>(payloadBytes),
+                    static_cast<unsigned>(p->segCount),
+                    static_cast<unsigned long>(dt));
+            out.printf("[FLASHER] PASS '%s' loader=%lu payload=%lu segs=%u (%lu ms) - buffers released\n", p->id,
+                       static_cast<unsigned long>(pm.loaderLen()),
+                       static_cast<unsigned long>(payloadBytes),
+                       static_cast<unsigned>(p->segCount),
                        static_cast<unsigned long>(dt));
         } else {
             log.log("FAIL %s", err.c_str());

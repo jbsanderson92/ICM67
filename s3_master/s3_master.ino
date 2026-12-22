@@ -1,6 +1,12 @@
 #include <Arduino.h>
 #include <Preferences.h>
 #include <SPI.h>
+#include <driver/gpio.h>
+#include <driver/uart.h>
+#include <esp_attr.h>
+#include <esp_heap_caps.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include <math.h>
 #include <string.h>
 
@@ -10,6 +16,7 @@
 #include "shared_state.h"
 #include "psram_ring.h"
 #include "sd_logger.h"
+#include "can_log_filter.h"
 #include "usb_slcan_cli.h"
 #include "display_hw.h"
 #include "touch_nav.h"
@@ -20,11 +27,74 @@
 #include "dash_can_ctrl.h"
 #include "tech2_mode.h"
 #include "flasher/flasher_transport.h"
+#include "saab_diag/saab_diag_engine.h"
 #include "boot_handoff.h"
 #include "games/game_boot.h"
 #include "../icm2_virtual_eeprom.h"
 #include "sas_card_helper.h"
+#include "sec_vault.h"
 #include "icm2_coexist.h"
+#include "acc_auto_mgr.h"
+#include "saab_diag/saab_diag_standalone.h"
+#include "led_enable_app.h"
+#include "tcm_mod/tcm_mod_standalone.h"
+
+// =============================================================================
+// Honest P-Bus / I-Bus link states (replaces the static "P OK" / "I OK" desk badges).
+// Fed by whichever task owns the C6 UART (normal core-0 task, SD FLASHER or SAAB DIAG shell).
+// =============================================================================
+namespace {
+struct IcmBusLinkTrack {
+    volatile uint8_t  state       = ICM_LINK_ST_NO_C6;
+    volatile uint32_t lastHbMs    = 0U;
+    volatile uint8_t  statusFlags = 0U;
+    volatile uint8_t  linkFlags   = 0U;
+    volatile uint8_t  tec         = 0U;
+    volatile bool     seen        = false;
+};
+IcmBusLinkTrack s_linkP{};   // C6_1 (P-Bus / HPD)
+IcmBusLinkTrack s_linkI{};   // C6_2 (I-Bus / RTC)
+volatile bool   s_busDiagPollReq = false;
+
+void linkRecompute(IcmBusLinkTrack& t, bool c6Online) {
+    t.state = icm_compute_bus_link_state(c6Online && t.seen, t.statusFlags, t.linkFlags, t.tec);
+}
+} // namespace
+
+void icmS3LinkOnHeartbeat(uint8_t srcNode, const IcmHeartbeatPayload& hb, uint8_t payloadLen, uint32_t nowMs) {
+    IcmBusLinkTrack* t = (srcNode == ICM_NODE_C6_PBUS_HPD) ? &s_linkP
+                       : (srcNode == ICM_NODE_C6_IBUS_RTC) ? &s_linkI : nullptr;
+    if (!t) return;
+    t->seen        = true;
+    t->lastHbMs    = (nowMs != 0U) ? nowMs : 1U;
+    t->statusFlags = hb.status_flags;
+    // link_flags is the appended last byte: legacy 25-byte heartbeats report "not valid"
+    t->linkFlags   = (payloadLen >= sizeof(IcmHeartbeatPayload)) ? hb.link_flags : 0U;
+    t->tec         = hb.twai_tx_err;
+    linkRecompute(*t, true);
+}
+
+void icmS3LinkService(uint32_t nowMs, bool c1Online, bool c2Online) {
+    const bool pFresh = s_linkP.seen && (icm_elapsed_ms(nowMs, s_linkP.lastHbMs) <= VehicleStateSnapshot::ICM_NODE_LINK_TIMEOUT_MS);
+    const bool iFresh = s_linkI.seen && (icm_elapsed_ms(nowMs, s_linkI.lastHbMs) <= VehicleStateSnapshot::ICM_NODE_LINK_TIMEOUT_MS);
+    linkRecompute(s_linkP, c1Online && pFresh);
+    linkRecompute(s_linkI, c2Online && iFresh);
+}
+
+uint8_t icmS3BusLinkState(uint8_t busId) {
+    return (busId == ICM_BUS_PBUS) ? s_linkP.state : s_linkI.state;
+}
+
+void icmS3RequestBusDiagPoll() {
+    s_busDiagPollReq = true;
+}
+
+// Consumed by the UART owner task: true once per UI request.
+bool icmS3TakeBusDiagPollRequest() {
+    const bool r = s_busDiagPollReq;
+    s_busDiagPollReq = false;
+    return r;
+}
 
 namespace {
 
@@ -47,6 +117,42 @@ uint8_t              g_coexistTeeHead = 0U;
 uint8_t              g_coexistTeeTail = 0U;
 uint8_t              g_coexistTeeCnt  = 0U;
 
+// ---- Role-based S3 Icm2Emulator TX gating (identical in normal, Tech 2 and FLASHER sessions) ----
+// OFF / ON - Passive with a factory ICM2 still fitted: the S3 emulator must emit ZERO frames on
+// 0x647/0x547 (diag responses), 0x627 (VNMF), 0x310 and 0x100 so Tech 2 talks to the real ICM2.
+bool s3Icm2PassiveMode() { return g_s3DebugMode == ICM_DBG_ON_PASSIVE; }
+bool s3Icm2FullClone()   { return g_s3DebugMode == ICM_DBG_OFF || g_s3DebugMode == ICM_DBG_ON_FAKE; }
+
+void saveS3BusCfgNvs() {
+    Preferences p;
+    if (p.begin("icm2_s3bus", false)) {
+        p.putUChar("dbg", g_s3DebugMode);
+        p.putUChar("txf", g_s3BusTxFlags);
+        p.end();
+    }
+}
+
+// Tech 2 / standalone boots never run the ICM2 UI, so they only inherit an active UI bus mode across
+// an intentional software reset; every cold boot defaults strictly to PASSIVE (zero ICM2 TX).
+void loadS3BusCfgNvs() {
+    g_s3DebugMode  = ICM_DBG_ON_PASSIVE;
+    g_s3BusTxFlags = 0x00U;
+    if (esp_reset_reason() == ESP_RST_SW) {
+        Preferences p;
+        if (p.begin("icm2_s3bus", true)) {
+            if (p.isKey("dbg")) {
+                const uint8_t dbg = p.getUChar("dbg", ICM_DBG_ON_PASSIVE);
+                g_s3DebugMode  = (dbg <= ICM_DBG_MODE_MAX) ? dbg : static_cast<uint8_t>(ICM_DBG_ON_PASSIVE);
+                g_s3BusTxFlags = static_cast<uint8_t>(p.getUChar("txf", icm_default_bustx_for_debug(g_s3DebugMode)) & 0x7FU);
+            }
+            p.end();
+        }
+    } else {
+        saveS3BusCfgNvs();
+    }
+    g_icm2.responderEnabled = !s3Icm2PassiveMode() && ((g_s3BusTxFlags & ICM_BUSTX_VIRTUAL_OBUS) != 0U);
+}
+
 void updateParkedTelemetryTrack(VehicleStateSnapshot& snap, uint16_t speedKph10, uint32_t nowMs) {
     const uint32_t stamp = (nowMs == 0U) ? 1U : nowMs;
     snap.lastTelemMs = stamp;
@@ -63,6 +169,36 @@ bool                 g_inTech2Mode = false;
 VehicleStateSnapshot g_core0Snap;
 SidRenderer          g_sidRenderer;
 
+// GMLAN pairing completeness: forward S3 Icm2Emulator $27/$3B/$AE results to C6_2 (which owns the
+// runtime 0x040 -> 0x045 infotainment handshake) and raise the Tech 2 "MARRIED!" / "UNMARRIED!" toast.
+void drainIcm2PairingEvents() {
+    const uint8_t ev = g_icm2.takePairingEvents();
+    if (ev == 0U) return;
+    IcmRouter* router = g_activeIcm2Router ? g_activeIcm2Router : &g_router;
+    auto sendSync = [&](IcmMarriageSyncAction act) {
+        IcmMarriageSyncPayload ms{};
+        ms.action  = static_cast<uint8_t>(act);
+        ms.married = g_icm2.isMarried() ? 1U : 0U;
+        ms.code_a  = g_icm2.eep.pairingWord;
+        ms.code_b  = g_icm2.eep.pairingWord2;
+        memcpy(ms.vin, g_icm2.eep.vin, 17);
+        ms.vin[17] = '\0';
+        router->send(ICM_NODE_C6_IBUS_RTC, ICM_MSG_MARRIAGE_SYNC, ICM_FLAG_HIGH_PRIO, &ms, sizeof(ms));
+    };
+    if ((ev & Icm2Emulator::PAIR_EVT_VIN_SET) != 0U && sasIsValidVin17(g_icm2.eep.vin)) {
+        sendSync(ICM_MAR_ACT_SET_VIN);
+    }
+    if ((ev & Icm2Emulator::PAIR_EVT_DIVORCED) != 0U) {
+        sendSync(ICM_MAR_ACT_VIRGINIZE);   // C6_2 answers 0x040 with the virgin 0x045 reply again
+        if (g_inTech2Mode) tech2ShowToast("UNMARRIED!", "ICM2 PAIRING REMOVED (SD + NVS)", 4000UL);
+    } else if ((ev & (Icm2Emulator::PAIR_EVT_ARM_LEARN | Icm2Emulator::PAIR_EVT_MARRIED)) != 0U) {
+        sendSync(ICM_MAR_ACT_ARM_LEARN);   // 15 s window: C6_2 latches the CIM's next 0x040 code
+    }
+    if ((ev & Icm2Emulator::PAIR_EVT_MARRIED) != 0U && g_inTech2Mode) {
+        tech2ShowToast("MARRIED!", "ICM2 PAIRING SAVED (SD + NVS)", 4000UL);
+    }
+}
+
 // GoCAN scan/clear tracking (Core 0)
 bool                 g_waitDiagP         = false;
 bool                 g_waitDiagI         = false;
@@ -70,7 +206,7 @@ uint32_t             g_diagStartMs       = 0;
 uint8_t              g_diagActiveCmd     = 0;
 uint32_t             g_logStartUartDrops = 0;
 bool                 g_core0WasCarAwake  = false;
-IcmCanLogBatchPayload s_uartBatchTmp{};
+EXT_RAM_BSS_ATTR IcmCanLogBatchPayload s_uartBatchTmp;
 SdLoggerStats         s_uartSdStatsTmp{};
 
 // Direct P-Bus / I-Bus RPM trackers so live RPM is never clobbered by stale zeros
@@ -187,6 +323,56 @@ uint32_t g_prevC2HbRxFrames   = 0;
 uint32_t g_prevC1HbRxFrames   = 0;
 uint32_t g_prevC2UptimeMs     = 0;
 uint32_t g_prevC1UptimeMs     = 0;
+bool     g_sysSleeping        = false;
+volatile bool g_uartQuiescingForReboot = false;
+
+void sendS3Uart1WakeResync(uint32_t nowMs, uint8_t streamMask) {
+    g_c6Port.sendSyncDelimiter();
+    IcmSysSleepPayload wake{};
+    wake.action      = ICM_SYS_WAKE;
+    wake.wake_source = ICM_BUS_NONE;
+    wake.flags       = 0U;
+    g_router.send(ICM_NODE_BROADCAST, ICM_MSG_SYS_SLEEP, ICM_FLAG_HIGH_PRIO, &wake, sizeof(wake));
+    IcmHeartbeatPayload hb{};
+    hb.uptime_ms    = nowMs;
+    hb.status_flags = static_cast<uint8_t>((g_core0Snap.sdReady ? static_cast<uint8_t>(ICM_HB_FLG_BUS_OK) : 0x00U) |
+                                           static_cast<uint8_t>(ICM_HB_FLG_PEER_OK) |
+                                           streamMask);
+    hb.uart_drops   = g_router.uartDrops() + g_router.seqDrops();
+    hb.crc_errors   = static_cast<uint16_t>(g_router.crcErrors() > 0xFFFFU ? 0xFFFFU : g_router.crcErrors());
+    g_router.send(ICM_NODE_BROADCAST, ICM_MSG_HEARTBEAT, ICM_FLAG_HIGH_PRIO, &hb, sizeof(hb));
+    g_router.serviceTx();
+}
+
+void prepareUart1ForAppRestartImpl() {
+    setUsbPassthroughMode(PT_OFF);
+    g_waitDiagP = false;
+    g_waitDiagI = false;
+    g_uartQuiescingForReboot = true;
+    if (g_taskHandleUart != nullptr) {
+        vTaskDelay(pdMS_TO_TICKS(15));
+    }
+    if (uart_is_driver_installed(UART_NUM_1)) {
+        sendS3Uart1WakeResync(millis(), 0U);
+        g_router.serviceTx();
+        g_c6Port.sendSyncDelimiter();
+        (void)uart_wait_tx_done(UART_NUM_1, pdMS_TO_TICKS(80));
+        delay(30);
+    }
+}
+
+void wakeS3CobsLinkIfSleeping(uint32_t nowMs) {
+    if (!g_sysSleeping) return;
+    g_sysSleeping           = false;
+    g_core0Snap.sysSleeping = false;
+    g_core0Snap.c2LastRxMs  = nowMs;
+    g_core0Snap.c1LastRxMs  = nowMs;
+    IcmSysSleepPayload sp{};
+    sp.action      = ICM_SYS_WAKE;
+    sp.wake_source = ICM_BUS_NONE;
+    sp.flags       = 0U;
+    g_router.send(ICM_NODE_BROADCAST, ICM_MSG_SYS_SLEEP, ICM_FLAG_HIGH_PRIO, &sp, sizeof(sp));
+}
 
 // Speed plausibility filter state (feeds st.speedMph -> SID Speed Warn, trip, MPG)
 uint16_t g_spdAcceptedKph10   = 0;
@@ -485,7 +671,7 @@ void finalizeVirginProvision(const char vin17[17], bool cameFromCim) {
     bool found = false;
     {
         Spi2Guard guard(true);
-        found = SaabOfflineSas::lookupVin(g_autoProv.vin, immo4, info4, 0U, SAS_SHARD_DIR);
+        found = secVaultLookupVinPins(g_autoProv.vin, immo4, info4);
         if (cameFromCim) {
             // Cache live vehicle VIN into virtual EEPROM while preserving virgin marriage state (0)
             memcpy(g_icm2.eep.vin, g_autoProv.vin, 17);
@@ -547,6 +733,11 @@ void onAutoProvCan645(const uint8_t d[8], uint8_t dlc) {
 
 void tickVirginAutoProvision(uint32_t nowMs, bool flashSafe) {
     if (!g_autoProv.active || flashSafe) return;
+    // Diagnostic-safe PASSIVE mode: NEVER transmit 0x245 $1A 90 on the vehicle bus at boot; resolve offline from /SAS_SD
+    if (s3Icm2PassiveMode()) {
+        finalizeVirginProvision(g_autoProv.fallback, false);
+        return;
+    }
     if (!g_core0Snap.c2LinkOk) {
         if ((nowMs - g_autoProv.bootMs) >= 2500UL) {
             finalizeVirginProvision(g_autoProv.fallback, false);
@@ -593,17 +784,21 @@ void pushCanRecord(uint8_t busId, const CanLogRecord& rec) {
             }
         }
         g_sidRenderer.onCanRecord(rec, nowMs);
+        canLogFilterTapLiveFrame(rec);
         usbSlcanOnCanRecord(rec);
         flasherOnCanRecord(rec);   // SD flasher ISO-TP RX (no-op unless a session is active)
+        saabDiagOnCanRecord(rec);  // Native SAAB DIAG ISO-TP/UUDT RX + I-Bus external activity tracker
 
         if (busId == ICM_BUS_IBUS && (rec.flags & ICM_CAN_FLAG_SELF_TX) == 0U &&
             !isFlashSafeActive()) {
-            if (rec.can_id == 0x247U || rec.can_id == 0x101U) {
+            accAutoOnCanFrame(busId, rec.can_id, rec.dlc, rec.data, millis());
+            if ((rec.can_id == 0x247U || rec.can_id == 0x101U) && icm2S3ResponderActive()) {
                 const bool wasMar = g_icm2.isMarried();
                 {
                     Spi2Guard guard(true);
                     g_icm2.onCanRx(rec.can_id, rec.dlc, rec.data);
                 }
+                drainIcm2PairingEvents();
                 syncSnapFromIcm2(g_core0Snap);
                 if (g_icm2.isMarried() != wasMar) {
                     IcmMarriageSyncPayload ms{};
@@ -614,7 +809,7 @@ void pushCanRecord(uint8_t busId, const CanLogRecord& rec) {
                     memcpy(ms.vin, g_core0Snap.vin, 18);
                     g_router.send(ICM_NODE_BROADCAST, ICM_MSG_MARRIAGE_SYNC, ICM_FLAG_HIGH_PRIO, &ms, sizeof(ms));
                 }
-            } else if (rec.can_id == 0x645U && !flasherBusSessionActive()) {
+            } else if (rec.can_id == 0x645U && !flasherBusSessionActive() && !saabDiagBusSessionActive() && !s3Icm2PassiveMode()) {
                 onAutoProvCan645(rec.data, rec.dlc);
             }
         }
@@ -640,12 +835,50 @@ void onLocalPacket(const IcmPacketHeader& hdr, const uint8_t* payload, void* ctx
         }
     }
 
+    if (hdr.msg_type != ICM_MSG_SYS_SLEEP && g_sysSleeping) {
+        wakeS3CobsLinkIfSleeping(nowMs);
+    }
+
     switch (hdr.msg_type) {
+        case ICM_MSG_SYS_SLEEP:
+            if (hdr.payload_len == sizeof(IcmSysSleepPayload)) {
+                IcmSysSleepPayload sp{};
+                memcpy(&sp, payload, sizeof(sp));
+                if (sp.action == ICM_SYS_ENTER_SLEEP) {
+                    if (isFlashSafeActive() || flasherBusSessionActive() || saabDiagBusSessionActive() || isUsbCanStreamActive()) {
+                        // Active diagnostic/passthrough session on S3: keep C6 bridge awake
+                        IcmSysSleepPayload wakeReply{ ICM_SYS_WAKE, ICM_BUS_NONE, 0U };
+                        g_router.send(ICM_NODE_BROADCAST, ICM_MSG_SYS_SLEEP, ICM_FLAG_HIGH_PRIO, &wakeReply, sizeof(wakeReply));
+                    } else {
+                        g_sysSleeping           = true;
+                        g_core0Snap.sysSleeping = true;
+                        g_core0Snap.ibusOk      = false;
+                        g_core0Snap.pbusOk      = false;
+                        g_core0Snap.rpm         = 0U;
+                        g_core0Snap.speedKph10  = 0U;
+                        g_core0Snap.speedMph    = 0.0f;
+                        if (g_core0WasCarAwake) {
+                            g_core0WasCarAwake = false;
+                            saveTripStateNvs(g_core0Snap, g_sidRenderer, nowMs);
+                        }
+                        requestSdSleepClose();
+                        writeSnapshot(g_core0Snap);
+                    }
+                } else if (sp.action == ICM_SYS_WAKE) {
+                    g_sysSleeping           = false;
+                    g_core0Snap.sysSleeping = false;
+                    g_core0Snap.c2LastRxMs  = nowMs;
+                    g_core0Snap.c1LastRxMs  = nowMs;
+                }
+            }
+            break;
+
         case ICM_MSG_HEARTBEAT:
             if (hdr.payload_len >= 5U) {
                 IcmHeartbeatPayload hb{};
                 const size_t copyLen = min<size_t>(hdr.payload_len, sizeof(hb));
                 memcpy(&hb, payload, copyLen);
+                icmS3LinkOnHeartbeat(hdr.src_node, hb, hdr.payload_len, nowMs);
                 const bool busOffNow = (hb.status_flags & ICM_HB_FLG_BUS_OFF) != 0U;
                 if (hdr.src_node == ICM_NODE_C6_IBUS_RTC) {
                     if (!g_c2BaselineSet || hb.uptime_ms < 3000UL || !g_crcArmed) {
@@ -742,12 +975,14 @@ void onLocalPacket(const IcmPacketHeader& hdr, const uint8_t* payload, void* ctx
                 IcmCanTxAckPayload ack{};
                 memcpy(&ack, payload, sizeof(ack));
                 flasherOnCanTxAck(ack);
+                saabDiagOnCanTxAck(ack);
                 dashCanCtrlOnTxAck(ack);
             }
             break;
 
         case ICM_MSG_CAN_BITRATE:
             flasherOnBitrateReply(payload, hdr.payload_len);
+            saabDiagOnBitrateReply(payload, hdr.payload_len);
             break;
 
         case ICM_MSG_PING_RESP:
@@ -856,6 +1091,8 @@ void onLocalPacket(const IcmPacketHeader& hdr, const uint8_t* payload, void* ctx
                 g_core0Snap.rtcSec   = (r.rtc_stat >= 1U) ? static_cast<int8_t>(r.second) : -1;
                 g_core0Snap.rtcStat  = r.rtc_stat;
                 updateSdRtcStamp(r.year, r.month, r.day, g_core0Snap.rtcHour, g_core0Snap.rtcMin, g_core0Snap.rtcSec);
+                // POSIX clock -> FatFS get_fattime(): valid create/modify dates on every SD write
+                icmClockApplyRtc(r.year, r.month, r.day, r.hour, r.minute, r.second, r.rtc_stat);
             }
             break;
 
@@ -1039,6 +1276,7 @@ void onLocalPacket(const IcmPacketHeader& hdr, const uint8_t* payload, void* ctx
                 IcmVinPayload v{};
                 memcpy(&v, payload, sizeof(v));
                 memcpy(g_core0Snap.vin, v.vin, 18U);
+                saabDiagOnBroadcastVin(v.vin);
             }
             break;
 
@@ -1161,11 +1399,6 @@ void drainUiCommands() {
             case UI_CMD_DASH_BTN:
                 if (cmd.data.dashBtn.button_id == ICM_BTN_CLEAR) {
                     g_sidRenderer.onClearPressed(millis());
-                } else if (cmd.data.dashBtn.button_id == ICM_BTN_ESP_OFF &&
-                           (cmd.data.dashBtn.action == ICM_BTN_ACT_PRESS ||
-                            cmd.data.dashBtn.action == ICM_BTN_ACT_MOMENTARY_PULSE) &&
-                           !isFlashSafeActive() && !flasherBusSessionActive()) {
-                    g_icm2.pressEspButton();
                 }
                 g_router.send(ICM_NODE_C6_IBUS_RTC, ICM_MSG_ICM2_BUTTON, ICM_FLAG_HIGH_PRIO,
                               &cmd.data.dashBtn, sizeof(cmd.data.dashBtn));
@@ -1174,18 +1407,34 @@ void drainUiCommands() {
             case UI_CMD_CUSTOM_310: {
                 g_core0Snap.unitCfg      = cmd.data.custom310.unit_cfg;
                 g_core0Snap.doorLockMask = cmd.data.custom310.door_lock_mask;
-                if (!isFlashSafeActive() && !flasherBusSessionActive()) {
+                const bool hasTempOvr    = (cmd.data.custom310.frame_0x310[7] & 0x80U) != 0U;
+                if (hasTempOvr) {
+                    g_core0Snap.tempUnitF = (cmd.data.custom310.frame_0x310[7] & 0x01U) != 0U;
+                }
+                if (!isFlashSafeActive() && !flasherBusSessionActive() && !saabDiagBusSessionActive()) {
                     const uint8_t mIdx = cmd.data.custom310.frame_0x310[1];
                     const Icm2Market mkt = (mIdx == 0U) ? Icm2Market::EU_METRIC
                                          : (mIdx == 1U) ? Icm2Market::UK_MIXED
                                                         : Icm2Market::US_2006;
                     const uint8_t accMode = cmd.data.custom310.frame_0x310[2] & 0x03U;
-                    Spi2Guard guard(true);
-                    g_icm2.setMarketAndAcc(mkt, g_vehicleCfg.accFan, g_vehicleCfg.accTempNibble,
-                                           accMode, g_vehicleCfg.accAirDist);
+                    {
+                        Spi2Guard guard(true);
+                        if (hasTempOvr) {
+                            g_icm2.setGlobalTempUnitF(g_core0Snap.tempUnitF, false);
+                        }
+                        g_icm2.setMarketAndAcc(mkt, g_vehicleCfg.accFan, g_vehicleCfg.accTempNibble,
+                                               accMode, g_vehicleCfg.accAirDist, false);
+                    }
+                    // When Bus Mode is ACTIVE, transmit normal-mode 0x310 with the updated °F / °C unit bits
+                    // so the physical 12758248CA ACC LCD syncs immediately; remain 100% silent in PASSIVE.
+                    if (!s3Icm2PassiveMode()) {
+                        (void)accNormalIbusTxCb(0x310U, 8U, g_icm2.tx310);
+                    }
                 }
-                g_router.send(ICM_NODE_C6_IBUS_RTC, ICM_MSG_ICM2_CUSTOM_310, ICM_FLAG_HIGH_PRIO,
-                              &cmd.data.custom310, sizeof(cmd.data.custom310));
+                if (!s3Icm2PassiveMode()) {
+                    g_router.send(ICM_NODE_C6_IBUS_RTC, ICM_MSG_ICM2_CUSTOM_310, ICM_FLAG_HIGH_PRIO,
+                                  &cmd.data.custom310, sizeof(cmd.data.custom310));
+                }
                 break;
             }
 
@@ -1271,40 +1520,86 @@ void drainUiCommands() {
                     g_sidRenderer.setSpeedWarnEnabled(sa.speedWarnEnabled != 0U);
                 } else if (sa.action == SID_ACT_TOGGLE_SPEED_WARN) {
                     g_sidRenderer.toggleSpeedWarnEnabled();
+                } else if (sa.action == SID_ACT_WAKE) {
+                    g_sidRenderer.onWakeRequest(millis());
                 } else if (sa.action == SID_ACT_SYNC_PREFS) {
+                    const bool useTempF   = (sa.tempUnitF != 0U);
+                    g_core0Snap.tempUnitF = useTempF;
+                    g_icm2.setGlobalTempUnitF(useTempF, false);
                     g_sidRenderer.syncUiPrefs(sa.audioSrc, sa.clock24h != 0U,
-                                              sa.nightPanel != 0U, sa.manualBrt, sa.unitModeIdx);
+                                              sa.nightPanel != 0U, sa.manualBrt, sa.unitModeIdx,
+                                              sa.sidTransMode != 0U, useTempF);
                 } else if (sa.action == SID_ACT_SET_OVERTEMP) {
-                    g_sidRenderer.setOverTempAlert((sa.overTempFlags & 0x01U) != 0U,
-                                                   (sa.overTempFlags & 0x02U) != 0U,
-                                                   sa.coolantF, sa.iatF);
+                    g_sidRenderer.setVehicleAlertFlags(sa.overTempFlags, sa.coolantF, sa.iatF, sa.atfF);
                 }
                 break;
             }
 
-            case UI_CMD_SPECIAL_CFG:
-                g_s3DebugMode  = cmd.data.specialCfg.debug_mode;
-                g_s3BusTxFlags = cmd.data.specialCfg.bus_tx_flags;
-                g_router.send(ICM_NODE_BROADCAST, ICM_MSG_SPECIAL_CFG, ICM_FLAG_HIGH_PRIO,
-                              &cmd.data.specialCfg, sizeof(cmd.data.specialCfg));
-                break;
-
-            case UI_CMD_CRANK:
-                if (g_core0Snap.c2LinkOk && g_core0Snap.c1LinkOk &&
-                    (!flasherBusSessionActive() || cmd.data.crankCmd.action == ICM_CRANK_STOP)) {
-                    g_router.send(ICM_NODE_C6_PBUS_HPD, ICM_MSG_CRANK_CMD, ICM_FLAG_HIGH_PRIO,
-                                  &cmd.data.crankCmd, sizeof(cmd.data.crankCmd));
+            case UI_CMD_SPECIAL_CFG: {
+                const uint8_t newDbg = cmd.data.specialCfg.debug_mode;
+                const uint8_t newTxf = static_cast<uint8_t>(cmd.data.specialCfg.bus_tx_flags & 0x7FU);
+                const bool changed   = (newDbg != g_s3DebugMode) || (newTxf != g_s3BusTxFlags);
+                g_s3DebugMode  = newDbg;
+                g_s3BusTxFlags = newTxf;
+                g_icm2.responderEnabled = !s3Icm2PassiveMode() && ((g_s3BusTxFlags & ICM_BUSTX_VIRTUAL_OBUS) != 0U);
+                if (changed) saveS3BusCfgNvs();   // Tech 2 / FLASHER soft-reboots reuse the live session role gating
+                if (!g_sysSleeping || changed) {
+                    wakeS3CobsLinkIfSleeping(millis());
+                    g_router.send(ICM_NODE_BROADCAST, ICM_MSG_SPECIAL_CFG, ICM_FLAG_HIGH_PRIO,
+                                  &cmd.data.specialCfg, sizeof(cmd.data.specialCfg));
                 }
                 break;
+            }
+
+            case UI_CMD_CRANK: {
+                const uint32_t nowMs = millis();
+                if (cmd.data.crankCmd.action == ICM_CRANK_STOP) {
+                    if (g_core0Snap.c2LinkOk || g_core0Snap.c1LinkOk) {
+                        g_router.send(ICM_NODE_C6_PBUS_HPD, ICM_MSG_CRANK_CMD, ICM_FLAG_HIGH_PRIO,
+                                      &cmd.data.crankCmd, sizeof(cmd.data.crankCmd));
+                    }
+                    break;
+                }
+                const bool linksOk       = g_core0Snap.c2LinkOk && g_core0Snap.c1LinkOk &&
+                                           g_core0Snap.pbusOk && g_core0Snap.ibusOk;
+                const bool busIdle       = !isFlashSafeActive() && !flasherBusSessionActive() && !saabDiagBusSessionActive();
+                const bool keyOn         = (g_core0Snap.powerMode >= ICM_PWR_IGN_ON) ||
+                                           ((g_core0Snap.powerFlags & ICM_PWR_FLG_IGN_ON) != 0U) ||
+                                           ((g_core0Snap.statusBits & ICM_TEL_IGN_ON) != 0U);
+                const bool speedZeroHeld = (g_core0Snap.speedKph10 == 0U) && (g_core0Snap.zeroSpeedSinceMs != 0U) &&
+                                           (icm_elapsed_ms(nowMs, g_core0Snap.zeroSpeedSinceMs) >= 500UL);
+                const bool gearParked    = (!g_core0Snap.reverseActive) &&
+                                           (g_core0Snap.gearPrndm == 0U || g_core0Snap.gearPrndm == 1U || g_core0Snap.gearPrndm == 3U);
+                const bool rpmBelowCut   = (g_core0Snap.rpm < PUSH_START_RPM_CUTOFF);
+                if (linksOk && busIdle && keyOn && speedZeroHeld && gearParked && rpmBelowCut) {
+                    wakeS3CobsLinkIfSleeping(nowMs);
+                    g_router.send(ICM_NODE_C6_PBUS_HPD, ICM_MSG_CRANK_CMD, ICM_FLAG_HIGH_PRIO,
+                                  &cmd.data.crankCmd, sizeof(cmd.data.crankCmd));
+                } else if ((g_core0Snap.c2LinkOk || g_core0Snap.c1LinkOk) &&
+                           ((g_core0Snap.crankStatus & ICM_CRANK_ST_ACTIVE) != 0U)) {
+                    IcmCrankCmdPayload stopCmd{ ICM_CRANK_STOP, cmd.data.crankCmd.hold_seq, 0U };
+                    g_router.send(ICM_NODE_C6_PBUS_HPD, ICM_MSG_CRANK_CMD, ICM_FLAG_HIGH_PRIO,
+                                  &stopCmd, sizeof(stopCmd));
+                }
+                break;
+            }
 
             case UI_CMD_DIAG_CMD: {
-                if (flasherBusSessionActive()) {   // SD flasher owns the bus: no GoCAN scan/clear
+                if (flasherBusSessionActive() || saabDiagBusSessionActive()) {   // SD flasher or SAAB DIAG owns the bus
                     g_core0Snap.dtcScanRunning  = false;
                     g_core0Snap.dtcClearRunning = false;
                     g_core0Snap.dtcLastOpResult = 2U;
                     break;
                 }
+                if (cmd.data.diagCmd.cmd == ICM_DIAG_CLEAR_ALL && g_core0Snap.rpm != 0U) {
+                    g_core0Snap.dtcScanRunning  = false;
+                    g_core0Snap.dtcClearRunning = false;
+                    g_core0Snap.dtcOpEndMs      = 0U;
+                    g_core0Snap.dtcLastOpResult = 1U;
+                    break;
+                }
                 const uint32_t nowMs = millis();
+                wakeS3CobsLinkIfSleeping(nowMs);
                 g_diagActiveCmd = cmd.data.diagCmd.cmd;
                 g_diagStartMs   = nowMs;
                 g_core0Snap.dtcOpEndMs      = nowMs + 8000UL;
@@ -1346,7 +1641,11 @@ void drainUiCommands() {
 
             case UI_CMD_PASSTHROUGH_SET: {
                 const UsbPassthroughMode pt = static_cast<UsbPassthroughMode>(cmd.data.u8Val);
-                if (pt != PT_OFF && flasherBusSessionActive()) break;   // never share the bus with the SD flasher
+                if (pt != PT_OFF && (flasherBusSessionActive() || saabDiagBusSessionActive())) break;   // never share the bus
+                const uint32_t nowMs = millis();
+                if (pt != PT_OFF) {
+                    wakeS3CobsLinkIfSleeping(nowMs);
+                }
                 setUsbPassthroughMode(pt);
                 if (pt != PT_OFF) {
                     // Flash-Safe Mode: stop SD logging, stop cranking, stop windows & pause SID-HPD stream
@@ -1360,12 +1659,19 @@ void drainUiCommands() {
                         g_router.send(ICM_NODE_C6_PBUS_HPD, ICM_MSG_CRANK_CMD, ICM_FLAG_HIGH_PRIO,
                                       &stopCmd, sizeof(stopCmd));
                     }
-                    dashCanCtrlSetStartHold(g_router, g_core0Snap, false, millis());
+                    dashCanCtrlSetStartHold(g_router, g_core0Snap, false, nowMs);
                     setSdLoggingMode(LOG_OFF);
                     g_sidRenderer.setPaused(true);
                 } else {
                     g_sidRenderer.setPaused(false);
-                    g_sidRenderer.forceImmediateRefresh(g_core0Snap, &g_router, millis());
+                    const bool carActuallyAwake = (g_core0Snap.powerMode != ICM_PWR_SLEEP_OFF) ||
+                                                  (g_core0Snap.ign060Word != 0U) ||
+                                                  g_core0Snap.ibusOk || g_core0Snap.pbusOk;
+                    if (carActuallyAwake && !g_sysSleeping) {
+                        g_sidRenderer.forceImmediateRefresh(g_core0Snap, &g_router, nowMs);
+                    } else {
+                        g_sidRenderer.restoreAfterStandalone(false, ICM_PWR_SLEEP_OFF, nowMs);
+                    }
                 }
                 break;
             }
@@ -1376,12 +1682,17 @@ void drainUiCommands() {
                     (g_uiBusMode.mode_flags & ICM_UIBUS_OVR_GOCAN_SCR) != 0U,
                     (g_uiBusMode.mode_flags & ICM_UIBUS_OVR_TECH2_MODAL) != 0U,
                     (g_uiBusMode.mode_flags & ICM_UIBUS_OVR_FLASHER_SCR) != 0U);
-                if (getUsbPassthroughMode() != PT_OFF || g_waitDiagP || g_waitDiagI || flasherBusSessionActive()) {
+                if (getUsbPassthroughMode() != PT_OFF || g_waitDiagP || g_waitDiagI ||
+                    flasherBusSessionActive() || saabDiagBusSessionActive()) {
                     g_uiBusMode.mode_flags &= static_cast<uint8_t>(~ICM_UIBUS_POLL_T8_CARD7);
                 }
                 g_uiBusMode.seq++;
-                g_lastBusModeTxMs = millis();
-                if (!isFlashSafeActive()) {
+                const uint32_t nowMs = millis();
+                g_lastBusModeTxMs = nowMs;
+                if ((g_uiBusMode.mode_flags & ICM_UIBUS_SCREEN_AWAKE) != 0U && g_sysSleeping) {
+                    wakeS3CobsLinkIfSleeping(nowMs);
+                }
+                if (!isFlashSafeActive() && !g_sysSleeping) {
                     g_router.send(ICM_NODE_BROADCAST, ICM_MSG_UI_BUS_MODE, ICM_FLAG_HIGH_PRIO,
                                   &g_uiBusMode, sizeof(g_uiBusMode));
                 }
@@ -1389,7 +1700,8 @@ void drainUiCommands() {
             }
 
             case UI_CMD_WINDOW_CTRL:
-                if ((getUsbPassthroughMode() == PT_OFF && !flasherBusSessionActive()) || cmd.data.winCtrl.dir == ICM_WIN_STOP) {
+                if ((getUsbPassthroughMode() == PT_OFF && !flasherBusSessionActive() && !saabDiagBusSessionActive()) ||
+                    cmd.data.winCtrl.dir == ICM_WIN_STOP) {
                     g_router.send(ICM_NODE_C6_IBUS_RTC, ICM_MSG_WINDOW_CTRL, ICM_FLAG_HIGH_PRIO,
                                   &cmd.data.winCtrl, sizeof(cmd.data.winCtrl));
                 }
@@ -1408,20 +1720,30 @@ void drainUiCommands() {
                 break;
 
             case UI_CMD_DASH_START: {
-                const bool hold = (cmd.data.u8Val != 0U) && !isFlashSafeActive() && !flasherBusSessionActive();
+                const bool hold = (cmd.data.u8Val != 0U) && !isFlashSafeActive() &&
+                                  !flasherBusSessionActive() && !saabDiagBusSessionActive();
                 dashCanCtrlSetStartHold(g_router, g_core0Snap, hold, millis());
                 break;
             }
 
             case UI_CMD_TRUNK_RELEASE:
-                if (!isFlashSafeActive() && !flasherBusSessionActive()) {
+                if (!isFlashSafeActive() && !flasherBusSessionActive() && !saabDiagBusSessionActive()) {
                     dashSendTrunkRelease(g_router, g_core0Snap, millis());
                 }
                 break;
 
             case UI_CMD_AUDIO_TICK:
+                if (cmd.data.u8Val == 2U) {
+                    if (g_core0Snap.c2LinkOk && !flasherBusSessionActive() && !saabDiagBusSessionActive() && !isFlashSafeActive()) {
+                        IcmChimePayload ch{};
+                        ch.chime_type     = ICM_CHIME_WARNING_DING;
+                        ch.on_duration_ms = 240U;
+                        g_router.send(ICM_NODE_C6_IBUS_RTC, ICM_MSG_CHIME_EVENT, ICM_FLAG_HIGH_PRIO, &ch, sizeof(ch));
+                    }
+                    break;
+                }
 #if ENABLE_CHIME_SPEAKER
-                if (g_core0Snap.c2LinkOk && !flasherBusSessionActive() && !isFlashSafeActive()) {
+                if (g_core0Snap.c2LinkOk && !flasherBusSessionActive() && !saabDiagBusSessionActive() && !isFlashSafeActive()) {
                     IcmChimePayload ch{};
                     ch.chime_type     = ICM_CHIME_BLINK_CLICK;
                     ch.on_duration_ms = (cmd.data.u8Val != 0U) ? 14U : 8U;
@@ -1440,23 +1762,34 @@ void taskUartRxTx(void* param) {
     uint32_t lastHbMs       = 0;
     uint32_t lastSnapMs     = 0;
     uint32_t lastDiagMs     = 0;
+    uint32_t lastC1ResyncMs = 0;
     uint8_t  prevStreamMask = 0xFFU;
 
     while (true) {
+        if (g_uartQuiescingForReboot) {
+            vTaskDelay(pdMS_TO_TICKS(10));
+            continue;
+        }
         g_router.poll(onLocalPacket, nullptr);
         drainUiCommands();
         const uint32_t nowMs = millis();
 
-        g_sidRenderer.tick(g_core0Snap, &g_router, nowMs);
+        const bool busyFlash = isFlashSafeActive() || flasherBusSessionActive() || saabDiagBusSessionActive();
+        if (g_sysSleeping && (busyFlash || isUsbCanStreamActive())) {
+            wakeS3CobsLinkIfSleeping(nowMs);
+        }
+        if (!g_sysSleeping) {
+            g_sidRenderer.tick(g_core0Snap, &g_router, nowMs);
+        }
         flasherServiceUart(g_router);   // SD flasher CAN/bitrate packets (this task owns g_router)
-        const bool busyFlash = isFlashSafeActive() || flasherBusSessionActive();
+        saabDiagServiceUart(g_router);  // Native SAAB DIAG CAN/HVWU/bitrate packets
         dashCanCtrlTick(g_router, g_core0Snap, busyFlash, nowMs);
         if (!isFlashSafeActive()) {
-            const bool ignActive = flasherBusSessionActive() ||
-                                   (g_core0Snap.powerMode >= ICM_PWR_IGN_ON) ||
-                                   ((g_core0Snap.powerFlags & ICM_PWR_FLG_IGN_ON) != 0U);
+            const bool ignActive = !busyFlash &&
+                                   ((g_core0Snap.powerMode >= ICM_PWR_IGN_ON) ||
+                                    ((g_core0Snap.powerFlags & ICM_PWR_FLG_IGN_ON) != 0U));
             icm2CoexistTick(ignActive, true);
-            if (!busyFlash) {
+            if (!busyFlash && !g_sysSleeping) {
                 tickVirginAutoProvision(nowMs, busyFlash);
             }
         }
@@ -1474,20 +1807,27 @@ void taskUartRxTx(void* param) {
             }
         }
 
-        if (g_core0Snap.c2LinkOk && icm_elapsed_ms(nowMs, g_core0Snap.c2LastRxMs) > VehicleStateSnapshot::ICM_NODE_LINK_TIMEOUT_MS) {
-            g_core0Snap.c2LinkOk = false;
-            g_core0Snap.ibusOk   = false;
-            icm2_notify_error(ERR_SRC_C6_LINK, 2U, "C6_2 I-BUS LINK LOST");
-        }
-        if (g_core0Snap.c1LinkOk && icm_elapsed_ms(nowMs, g_core0Snap.c1LastRxMs) > VehicleStateSnapshot::ICM_NODE_LINK_TIMEOUT_MS) {
-            g_core0Snap.c1LinkOk    = false;
-            g_core0Snap.pbusOk      = false;
-            g_core0Snap.rpm         = 0U;
-            g_core0Snap.boostPsi    = 0.0f;
-            g_core0Snap.crankStatus = 0U;
-            g_core0Snap.iatValid    = false;
-            g_core0Snap.iatC        = -99;
-            icm2_notify_error(ERR_SRC_C6_LINK, 1U, "C6_1 P-BUS LINK LOST");
+        if (!g_sysSleeping) {
+            if (g_core0Snap.c2LinkOk && icm_elapsed_ms(nowMs, g_core0Snap.c2LastRxMs) > VehicleStateSnapshot::ICM_NODE_LINK_TIMEOUT_MS) {
+                g_core0Snap.c2LinkOk = false;
+                g_core0Snap.ibusOk   = false;
+                icm2_notify_error(ERR_SRC_C6_LINK, 2U, "C6_2 I-BUS LINK LOST");
+            }
+            if (g_core0Snap.c1LinkOk && icm_elapsed_ms(nowMs, g_core0Snap.c1LastRxMs) > VehicleStateSnapshot::ICM_NODE_LINK_TIMEOUT_MS) {
+                g_core0Snap.c1LinkOk    = false;
+                g_core0Snap.pbusOk      = false;
+                g_core0Snap.rpm         = 0U;
+                g_core0Snap.boostPsi    = 0.0f;
+                g_core0Snap.crankStatus = 0U;
+                g_core0Snap.iatValid    = false;
+                g_core0Snap.iatC        = -99;
+                icm2_notify_error(ERR_SRC_C6_LINK, 1U, "C6_1 P-BUS LINK LOST");
+            }
+            // Honest link states: heartbeat freshness + TWAI flags (not updated during coordinated sleep)
+            icmS3LinkService(nowMs, g_core0Snap.c1LinkOk, g_core0Snap.c2LinkOk);
+            if (icmS3TakeBusDiagPollRequest()) {
+                g_router.send(ICM_NODE_BROADCAST, ICM_MSG_BUS_DIAG, ICM_FLAG_HIGH_PRIO, nullptr, 0U);
+            }
         }
 
         // Boot-settle CRC gate: ignore cold-boot UART noise until 3000 ms elapsed AND >= 5 consecutive valid COBS packets
@@ -1556,51 +1896,84 @@ void taskUartRxTx(void* param) {
         const SdLoggingMode lm = getSdLoggingMode();
         const bool sdOpen      = (lm != LOG_OFF) && !isSdSleepClosed();
         const bool wantPbus    = (sdOpen && (lm == LOG_PBUS || lm == LOG_BOTH)) || isUsbPbusStreamWanted() ||
-                                 flasherBusStreamWanted(ICM_BUS_PBUS);
+                                 canLogFilterLiveStreamWanted(ICM_BUS_PBUS) ||
+                                 flasherBusStreamWanted(ICM_BUS_PBUS) || saabDiagBusStreamWanted(ICM_BUS_PBUS);
         const bool wantIbus    = (sdOpen && (lm == LOG_IBUS || lm == LOG_BOTH)) || isUsbIbusStreamWanted() ||
-                                 flasherBusStreamWanted(ICM_BUS_IBUS);
-        // SD flasher session => Flash-Safe on both C6s (pauses ICM2 emulation TX, O-Bus responder,
+                                 canLogFilterLiveStreamWanted(ICM_BUS_IBUS) ||
+                                 flasherBusStreamWanted(ICM_BUS_IBUS) || saabDiagBusStreamWanted(ICM_BUS_IBUS);
+        // SD flasher or SAAB DIAG session => Flash-Safe on both C6s (pauses ICM2 emulation TX, O-Bus responder,
         // T8 Card-7 polling, GoCAN scanner, crank/windows) until the session ends.
-        const bool flashSafe   = isFlashSafeActive() || flasherBusSessionActive();
+        const bool flashSafe   = isFlashSafeActive() || flasherBusSessionActive() || saabDiagBusSessionActive();
+        const bool accBusBusy  = flashSafe || g_sysSleeping || g_waitDiagP || g_waitDiagI ||
+                                 (getUsbPassthroughMode() != PT_OFF);
+        accAutoTick(g_core0Snap, s3Icm2PassiveMode(), accBusBusy, nowMs);
+
         const uint8_t streamMask = static_cast<uint8_t>(
-            (wantPbus ? ICM_HB_FLG_STREAM_PBUS : 0U) |
-            (wantIbus ? ICM_HB_FLG_STREAM_IBUS : 0U) |
-            (flashSafe ? ICM_HB_FLG_FLASH_SAFE : 0U));
+            (wantPbus ? static_cast<uint8_t>(ICM_HB_FLG_STREAM_PBUS) : 0U) |
+            (wantIbus ? static_cast<uint8_t>(ICM_HB_FLG_STREAM_IBUS) : 0U) |
+            (flashSafe ? static_cast<uint8_t>(ICM_HB_FLG_FLASH_SAFE) : 0U));
 
-        const bool anyPeerOnline = g_core0Snap.c2LinkOk || g_core0Snap.c1LinkOk;
-        if ((anyPeerOnline && streamMask != prevStreamMask) || icm_elapsed_ms(nowMs, lastHbMs) >= 500UL) {
-            prevStreamMask = streamMask;
-            lastHbMs       = nowMs;
-            IcmHeartbeatPayload hb{};
-            hb.uptime_ms    = nowMs;
-            hb.status_flags = (g_core0Snap.sdReady ? ICM_HB_FLG_BUS_OK : 0x00U) |
-                              ICM_HB_FLG_PEER_OK |
-                              streamMask;
-            hb.uart_drops   = g_router.uartDrops() + g_router.seqDrops();
-            hb.crc_errors   = static_cast<uint16_t>(g_router.crcErrors() > 0xFFFFU ? 0xFFFFU : g_router.crcErrors());
-            g_router.send(ICM_NODE_BROADCAST, ICM_MSG_HEARTBEAT, ICM_FLAG_HIGH_PRIO, &hb, sizeof(hb));
-        }
-
-        if (anyPeerOnline && icm_elapsed_ms(nowMs, g_lastBusModeTxMs) >= 500UL) {
-            g_lastBusModeTxMs = nowMs;
-            IcmUiBusModePayload bm = g_uiBusMode;
-            if (flashSafe || g_waitDiagP || g_waitDiagI) {
-                bm.mode_flags &= static_cast<uint8_t>(~ICM_UIBUS_POLL_T8_CARD7);
+        if (!g_sysSleeping) {
+            const bool anyPeerOnline = g_core0Snap.c2LinkOk || g_core0Snap.c1LinkOk;
+            if ((anyPeerOnline && streamMask != prevStreamMask) || icm_elapsed_ms(nowMs, lastHbMs) >= 500UL) {
+                prevStreamMask = streamMask;
+                lastHbMs       = nowMs;
+                IcmHeartbeatPayload hb{};
+                hb.uptime_ms    = nowMs;
+                hb.status_flags = (g_core0Snap.sdReady ? static_cast<uint8_t>(ICM_HB_FLG_BUS_OK) : 0x00U) |
+                                  static_cast<uint8_t>(ICM_HB_FLG_PEER_OK) |
+                                  streamMask;
+                hb.uart_drops   = g_router.uartDrops() + g_router.seqDrops();
+                hb.crc_errors   = static_cast<uint16_t>(g_router.crcErrors() > 0xFFFFU ? 0xFFFFU : g_router.crcErrors());
+                g_router.send(ICM_NODE_BROADCAST, ICM_MSG_HEARTBEAT, ICM_FLAG_HIGH_PRIO, &hb, sizeof(hb));
             }
-            g_router.send(ICM_NODE_BROADCAST, ICM_MSG_UI_BUS_MODE, ICM_FLAG_HIGH_PRIO, &bm, sizeof(bm));
-        }
 
-        if (!isFlashSafeActive() && !isUsbCanStreamActive() && icm_elapsed_ms(nowMs, lastDiagMs) >= 3000UL) {
-            lastDiagMs = nowMs;
-            Serial.printf("[LINK S3] BAUD=%lu RX_BYTES=%lu RX_VALID_PKTS=%lu CRC_ERR=%lu SEQ_DROP=%lu TX_Q_DROP=%lu | C6_2=%s C6_1=%s\n",
-                          static_cast<unsigned long>(g_c6Port.baud()),
-                          static_cast<unsigned long>(g_c6Port.rxBytes()),
-                          static_cast<unsigned long>(g_c6Port.rxPackets()),
-                          static_cast<unsigned long>(g_c6Port.crcErrors()),
-                          static_cast<unsigned long>(g_c6Port.seqDrops()),
-                          static_cast<unsigned long>(g_c6Port.uartDrops()),
-                          g_core0Snap.c2LinkOk ? "ONLINE" : "OFFLINE",
-                          g_core0Snap.c1LinkOk ? "ONLINE" : "OFFLINE");
+            if (g_core0Snap.c1LinkOk) {
+                lastC1ResyncMs = 0U;
+            } else if (g_core0Snap.c2LinkOk &&
+                       (lastC1ResyncMs == 0U || icm_elapsed_ms(nowMs, lastC1ResyncMs) >= 2500UL)) {
+                lastC1ResyncMs = nowMs;
+                sendS3Uart1WakeResync(nowMs, streamMask);
+            }
+
+            if (anyPeerOnline && icm_elapsed_ms(nowMs, g_lastBusModeTxMs) >= 500UL) {
+                g_lastBusModeTxMs = nowMs;
+                IcmUiBusModePayload bm = g_uiBusMode;
+                if (flashSafe || g_waitDiagP || g_waitDiagI) {
+                    bm.mode_flags &= static_cast<uint8_t>(~ICM_UIBUS_POLL_T8_CARD7);
+                }
+                g_router.send(ICM_NODE_BROADCAST, ICM_MSG_UI_BUS_MODE, ICM_FLAG_HIGH_PRIO, &bm, sizeof(bm));
+            }
+
+            if (!isFlashSafeActive() && !isUsbCanStreamActive() && icm_elapsed_ms(nowMs, lastDiagMs) >= 3000UL) {
+                lastDiagMs = nowMs;
+                Icm2UiAliveDiag ud{};
+                icm2UiGetAliveDiag(ud);
+                Serial.printf("[LINK S3] BAUD=%lu RX_BYTES=%lu RX_VALID_PKTS=%lu CRC_ERR=%lu SEQ_DROP=%lu TX_Q_DROP=%lu | C6_2=%s C6_1=%s\n",
+                              static_cast<unsigned long>(g_c6Port.baud()),
+                              static_cast<unsigned long>(g_c6Port.rxBytes()),
+                              static_cast<unsigned long>(g_c6Port.rxPackets()),
+                              static_cast<unsigned long>(g_c6Port.crcErrors()),
+                              static_cast<unsigned long>(g_c6Port.seqDrops()),
+                              static_cast<unsigned long>(g_c6Port.uartDrops()),
+                              g_core0Snap.c2LinkOk ? "ONLINE" : "OFFLINE",
+                              g_core0Snap.c1LinkOk ? "ONLINE" : "OFFLINE");
+                Serial.printf("[UI_ALIVE] uiTask=%p touchTask=%p beats=%lu sprite=%u scr=%u sleep=%u/%u/%u rev=%u/%u bl=%u/%u heapInt=%lu maxBlk=%u\n",
+                              static_cast<void*>(g_taskHandleUi),
+                              static_cast<void*>(g_taskHandleTouch),
+                              static_cast<unsigned long>(ud.beats),
+                              ud.spriteReady ? 1U : 0U,
+                              static_cast<unsigned>(ud.screen),
+                              ud.standbySleeping ? 1U : 0U,
+                              ud.screenBlanked ? 1U : 0U,
+                              ud.panelSleeping ? 1U : 0U,
+                              ud.bootRevealDone ? 1U : 0U,
+                              ud.revealPending ? 1U : 0U,
+                              static_cast<unsigned>(ud.liveBl),
+                              static_cast<unsigned>(ud.targetBl),
+                              static_cast<unsigned long>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
+                              static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
+            }
         }
 
         if (icm_elapsed_ms(nowMs, lastSnapMs) >= 20UL) {
@@ -1640,15 +2013,52 @@ void taskUartRxTx(void* param) {
     }
 }
 
+// Static INTERNAL DRAM stack + TCB for Task_UiRender (never PSRAM: Preferences/NVS flash writes disable cache).
+// Reserving 16 KB at link time guarantees a contiguous stack regardless of runtime internal heap fragmentation.
+constexpr uint32_t kUiRenderStackBytes = 16384U;
+constexpr uint32_t kUiRenderStackDepth = kUiRenderStackBytes / sizeof(StackType_t);
+alignas(16) static StackType_t s_uiRenderStack[kUiRenderStackDepth];
+static StaticTask_t            s_uiRenderTcb;
+
 } // namespace
 
+void icmPrepareUart1ForAppRestart() {
+    prepareUart1ForAppRestartImpl();
+}
+
+bool icmSpawnStaticUiRenderTask(const char* taskName) {
+    g_taskHandleUi = xTaskCreateStaticPinnedToCore(
+        taskUiRender,
+        (taskName && taskName[0]) ? taskName : "Task_UiRender",
+        kUiRenderStackDepth,
+        nullptr,
+        12,
+        s_uiRenderStack,
+        &s_uiRenderTcb,
+        1);
+    return g_taskHandleUi != nullptr;
+}
+
 // Global I-Bus TX hook required by icm2_virtual_eeprom.h (Icm2Emulator)
+bool icm2S3ResponderActive() {
+    return !s3Icm2PassiveMode() && ((g_s3BusTxFlags & ICM_BUSTX_VIRTUAL_OBUS) != 0U);
+}
+
 void sendIbusFrame(uint32_t id, uint8_t dlc, const uint8_t* data) {
     if (isFlashSafeActive()) return;
-    const bool toolActive = g_icm2ToolModeActive || g_inTech2Mode || flasherBusSessionActive();
-    if (!toolActive) {
-        if (g_s3DebugMode == ICM_DBG_ON_PASSIVE) return;
-        if (g_s3DebugMode == ICM_DBG_ON_ESP_BTN && id != 0x310U) return;
+    // Role-based identity gating. NO tool-mode bypass: an ESP32 Tech 2 / FLASHER session in
+    // OFF-equivalent or Passive mode must never collide with a factory ICM2 still on the bus.
+    const bool passive = s3Icm2PassiveMode();
+    if (id == 0x647U || id == 0x547U) {
+        if (!icm2S3ResponderActive()) return;                                    // diag responder role
+    } else if (id == 0x627U) {
+        if (!s3Icm2FullClone() || (g_s3BusTxFlags & ICM_BUSTX_ICM2_PERIODIC) == 0U) return;   // VNMF role
+    } else if (id == 0x310U) {
+        if (passive || (g_s3BusTxFlags & ICM_BUSTX_ICM2_PERIODIC) == 0U) return; // SIDC controller role
+    } else if (id == 0x100U) {
+        if (passive || (g_s3BusTxFlags & ICM_BUSTX_HV_WAKE_100) == 0U) return;   // HV wake role
+    } else if (passive || g_s3DebugMode == ICM_DBG_ON_ESP_BTN) {
+        return;
     }
 
     const uint8_t clampedDlc = (dlc > 8U) ? 8U : dlc;
@@ -1657,7 +2067,7 @@ void sendIbusFrame(uint32_t id, uint8_t dlc, const uint8_t* data) {
             tech2InjectLocalIbusRx(static_cast<uint16_t>(id), clampedDlc, data);
             return;
         }
-        if (flasherBusSessionActive()) {
+        if (flasherBusSessionActive() || saabDiagBusSessionActive()) {
             CanLogRecord rec{};
             rec.ts_ms  = millis();
             rec.can_id = static_cast<uint16_t>(id);
@@ -1666,6 +2076,7 @@ void sendIbusFrame(uint32_t id, uint8_t dlc, const uint8_t* data) {
             rec.flags  = ICM_CAN_FLAG_NONE;
             if (data && clampedDlc > 0U) memcpy(rec.data, data, clampedDlc);
             flasherOnCanRecord(rec);
+            saabDiagOnCanRecord(rec);
             return;
         }
     }
@@ -1689,6 +2100,39 @@ void sendIbusFrame(uint32_t id, uint8_t dlc, const uint8_t* data) {
     router->send(ICM_NODE_C6_IBUS_RTC, ICM_MSG_CAN_FRAME, ICM_FLAG_HIGH_PRIO, &f, sizeof(f));
 }
 
+bool accNormalIbusTxCb(uint16_t canId, uint8_t dlc, const uint8_t* data) {
+    if ((canId != 0x310U && canId != 0x740U) || !data || (canId == 0x310U ? (dlc < 7U) : (dlc < 6U))) return false;
+    if (isFlashSafeActive() || flasherBusSessionActive() || saabDiagBusSessionActive() ||
+        g_sysSleeping || g_waitDiagP || g_waitDiagI || (getUsbPassthroughMode() != PT_OFF) ||
+        ((g_core0Snap.powerFlags & ICM_PWR_FLG_COMM_MUTED_28) != 0U)) {
+        return false; // Strictly block ACC START TX during flash/diag/sleep/passthrough/$28 mute
+    }
+    const uint8_t  clampedDlc = (dlc > 8U) ? 8U : dlc;
+    const uint32_t nowMs      = millis();
+    if (canId == 0x310U) {
+        memcpy(g_icm2.tx310, data, clampedDlc);
+        g_icm2.last310Ms = nowMs;
+
+        // Only update C6_2 periodic 3000 ms 0x310 mirror when NOT in PASSIVE so PASSIVE stays periodic-silent
+        if (!s3Icm2PassiveMode()) {
+            IcmCustom310Payload c310{};
+            c310.unit_cfg       = data[0] & 0x30U;
+            c310.door_lock_mask = data[6] & 0xF0U;
+            memcpy(c310.frame_0x310, data, clampedDlc);
+            g_router.send(ICM_NODE_C6_IBUS_RTC, ICM_MSG_ICM2_CUSTOM_310, ICM_FLAG_HIGH_PRIO, &c310, sizeof(c310));
+        }
+    }
+
+    IcmCanFramePayload f{};
+    f.bus_id      = ICM_BUS_IBUS;
+    f.frame_flags = ICM_CAN_FLAG_SLCAN_INJ;
+    f.can_id      = canId;
+    f.dlc         = clampedDlc;
+    f.ts_ms       = nowMs;
+    memcpy(f.data, data, clampedDlc);
+    return g_router.send(ICM_NODE_C6_IBUS_RTC, ICM_MSG_CAN_FRAME, ICM_FLAG_HIGH_PRIO, &f, sizeof(f));
+}
+
 void icm2CoexistAttachRouter(IcmRouter* router, bool toolModeActive) {
     g_activeIcm2Router   = router ? router : &g_router;
     g_icm2ToolModeActive = toolModeActive;
@@ -1696,13 +2140,14 @@ void icm2CoexistAttachRouter(IcmRouter* router, bool toolModeActive) {
 
 void icm2CoexistInitOnSdReady(IcmRouter* router, bool forceWake, bool lockSpi) {
     icm2CoexistAttachRouter(router, forceWake);
+    g_icm2.responderEnabled = icm2S3ResponderActive();
     if (lockSpi) {
         Spi2Guard guard(true);
         g_icm2.begin(Icm2Market::US_2006);
     } else {
         g_icm2.begin(Icm2Market::US_2006);
     }
-    if (forceWake) {
+    if (forceWake && g_icm2.responderEnabled) {
         const uint32_t nowMs     = millis();
         g_icm2.vnmfAwake         = true;
         g_icm2.vnmfNeedInit627   = true;
@@ -1712,6 +2157,7 @@ void icm2CoexistInitOnSdReady(IcmRouter* router, bool forceWake, bool lockSpi) {
 }
 
 void icm2CoexistTeeToolIbusTx(uint16_t canId, uint8_t dlc, const uint8_t* data) {
+    if (!icm2S3ResponderActive()) return;
     if (canId != 0x247U && canId != 0x101U) return;
     CoexistTeeFrame tf{};
     tf.canId = canId;
@@ -1747,6 +2193,7 @@ void icm2CoexistTick(bool ignOrToolActive, bool lockSpi) {
         } else {
             g_icm2.onCanRx(tf.canId, tf.dlc, tf.data);
         }
+        drainIcm2PairingEvents();
     }
     g_icm2.tick(ignOrToolActive);
 }
@@ -1792,6 +2239,13 @@ bool icm2CheckFlasherLaunchAllowed(const VehicleStateSnapshot& st, uint32_t nowM
 }
 
 void setup() {
+#if defined(PIN_LCD_BL) && (PIN_LCD_BL >= 0)
+    // Release any reboot pad-hold BEFORE LovyanGFX tft.init() attaches LEDC PWM, and hold BL
+    // dark during early SD mount so cold power-up never flashes white then goes dark.
+    gpio_hold_dis(static_cast<gpio_num_t>(PIN_LCD_BL));
+    pinMode(PIN_LCD_BL, OUTPUT);
+    digitalWrite(PIN_LCD_BL, LOW);
+#endif
     // Unified soft-reboot handoff: MUST run before CAN/UART tasks, sd_logger, SID renderer,
     // Tech 2, GoCAN or the ICM2 UI. targetMode is cleared (and returningFromStandalone set)
     // before the standalone mode starts, so any crash / WDT / key-off recovers into ICM67.
@@ -1801,8 +2255,15 @@ void setup() {
 #if ARDUINO_USB_CDC_ON_BOOT
         Serial.setTxTimeoutMs(0);
 #endif
-        if (standaloneTarget == ICM_BOOT_FLASHER) {
-            // FLASHER only: minimal S3 <-> C6 UART router (Flash-Safe heartbeat, no ICM2 traffic)
+        const bool isSaabDiagRole =
+            (standaloneTarget == ICM_BOOT_SAAB_DIAG) ||
+            (standaloneTarget == ICM_BOOT_MARRIAGE) ||
+            (standaloneTarget == ICM_BOOT_KEYS)
+            ;
+        if (standaloneTarget == ICM_BOOT_FLASHER || isSaabDiagRole ||
+            standaloneTarget == ICM_BOOT_LED_ENABLE || standaloneTarget == ICM_BOOT_TCM_MOD) {
+            // Standalone diagnostic/flasher apps: minimal S3 <-> C6 UART router (Flash-Safe heartbeat, no ICM2 traffic)
+            loadS3BusCfgNvs();   // S3 Icm2Emulator role gating survives the standalone reboot
             digitalWrite(PIN_S3_UART_TX, HIGH);
             pinMode(PIN_S3_UART_TX, OUTPUT);
             pinMode(PIN_S3_UART_RX, INPUT_PULLUP);
@@ -1810,13 +2271,26 @@ void setup() {
             Serial1.setTxBufferSize(4096);
             g_c6Port.begin(&Serial1, PIN_S3_UART_RX, PIN_S3_UART_TX, UART_BRIDGE_BAUD, 8192, 4096);
             g_router.init(ICM_NODE_S3_MASTER, &g_c6Port, nullptr);
+            sendS3Uart1WakeResync(millis(), 0U);
+        }
+        icmClockSeedEarlyBoot();   // games / WIS / FLASHER saves get valid FatFS dates (handoff DS1339 time)
+        if (isSaabDiagRole) {
+            // Shared PSRAM SaabDiagWorkspace routed by launch role (zero flash duplication). Never returns.
+            SaabDiagLaunchRole role = SAAB_ROLE_DIAG;
+            if (standaloneTarget == ICM_BOOT_MARRIAGE) role = SAAB_ROLE_MARRIAGE;
+            else if (standaloneTarget == ICM_BOOT_KEYS) role = SAAB_ROLE_KEYS;
+            saabDiagStandaloneRun(&g_c6Port, &g_router, role);
+        }
+        if (standaloneTarget == ICM_BOOT_LED_ENABLE) {
+                        // Standalone LED ENABLE (openUEC 0x24F / openREC 0x249). Never returns.
+            ledEnableAppRun(&g_c6Port, &g_router);
+        }
+        if (standaloneTarget == ICM_BOOT_TCM_MOD) {
+            // Standalone TCM ADJUSTMENTS (AW55-50SN / FA57 SH7055 Calibration Editor & P-Bus Flasher). Never returns.
+            tcmModStandaloneRun(&g_c6Port, &g_router);
         }
         standaloneDispatch(standaloneTarget, &g_c6Port, &g_router);   // never returns
     }
-    bool    handoffWasCarAwake = false;
-    uint8_t handoffPowerMode   = ICM_PWR_SLEEP_OFF;
-    const bool softReturn = icmHandoffConsumeReturn(handoffWasCarAwake, handoffPowerMode);
-
     // Keep S3 -> C6_2 UART1 TX recessive at t=0ms and configure large RX/TX ring buffers
     digitalWrite(PIN_S3_UART_TX, HIGH);
     pinMode(PIN_S3_UART_TX, OUTPUT);
@@ -1829,7 +2303,10 @@ void setup() {
     Serial.setTxTimeoutMs(0);
 #endif
     if (consumeTech2BootFlag()) {
+        icmHandoffPreserveForTech2Boot();
+        icmClockSeedEarlyBoot();
         g_inTech2Mode = true;
+        loadS3BusCfgNvs();   // OFF / Passive / Active role gating for the local Icm2Emulator loopback
         initSharedState();
         pinMode(PIN_LCD_CS, OUTPUT);
         digitalWrite(PIN_LCD_CS, HIGH);
@@ -1837,11 +2314,29 @@ void setup() {
         digitalWrite(PIN_SD_CS, HIGH);
         SPI.begin(PIN_SPI_SCK, PIN_SPI_MISO, PIN_SPI_MOSI, PIN_SD_CS);
         g_displayHw.init();
+        g_displayHw.configureRevealVisual(icmHandoffTransitionStyle(),
+                                          max<uint8_t>(35U, icmHandoffTargetPwm(200U)),
+                                          icmHandoffAccentRgb());
         g_c6Port.begin(&Serial1, PIN_S3_UART_RX, PIN_S3_UART_TX, UART_BRIDGE_BAUD, 8192, 4096);
         g_router.init(ICM_NODE_S3_MASTER, &g_c6Port, nullptr);
+        sendS3Uart1WakeResync(millis(), 0U);
+        g_router.send(ICM_NODE_C6_IBUS_RTC, ICM_MSG_RTC_STATUS, ICM_FLAG_HIGH_PRIO, nullptr, 0U);   // RTC sync request
         tech2ModeSetup(&g_c6Port, &g_router);
         return;
     }
+
+    bool     handoffWasCarAwake = false;
+    uint8_t  handoffPowerMode   = ICM_PWR_SLEEP_OFF;
+    uint16_t handoffMenuScr     = 0U;
+    int16_t  handoffMenuScroll  = 0;
+    int16_t  handoffMenuSel     = 0;
+    bool     handoffMenuValid   = false;
+    const bool softReturn = icmHandoffConsumeReturn(handoffWasCarAwake, handoffPowerMode,
+                                                    &handoffMenuScr, &handoffMenuScroll,
+                                                    &handoffMenuSel, &handoffMenuValid);
+    // Valid POSIX time BEFORE any SD file is opened (resolves the early-boot FatFS date race);
+    // the DS1339 packet requested right after the UART link starts replaces it within ~1 s.
+    icmClockSeedEarlyBoot();
 
     auto bootLog = [](const char* msg) {
         if (!isFlashSafeActive()) {
@@ -1851,6 +2346,7 @@ void setup() {
 
     bootLog("[BOOT] 1/8 Shared state & spi2Mutex");
     initSharedState();
+    loadS3BusCfgNvs();
     initErrorSystem();
     initDtcStore();
 
@@ -1872,11 +2368,14 @@ void setup() {
     g_core0Snap.vin[17] = '\0';
     {
         Spi2Guard guard(true);
+        g_icm2.responderEnabled = icm2S3ResponderActive();
         g_icm2.begin(Icm2Market::US_2006);
         if (g_vehicleCfg.loaded && g_vehicleCfg.market != Icm2Market::US_2006) {
             g_icm2.setMarketAndAcc(g_vehicleCfg.market, g_vehicleCfg.accFan,
-                                   g_vehicleCfg.accTempNibble, g_vehicleCfg.accMode, g_vehicleCfg.accAirDist);
+                                   g_vehicleCfg.accTempNibble, g_vehicleCfg.accMode, g_vehicleCfg.accAirDist, false);
         }
+        g_core0Snap.tempUnitF = icmLoadGlobalTempUnitF();
+        g_icm2.setGlobalTempUnitF(g_core0Snap.tempUnitF, false);
     }
     if (!sasIsValidVin17(g_icm2.eep.vin)) {
         g_autoProv.active = true;
@@ -1888,6 +2387,7 @@ void setup() {
         syncSnapFromIcm2(g_core0Snap);
     }
     g_sidRenderer.init();
+    accAutoInit(&accNormalIbusTxCb);
     if (softReturn) {
         // Back from FLASHER / WIS / games: keep the car's sleep/wake context (no false wake
         // pulse, no premature forced sleep). Live powerMode re-syncs from C6 telemetry.
@@ -1899,11 +2399,25 @@ void setup() {
     }
 
     bootLog("[BOOT] 5/8 ST7796 IPS + FT5x06 touch init");
-    g_displayHw.init();
+    const bool dispOk = g_displayHw.init();      // LEDC PWM held at 0 through tft.init()
+    if (!dispOk && !isFlashSafeActive()) {
+        Serial.printf("[UI_ERR] DisplayHw::init DMA sprite alloc failed (heapInt=%lu)\n",
+                      static_cast<unsigned long>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
+    }
+    g_displayHw.setAutoRevealOnFirstFrame(false); // UI runs Transition-ON after the first full frame
+    g_displayHw.configureRevealVisual(icmHandoffTransitionStyle(),
+                                      max<uint8_t>(35U, icmHandoffTargetPwm(200U)),
+                                      icmHandoffAccentRgb());
+    // Anytime the user exits a standalone app (or cold-boots), reveal the Main Screen via Transition-ON;
+    // when no I-Bus is active, the UI's 15 s bench/standby idle timer handles Comfort Shut-Off cleanly.
+    icm2UiSetBootAsleep(false);
 
     bootLog("[BOOT] 6/8 Touch nav & VLW UI/NVS init");
     initTouchNav();
     initIcm2Ui();
+    if (softReturn && handoffMenuValid) {
+        icm2UiRestoreReturnMenu(handoffMenuScr, handoffMenuScroll, handoffMenuSel);
+    }
     initUsbSlcanCli(&g_router);
 
     // Start COBS UART1 link to Node 2 AFTER LCD reset delay so RX ring never overflows during boot
@@ -1912,10 +2426,12 @@ void setup() {
     }
     g_c6Port.begin(&Serial1, PIN_S3_UART_RX, PIN_S3_UART_TX, UART_BRIDGE_BAUD, 8192, 4096);
     g_router.init(ICM_NODE_S3_MASTER, &g_c6Port, nullptr);
+    sendS3Uart1WakeResync(millis(), 0U);
+    g_router.send(ICM_NODE_C6_IBUS_RTC, ICM_MSG_RTC_STATUS, ICM_FLAG_HIGH_PRIO, nullptr, 0U);   // on-demand RTC sync
 
     loadS3MarriageNvs(g_core0Snap);
     syncSnapFromIcm2(g_core0Snap);
-    if (handoffWasCarAwake) {
+    if (handoffWasCarAwake && icm2S3ResponderActive()) {
         g_icm2.requestWake();
     }
     loadTripStateNvs(g_core0Snap, g_sidRenderer);
@@ -1928,8 +2444,17 @@ void setup() {
     xTaskCreatePinnedToCore(taskSdLogger,    "Task_SdLogger",    10240, nullptr,  8, &g_taskHandleSd,    0);
 
     // Core 1 (APP_CPU): Capacitive Touch + Buttons + Saab ICM2 UI Renderer (sizes in bytes)
-    xTaskCreatePinnedToCore(taskInputTouch,  "Task_InputTouch",   8192, nullptr, 16, &g_taskHandleTouch, 1);
-    xTaskCreatePinnedToCore(taskUiRender,    "Task_UiRender",    16384, nullptr, 12, &g_taskHandleUi,    1);
+    const BaseType_t okTouch = xTaskCreatePinnedToCore(taskInputTouch, "Task_InputTouch",  8192, nullptr, 16, &g_taskHandleTouch, 1);
+    const BaseType_t okUi    = icmSpawnStaticUiRenderTask("Task_UiRender") ? pdPASS : errCOULD_NOT_ALLOCATE_REQUIRED_MEMORY;
+    if (okTouch != pdPASS || okUi != pdPASS || !g_displayHw.spriteReady()) {
+        Serial.printf("[UI_ERR] spawn/sprite fault: okTouch=%d okUi=%d sprite=%u heapInt=%lu maxBlk=%u\n",
+                      static_cast<int>(okTouch), static_cast<int>(okUi),
+                      g_displayHw.spriteReady() ? 1U : 0U,
+                      static_cast<unsigned long>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
+                      static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
+        g_displayHw.cancelReveal();
+        g_displayHw.setBacklight(220U);
+    }
 
     bootLog("[S3] Master ICM2 3-MCU Ready (Type '?' or 'selftest')");
 }

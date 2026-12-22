@@ -1,0 +1,2514 @@
+{
+  "schema_version": 3,
+  "module": {
+    "module_id": "gmlan_ehu_ibus_258",
+    "code": "EHU",
+    "name": "Entertainment Head Unit",
+    "protocol": "GMLAN_ISOTP",
+    "bus": "IBUS_33K3",
+    "obd_pins": [
+      1
+    ],
+    "baud_rate": 33333,
+    "req_id": "0x258",
+    "resp_id": "0x658",
+    "uudt_id": "0x558",
+    "wakeup_id": "0x180",
+    "default_session": {
+      "service": "0x10",
+      "subfunction": "0x02"
+    },
+    "tester_present": {
+      "service": "0x3E",
+      "payload": "0x3E",
+      "interval_ms": 2500
+    },
+    "dtc_profile_id": "gmlan_body_dtc_a9_14",
+    "eras": [
+      "NG93_FACELIFT_08_11",
+      "NG93_MOST_03_06",
+      "NG93_TRANSITION_07"
+    ],
+    "year_ranges_seen": [
+      "2003-2003",
+      "2004-2004",
+      "2005-2005",
+      "2006-2006",
+      "2007-2007"
+    ]
+  },
+  "live_data_pids": [
+    {
+      "id": "did_gmlan_ehu_ibus_258_0x90",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Vehicle Identification Number (VIN)",
+      "service": "0x1A",
+      "did_or_pid": "0x90",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 136,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0x97",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "System Name / Engine Type",
+      "service": "0x1A",
+      "did_or_pid": "0x97",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 128,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0xc1",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Hardware Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xC1",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0xcb",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "End Model Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xCB",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0xc2",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Software Module Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xC2",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0xcc",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Base Model Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xCC",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0xdb",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Calibration Alpha Code",
+      "service": "0x1A",
+      "did_or_pid": "0xDB",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0x99",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Programming Date",
+      "service": "0x1A",
+      "did_or_pid": "0x99",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "bcd_date"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0x98",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Repair Shop / Tester Serial",
+      "service": "0x1A",
+      "did_or_pid": "0x98",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 80,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0x9a",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Diagnostic Data / State",
+      "service": "0x1A",
+      "did_or_pid": "0x9A",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0xb0",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ECU GMLAN Diagnostic Address",
+      "service": "0x1A",
+      "did_or_pid": "0xB0",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0x7b_b5_mff_ehu_sound_system_s",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Sound System Setting ($7B)",
+      "service": "0x1A",
+      "did_or_pid": "0x7B",
+      "byte_offset": 5,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "VIN 81100001 ->",
+          "2": "VIN -> 81100000"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0x7b_b6_mff_ehu_sound_system_s",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Sound System Setting ($7B)",
+      "service": "0x1A",
+      "did_or_pid": "0x7B",
+      "byte_offset": 6,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "VIN 81100001 ->",
+          "2": "VIN -> 81100000"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0x14_b2_m06_ehu_no_of_loudspea",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU No of loudspeakers ($14)",
+      "service": "0x1A",
+      "did_or_pid": "0x14",
+      "byte_offset": 2,
+      "bit_offset": 1,
+      "bit_width": 2,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "11",
+          "2": "12",
+          "3": "10"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0x02_b0_m07_ehu_radio",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Radio ($02)",
+      "service": "0x1A",
+      "did_or_pid": "0x02",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 3,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "US / Japan / EU",
+          "1": "Asia Pacific"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0x08_b2_m38_ehu_radio",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Radio ($08)",
+      "service": "0x1A",
+      "did_or_pid": "0x08",
+      "byte_offset": 2,
+      "bit_offset": 3,
+      "bit_width": 3,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "US / EU / Japan",
+          "1": "Asia Pacific"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0x14_b0_m02_ehu_radio",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Radio ($14)",
+      "service": "0x1A",
+      "did_or_pid": "0x14",
+      "byte_offset": 0,
+      "bit_offset": 1,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "US / EU",
+          "1": "Asia Pacific / Japan"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0x14_b1_m80_ehu_radio",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Radio ($14)",
+      "service": "0x1A",
+      "did_or_pid": "0x14",
+      "byte_offset": 1,
+      "bit_offset": 7,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "EU / US",
+          "1": "Japan / Asia Pacific"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0x14_b0_m40_ehu_no_of_loudspea",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU No of loudspeakers ($14)",
+      "service": "0x1A",
+      "did_or_pid": "0x14",
+      "byte_offset": 0,
+      "bit_offset": 6,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "4 / 7",
+          "1": "9 / 8"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0x14_b2_m20_ehu_no_of_loudspea",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU No of loudspeakers ($14)",
+      "service": "0x1A",
+      "did_or_pid": "0x14",
+      "byte_offset": 2,
+      "bit_offset": 5,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "4 / 9",
+          "1": "7"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0x14_b2_m40_ehu_no_of_loudspea",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU No of loudspeakers ($14)",
+      "service": "0x1A",
+      "did_or_pid": "0x14",
+      "byte_offset": 2,
+      "bit_offset": 6,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "4",
+          "1": "7"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0x14_b2_m01_ehu_no_of_loudspea",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU No of loudspeakers ($14)",
+      "service": "0x1A",
+      "did_or_pid": "0x14",
+      "byte_offset": 2,
+      "bit_offset": 0,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "4 / 7",
+          "1": "8"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0x14_b2_m10_ehu_telephone",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Telephone ($14)",
+      "service": "0x1A",
+      "did_or_pid": "0x14",
+      "byte_offset": 2,
+      "bit_offset": 4,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "Prepared without Microphone / OnStar",
+          "1": "Prepared with Microphone"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0x92_supplier_id",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ECU Supplier Code ($92)",
+      "service": "0x1A",
+      "did_or_pid": "0x92",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 72,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0xb2_mfg_data",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ECU Manufacturing Data ($B2)",
+      "service": "0x1A",
+      "did_or_pid": "0xB2",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 40,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0xd1_sw_ver_d1",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ECU Software Version ($D1)",
+      "service": "0x1A",
+      "did_or_pid": "0xD1",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_ehu_ibus_258_0xdc_base_alpha",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Base Calibration Alpha Code ($DC)",
+      "service": "0x1A",
+      "did_or_pid": "0xDC",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    }
+  ],
+  "actuator_tests": [
+    {
+      "id": "act_ae_gmlan_ehu_ibus_258_01_alert_chime",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU System Warning Chime Tone Test",
+      "service": "0xAE",
+      "cpid": "0x01",
+      "param_len": 1,
+      "control_bytes_activate": "0x01",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ehu_ibus_258_20_spk_lf",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Speaker Test Tone - Left Front",
+      "service": "0xAE",
+      "cpid": "0x20",
+      "param_len": 1,
+      "control_bytes_activate": "0x01",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ehu_ibus_258_20_spk_rf",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Speaker Test Tone - Right Front",
+      "service": "0xAE",
+      "cpid": "0x20",
+      "param_len": 1,
+      "control_bytes_activate": "0x02",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ehu_ibus_258_20_spk_lr",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Speaker Test Tone - Left Rear",
+      "service": "0xAE",
+      "cpid": "0x20",
+      "param_len": 1,
+      "control_bytes_activate": "0x03",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ehu_ibus_258_20_spk_rr",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Speaker Test Tone - Right Rear",
+      "service": "0xAE",
+      "cpid": "0x20",
+      "param_len": 1,
+      "control_bytes_activate": "0x04",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_ehu_ibus_258_20_spk_center",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Speaker Test Tone - Center Dash",
+      "service": "0xAE",
+      "cpid": "0x20",
+      "param_len": 1,
+      "control_bytes_activate": "0x09",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    }
+  ],
+  "configurations_3b": [
+    {
+      "id": "cfg_gmlan_ehu_ibus_258_did_7b_b5_mff_sound_system_setti",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Sound System Setting",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x7B",
+      "did_length_bytes": 7,
+      "byte_index": 5,
+      "bitmask": "0xFF",
+      "bit_shift": 0,
+      "options": {
+        "VIN 81100001 ->": "0x00",
+        "VIN -> 81100000": "0x02"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "VIN 81100001 ->": "0x00",
+        "VIN -> 81100000": "0x02"
+      },
+      "value_to_label": {
+        "0x00": "VIN 81100001 ->",
+        "0x02": "VIN -> 81100000"
+      }
+    },
+    {
+      "id": "cfg_gmlan_ehu_ibus_258_did_7b_b6_mff_sound_system_setti",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Sound System Setting",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x7B",
+      "did_length_bytes": 7,
+      "byte_index": 6,
+      "bitmask": "0xFF",
+      "bit_shift": 0,
+      "options": {
+        "VIN 81100001 ->": "0x00",
+        "VIN -> 81100000": "0x02"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "VIN 81100001 ->": "0x00",
+        "VIN -> 81100000": "0x02"
+      },
+      "value_to_label": {
+        "0x00": "VIN 81100001 ->",
+        "0x02": "VIN -> 81100000"
+      }
+    },
+    {
+      "id": "cfg_gmlan_ehu_ibus_258_did_14_b2_m06_no_of_loudspeakers",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU No of loudspeakers",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x14",
+      "did_length_bytes": 4,
+      "byte_index": 2,
+      "bitmask": "0x06",
+      "bit_shift": 1,
+      "options": {
+        "11": "0x00",
+        "12": "0x04",
+        "10": "0x06"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "11": "0x00",
+        "12": "0x04",
+        "10": "0x06"
+      },
+      "value_to_label": {
+        "0x00": "11",
+        "0x04": "12",
+        "0x06": "10"
+      }
+    },
+    {
+      "id": "cfg_gmlan_ehu_ibus_258_did_7b_b5_mff_no_of_loudspeakers",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU No of loudspeakers",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x7B",
+      "did_length_bytes": 7,
+      "byte_index": 5,
+      "bitmask": "0xFF",
+      "bit_shift": 0,
+      "options": {
+        "12": "0x01",
+        "10": "0x06",
+        "11": "0x08"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "12": "0x01",
+        "10": "0x06",
+        "11": "0x08"
+      },
+      "value_to_label": {
+        "0x01": "12",
+        "0x06": "10",
+        "0x08": "11"
+      }
+    },
+    {
+      "id": "cfg_gmlan_ehu_ibus_258_did_7b_b6_mff_no_of_loudspeakers",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU No of loudspeakers",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x7B",
+      "did_length_bytes": 7,
+      "byte_index": 6,
+      "bitmask": "0xFF",
+      "bit_shift": 0,
+      "options": {
+        "12": "0x01",
+        "10": "0x06",
+        "11": "0x08"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "12": "0x01",
+        "10": "0x06",
+        "11": "0x08"
+      },
+      "value_to_label": {
+        "0x01": "12",
+        "0x06": "10",
+        "0x08": "11"
+      }
+    },
+    {
+      "id": "cfg_gmlan_ehu_ibus_258_did_14_b2_m06_body_style",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Body Style",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x14",
+      "did_length_bytes": 4,
+      "byte_index": 2,
+      "bitmask": "0x06",
+      "bit_shift": 1,
+      "options": {
+        "Sedan": "0x00",
+        "Wagon": "0x06"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Sedan": "0x00",
+        "Wagon": "0x06"
+      },
+      "value_to_label": {
+        "0x00": "Sedan",
+        "0x06": "Wagon"
+      }
+    },
+    {
+      "id": "cfg_gmlan_ehu_ibus_258_did_02_b0_m07_radio",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Radio",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x02",
+      "did_length_bytes": 1,
+      "byte_index": 0,
+      "bitmask": "0x07",
+      "bit_shift": 0,
+      "options": {
+        "US": "0x00",
+        "Japan": "0x00",
+        "EU": "0x00",
+        "Asia Pacific": "0x01"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "US": "0x00",
+        "Japan": "0x00",
+        "EU": "0x00",
+        "Asia Pacific": "0x01"
+      },
+      "value_to_label": {
+        "0x00": "US / Japan / EU",
+        "0x01": "Asia Pacific"
+      }
+    },
+    {
+      "id": "cfg_gmlan_ehu_ibus_258_did_08_b2_m38_radio",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Radio",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 4,
+      "byte_index": 2,
+      "bitmask": "0x38",
+      "bit_shift": 3,
+      "options": {
+        "US": "0x00",
+        "EU": "0x00",
+        "Japan": "0x00",
+        "Asia Pacific": "0x08"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "US": "0x00",
+        "EU": "0x00",
+        "Japan": "0x00",
+        "Asia Pacific": "0x08"
+      },
+      "value_to_label": {
+        "0x00": "US / EU / Japan",
+        "0x08": "Asia Pacific"
+      }
+    },
+    {
+      "id": "cfg_gmlan_ehu_ibus_258_did_14_b0_m02_radio",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Radio",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x14",
+      "did_length_bytes": 4,
+      "byte_index": 0,
+      "bitmask": "0x02",
+      "bit_shift": 1,
+      "options": {
+        "US": "0x00",
+        "EU": "0x00",
+        "Asia Pacific": "0x02",
+        "Japan": "0x02"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "US": "0x00",
+        "EU": "0x00",
+        "Asia Pacific": "0x02",
+        "Japan": "0x02"
+      },
+      "value_to_label": {
+        "0x00": "US / EU",
+        "0x02": "Asia Pacific / Japan"
+      }
+    },
+    {
+      "id": "cfg_gmlan_ehu_ibus_258_did_14_b1_m80_radio",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Radio",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x14",
+      "did_length_bytes": 4,
+      "byte_index": 1,
+      "bitmask": "0x80",
+      "bit_shift": 7,
+      "options": {
+        "EU": "0x00",
+        "US": "0x00",
+        "Japan": "0x80",
+        "Asia Pacific": "0x80"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "EU": "0x00",
+        "US": "0x00",
+        "Japan": "0x80",
+        "Asia Pacific": "0x80"
+      },
+      "value_to_label": {
+        "0x00": "EU / US",
+        "0x80": "Japan / Asia Pacific"
+      }
+    },
+    {
+      "id": "cfg_gmlan_ehu_ibus_258_did_14_b0_m02_market",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Market",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x14",
+      "did_length_bytes": 4,
+      "byte_index": 0,
+      "bitmask": "0x02",
+      "bit_shift": 1,
+      "options": {
+        "US": "0x00",
+        "EU": "0x00",
+        "CA": "0x02",
+        "GB": "0x02"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "US": "0x00",
+        "EU": "0x00",
+        "CA": "0x02",
+        "GB": "0x02"
+      },
+      "value_to_label": {
+        "0x00": "US / EU",
+        "0x02": "CA / GB"
+      }
+    },
+    {
+      "id": "cfg_gmlan_ehu_ibus_258_did_14_b0_m40_no_of_loudspeakers",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU No of loudspeakers",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x14",
+      "did_length_bytes": 4,
+      "byte_index": 0,
+      "bitmask": "0x40",
+      "bit_shift": 6,
+      "options": {
+        "4": "0x00",
+        "7": "0x00",
+        "9": "0x40",
+        "8": "0x40"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "4": "0x00",
+        "7": "0x00",
+        "9": "0x40",
+        "8": "0x40"
+      },
+      "value_to_label": {
+        "0x00": "4 / 7",
+        "0x40": "9 / 8"
+      }
+    },
+    {
+      "id": "cfg_gmlan_ehu_ibus_258_did_14_b2_m20_no_of_loudspeakers",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU No of loudspeakers",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x14",
+      "did_length_bytes": 4,
+      "byte_index": 2,
+      "bitmask": "0x20",
+      "bit_shift": 5,
+      "options": {
+        "4": "0x00",
+        "9": "0x00",
+        "7": "0x20"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "4": "0x00",
+        "9": "0x00",
+        "7": "0x20"
+      },
+      "value_to_label": {
+        "0x00": "4 / 9",
+        "0x20": "7"
+      }
+    },
+    {
+      "id": "cfg_gmlan_ehu_ibus_258_did_14_b2_m40_no_of_loudspeakers",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU No of loudspeakers",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x14",
+      "did_length_bytes": 4,
+      "byte_index": 2,
+      "bitmask": "0x40",
+      "bit_shift": 6,
+      "options": {
+        "4": "0x00",
+        "7": "0x40"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "4": "0x00",
+        "7": "0x40"
+      },
+      "value_to_label": {
+        "0x00": "4",
+        "0x40": "7"
+      }
+    },
+    {
+      "id": "cfg_gmlan_ehu_ibus_258_did_14_b2_m01_no_of_loudspeakers",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU No of loudspeakers",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x14",
+      "did_length_bytes": 4,
+      "byte_index": 2,
+      "bitmask": "0x01",
+      "bit_shift": 0,
+      "options": {
+        "4": "0x00",
+        "7": "0x00",
+        "8": "0x01"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "4": "0x00",
+        "7": "0x00",
+        "8": "0x01"
+      },
+      "value_to_label": {
+        "0x00": "4 / 7",
+        "0x01": "8"
+      }
+    },
+    {
+      "id": "cfg_gmlan_ehu_ibus_258_did_14_b2_m10_telephone",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Telephone",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x14",
+      "did_length_bytes": 4,
+      "byte_index": 2,
+      "bitmask": "0x10",
+      "bit_shift": 4,
+      "options": {
+        "Prepared without Microphone": "0x00",
+        "OnStar": "0x00",
+        "Prepared with Microphone": "0x10"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Prepared without Microphone": "0x00",
+        "OnStar": "0x00",
+        "Prepared with Microphone": "0x10"
+      },
+      "value_to_label": {
+        "0x00": "Prepared without Microphone / OnStar",
+        "0x10": "Prepared with Microphone"
+      }
+    },
+    {
+      "id": "cfg_gmlan_ehu_ibus_258_did_7b_b5_mff_telephone",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Telephone",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x7B",
+      "did_length_bytes": 7,
+      "byte_index": 5,
+      "bitmask": "0xFF",
+      "bit_shift": 0,
+      "options": {
+        "OnStar": "0x01",
+        "Prepared with Microphone": "0x02",
+        "Prepared without Microphone": "0x03"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "OnStar": "0x01",
+        "Prepared with Microphone": "0x02",
+        "Prepared without Microphone": "0x03"
+      },
+      "value_to_label": {
+        "0x01": "OnStar",
+        "0x02": "Prepared with Microphone",
+        "0x03": "Prepared without Microphone"
+      }
+    },
+    {
+      "id": "cfg_gmlan_ehu_ibus_258_did_7b_b6_mff_telephone",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Telephone",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x7B",
+      "did_length_bytes": 7,
+      "byte_index": 6,
+      "bitmask": "0xFF",
+      "bit_shift": 0,
+      "options": {
+        "OnStar": "0x01",
+        "Prepared with Microphone": "0x02",
+        "Prepared without Microphone": "0x03"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "OnStar": "0x01",
+        "Prepared with Microphone": "0x02",
+        "Prepared without Microphone": "0x03"
+      },
+      "value_to_label": {
+        "0x01": "OnStar",
+        "0x02": "Prepared with Microphone",
+        "0x03": "Prepared without Microphone"
+      }
+    },
+    {
+      "id": "cfg_gmlan_ehu_ibus_258_did_7b_b5_mff_model_year",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Model Year",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x7B",
+      "did_length_bytes": 7,
+      "byte_index": 5,
+      "bitmask": "0xFF",
+      "bit_shift": 0,
+      "options": {
+        "2006": "0x00",
+        "2009": "0x00",
+        "2007": "0x01",
+        "2010": "0x01",
+        "2008": "0x02"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "2006": "0x00",
+        "2009": "0x00",
+        "2007": "0x01",
+        "2010": "0x01",
+        "2008": "0x02"
+      },
+      "value_to_label": {
+        "0x00": "2006 / 2009",
+        "0x01": "2007 / 2010",
+        "0x02": "2008"
+      }
+    },
+    {
+      "id": "cfg_gmlan_ehu_ibus_258_did_7b_b6_mff_model_year",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "EHU Model Year",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x7B",
+      "did_length_bytes": 7,
+      "byte_index": 6,
+      "bitmask": "0xFF",
+      "bit_shift": 0,
+      "options": {
+        "2006": "0x00",
+        "2009": "0x00",
+        "2007": "0x01",
+        "2010": "0x01",
+        "2008": "0x02"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "2006": "0x00",
+        "2009": "0x00",
+        "2007": "0x01",
+        "2010": "0x01",
+        "2008": "0x02"
+      },
+      "value_to_label": {
+        "0x00": "2006 / 2009",
+        "0x01": "2007 / 2010",
+        "0x02": "2008"
+      }
+    }
+  ],
+  "procedures": [
+    {
+      "id": "proc_ident_dtc_gmlan_ehu_ibus_258",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "diagnostics_and_dtc",
+      "title": "EHU Identification & Fault Code Scan",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x90",
+          "save_as": "vin"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0xCB",
+          "save_as": "part_num"
+        },
+        {
+          "op": "read_dtc",
+          "service": "0xA9",
+          "subfunction": "0x81",
+          "status_mask": "0xFF"
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_ehu_ibus_258_did_7b_b5_mff_sound_system_setti",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure EHU Sound System Setting",
+      "config_ref": "cfg_gmlan_ehu_ibus_258_did_7b_b5_mff_sound_system_setti",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x7B",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 5,
+          "bitmask": "0xFF",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "VIN 81100001 ->",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x7B",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_ehu_ibus_258_did_7b_b6_mff_sound_system_setti",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure EHU Sound System Setting",
+      "config_ref": "cfg_gmlan_ehu_ibus_258_did_7b_b6_mff_sound_system_setti",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x7B",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 6,
+          "bitmask": "0xFF",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "VIN 81100001 ->",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x7B",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_ehu_ibus_258_did_14_b2_m06_no_of_loudspeakers",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure EHU No of loudspeakers",
+      "config_ref": "cfg_gmlan_ehu_ibus_258_did_14_b2_m06_no_of_loudspeakers",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x14",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 2,
+          "bitmask": "0x06",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "11",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x14",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_ehu_ibus_258_did_7b_b5_mff_no_of_loudspeakers",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure EHU No of loudspeakers",
+      "config_ref": "cfg_gmlan_ehu_ibus_258_did_7b_b5_mff_no_of_loudspeakers",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x7B",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 5,
+          "bitmask": "0xFF",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "12",
+          "default_hex": "0x01"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x7B",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_ehu_ibus_258_did_7b_b6_mff_no_of_loudspeakers",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure EHU No of loudspeakers",
+      "config_ref": "cfg_gmlan_ehu_ibus_258_did_7b_b6_mff_no_of_loudspeakers",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x7B",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 6,
+          "bitmask": "0xFF",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "12",
+          "default_hex": "0x01"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x7B",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_ehu_ibus_258_did_14_b2_m06_body_style",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure EHU Body Style",
+      "config_ref": "cfg_gmlan_ehu_ibus_258_did_14_b2_m06_body_style",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x14",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 2,
+          "bitmask": "0x06",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Sedan",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x14",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_ehu_ibus_258_did_02_b0_m07_radio",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure EHU Radio",
+      "config_ref": "cfg_gmlan_ehu_ibus_258_did_02_b0_m07_radio",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x02",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 0,
+          "bitmask": "0x07",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "US",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x02",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_ehu_ibus_258_did_08_b2_m38_radio",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure EHU Radio",
+      "config_ref": "cfg_gmlan_ehu_ibus_258_did_08_b2_m38_radio",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 2,
+          "bitmask": "0x38",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "US",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_ehu_ibus_258_did_14_b0_m02_radio",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure EHU Radio",
+      "config_ref": "cfg_gmlan_ehu_ibus_258_did_14_b0_m02_radio",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x14",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 0,
+          "bitmask": "0x02",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "US",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x14",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_ehu_ibus_258_did_14_b1_m80_radio",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure EHU Radio",
+      "config_ref": "cfg_gmlan_ehu_ibus_258_did_14_b1_m80_radio",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x14",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 1,
+          "bitmask": "0x80",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "EU",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x14",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_ehu_ibus_258_did_14_b0_m02_market",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure EHU Market",
+      "config_ref": "cfg_gmlan_ehu_ibus_258_did_14_b0_m02_market",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x14",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 0,
+          "bitmask": "0x02",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "US",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x14",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_ehu_ibus_258_did_14_b0_m40_no_of_loudspeakers",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure EHU No of loudspeakers",
+      "config_ref": "cfg_gmlan_ehu_ibus_258_did_14_b0_m40_no_of_loudspeakers",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x14",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 0,
+          "bitmask": "0x40",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "4",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x14",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_ehu_ibus_258_did_14_b2_m20_no_of_loudspeakers",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure EHU No of loudspeakers",
+      "config_ref": "cfg_gmlan_ehu_ibus_258_did_14_b2_m20_no_of_loudspeakers",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x14",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 2,
+          "bitmask": "0x20",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "4",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x14",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_ehu_ibus_258_did_14_b2_m40_no_of_loudspeakers",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure EHU No of loudspeakers",
+      "config_ref": "cfg_gmlan_ehu_ibus_258_did_14_b2_m40_no_of_loudspeakers",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x14",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 2,
+          "bitmask": "0x40",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "4",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x14",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_ehu_ibus_258_did_14_b2_m01_no_of_loudspeakers",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure EHU No of loudspeakers",
+      "config_ref": "cfg_gmlan_ehu_ibus_258_did_14_b2_m01_no_of_loudspeakers",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x14",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 2,
+          "bitmask": "0x01",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "4",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x14",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_ehu_ibus_258_did_14_b2_m10_telephone",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure EHU Telephone",
+      "config_ref": "cfg_gmlan_ehu_ibus_258_did_14_b2_m10_telephone",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x14",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 2,
+          "bitmask": "0x10",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Prepared without Microphone",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x14",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_ehu_ibus_258_did_7b_b5_mff_telephone",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure EHU Telephone",
+      "config_ref": "cfg_gmlan_ehu_ibus_258_did_7b_b5_mff_telephone",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x7B",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 5,
+          "bitmask": "0xFF",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "OnStar",
+          "default_hex": "0x01"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x7B",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_ehu_ibus_258_did_7b_b6_mff_telephone",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure EHU Telephone",
+      "config_ref": "cfg_gmlan_ehu_ibus_258_did_7b_b6_mff_telephone",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x7B",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 6,
+          "bitmask": "0xFF",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "OnStar",
+          "default_hex": "0x01"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x7B",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_ehu_ibus_258_did_7b_b5_mff_model_year",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure EHU Model Year",
+      "config_ref": "cfg_gmlan_ehu_ibus_258_did_7b_b5_mff_model_year",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x7B",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 5,
+          "bitmask": "0xFF",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "2006",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x7B",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_ehu_ibus_258_did_7b_b6_mff_model_year",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure EHU Model Year",
+      "config_ref": "cfg_gmlan_ehu_ibus_258_did_7b_b6_mff_model_year",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x7B",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 6,
+          "bitmask": "0xFF",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "2006",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x7B",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ehu_ibus_258_01_alert_chime",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "EHU System Warning Chime Tone Test",
+      "actuator_ref": "act_ae_gmlan_ehu_ibus_258_01_alert_chime",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x01",
+          "control_bytes": "0x01"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ehu_ibus_258_20_spk_lf",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "EHU Speaker Test Tone - Left Front",
+      "actuator_ref": "act_ae_gmlan_ehu_ibus_258_20_spk_lf",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x20",
+          "control_bytes": "0x01"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ehu_ibus_258_20_spk_rf",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "EHU Speaker Test Tone - Right Front",
+      "actuator_ref": "act_ae_gmlan_ehu_ibus_258_20_spk_rf",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x20",
+          "control_bytes": "0x02"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ehu_ibus_258_20_spk_lr",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "EHU Speaker Test Tone - Left Rear",
+      "actuator_ref": "act_ae_gmlan_ehu_ibus_258_20_spk_lr",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x20",
+          "control_bytes": "0x03"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ehu_ibus_258_20_spk_rr",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "EHU Speaker Test Tone - Right Rear",
+      "actuator_ref": "act_ae_gmlan_ehu_ibus_258_20_spk_rr",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x20",
+          "control_bytes": "0x04"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_ehu_ibus_258_20_spk_center",
+      "module_id": "gmlan_ehu_ibus_258",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "EHU Speaker Test Tone - Center Dash",
+      "actuator_ref": "act_ae_gmlan_ehu_ibus_258_20_spk_center",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x20",
+          "control_bytes": "0x09"
+        }
+      ]
+    }
+  ]
+}

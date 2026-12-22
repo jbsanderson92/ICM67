@@ -36,33 +36,92 @@ void SidHpdDriver::setWake5v(bool on) {
 #endif
 }
 
-void SidHpdDriver::enterSidSleep(uint32_t nowMs) {
-    if (displayOff_) {
-        if (wake5vOn_ && !wakeOffPending_) {
-            wakeOffPending_    = true;
-            wakeOffDeadlineMs_ = nowMs + HPD_WAKE_OFF_MAX_MS;
+void SidHpdDriver::forceStrictSleepNow() {
+    fadeActive_       = false;
+    wakeOffPending_   = false;
+    displayOff_       = true;
+    curGreenBrt_      = 0U;
+    curAmberBrt_      = 0U;
+    qHead_ = qTail_ = qCount_ = 0U;
+    dirtyGreenTiles_  = 0ULL;
+    dirtyOrangeTiles_ = 0U;
+    pendingTileDraw_  = false;
+    txState_          = HPD_TX_IDLE;
+    setWake5v(false);
+    pwrState_         = HPD_PWR_STRICT_SLEEP;
+}
+
+void SidHpdDriver::beginStandbyDrain(uint32_t nowMs) {
+    fadeActive_       = false;
+    qHead_ = qTail_ = qCount_ = 0U;
+    dirtyGreenTiles_  = 0ULL;
+    dirtyOrangeTiles_ = 0U;
+    pendingTileDraw_  = false;
+    curIconId_        = SID_ICON_NONE;
+    curIconStyle_     = 0U;
+    curDoorMask_      = 0U;
+    setBacklightHw(0x00U, 0x00U);
+    clearRegion(0x01U);
+    clearRegion(0x02U);
+    drawRegion(0x02U, 0x00U);
+    standbyOff();
+    pwrState_         = HPD_PWR_DRAIN_STANDBY;
+    wakeOffPending_   = true;
+    wakeOffDeadlineMs_= nowMs + HPD_WAKE_OFF_MAX_MS;
+}
+
+void SidHpdDriver::enterSidSleep(uint32_t nowMs, bool immediateCutoff) {
+    if (pwrState_ == HPD_PWR_STRICT_SLEEP || pwrState_ == HPD_PWR_DRAIN_STANDBY) {
+        return;
+    }
+    const bool emergency = immediateCutoff ||
+                           (haveTelem_ && telem_.battery_mv > 0U && telem_.battery_mv < 9500U);
+    if (pwrState_ == HPD_PWR_FADE_TO_SLEEP) {
+        if (emergency || !fadeEnabled_) {
+            beginStandbyDrain(nowMs);
         }
         return;
     }
-    // Blank + standby FIRST, then drop the +5V wake line once 0xC0 actually left the UART (tick()).
+
+    sleepHoldoffUntilMs_ = (nowMs + HPD_SLEEP_HOLDOFF_MS) | 1UL;
+    displayOff_          = true; // Immediately gate all text/tile/keepalive/status packets
     qHead_ = qTail_ = qCount_ = 0U;
     dirtyGreenTiles_     = 0ULL;
     dirtyOrangeTiles_    = 0U;
     pendingTileDraw_     = false;
-    setBacklight(0x00U, 0x00U);
-    standbyOff();
-    wakeOffPending_      = true;
-    wakeOffDeadlineMs_   = nowMs + HPD_WAKE_OFF_MAX_MS;
-    sleepHoldoffUntilMs_ = (nowMs + HPD_SLEEP_HOLDOFF_MS) | 1UL;
+
+    // Immediately extinguish and hide the 64x64 orange attention square
+    if (curIconId_ != SID_ICON_NONE || curDoorMask_ != 0U || curAmberBrt_ != 0U) {
+        curIconId_    = SID_ICON_NONE;
+        curIconStyle_ = 0U;
+        curDoorMask_  = 0U;
+        clearRegion(0x02U);
+        drawRegion(0x02U, 0x00U);
+        setBacklightHw(curGreenBrt_, 0x00U);
+    }
+
+    if (fadeEnabled_ && !emergency && curGreenBrt_ > 0U) {
+        pwrState_        = HPD_PWR_FADE_TO_SLEEP;
+        fadeStartGreen_  = curGreenBrt_;
+        fadeStartAmber_  = 0U;
+        targetGreenBrt_  = 0U;
+        targetAmberBrt_  = 0U;
+        fadeStep_        = 0U;
+        fadeActive_      = true;
+        lastFadeStepMs_  = nowMs;
+    } else {
+        beginStandbyDrain(nowMs);
+    }
 }
 
 void SidHpdDriver::exitSidSleep(uint32_t nowMs, uint32_t settleMs) {
+    pwrState_         = HPD_PWR_AWAKE;
     wakeOffPending_   = false;
     displayOff_       = false;
     needLayoutClear_  = true;
-    curIconId_        = 0xFFU;
-    curIconStyle_     = 0xFFU;
-    curDoorMask_      = 0xFFU;
+    curIconId_        = SID_ICON_NONE;
+    curIconStyle_     = 0U;
+    curDoorMask_      = 0U;
     qHead_ = qTail_ = qCount_ = 0U;   // drop any stale standby/backlight-off frames
     setWake5v(true);
     bootWakeMs_       = nowMs;
@@ -91,24 +150,44 @@ void SidHpdDriver::begin(IcmRouter* router, HardwareSerial* serial) {
         serial_->begin(SID_HPD_BAUD, SERIAL_8N1, PIN_C6_1_HPD_RX, PIN_C6_1_HPD_TX);
     }
 
-    qHead_     = 0U;
-    qTail_     = 0U;
-    qCount_    = 0U;
-    txFrames_  = 0U;
-    rxFrames_  = 0U;
-    txState_   = HPD_TX_BOOT_SETTLE;
+    qHead_      = 0U;
+    qTail_      = 0U;
+    qCount_     = 0U;
+    txFrames_   = 0U;
+    rxFrames_   = 0U;
+    pwrState_   = HPD_PWR_AWAKE;
+    txState_    = HPD_TX_BOOT_SETTLE;
     bootWakeMs_ = millis();
     enqueueBootHandshake();
 }
 
 void SidHpdDriver::enqueueBootHandshake() {
+    curIconId_    = SID_ICON_NONE;
+    curIconStyle_ = 0U;
+    curDoorMask_  = 0U;
+    lastGreenBrt_ = 0xFFU;
+    lastAmberBrt_ = 0xFFU;
     initLink();
     enqueueFrame(0x83U, nullptr, 0U);
-    setBacklight(0x50U, 0x00U);
+    // Start illumination at 0x00 with Region 0x02 cleared & hidden (zero stuck orange square);
+    // FADE engine smoothly ramps illumination up once clean text content is drawn.
+    setBacklightHw(0x00U, 0x00U);
     clearRegion(0x01U);
     clearRegion(0x02U);
     drawRegion(0x02U, 0x00U);
     lastKeepaliveMs_ = millis();
+    if (fadeEnabled_) {
+        fadeStartGreen_ = 0U;
+        fadeStartAmber_ = 0U;
+        fadeStep_       = 0U;
+        fadeActive_     = (targetGreenBrt_ > 0U || targetAmberBrt_ > 0U);
+        lastFadeStepMs_ = lastKeepaliveMs_;
+    } else {
+        fadeActive_ = false;
+        if (targetGreenBrt_ > 0U || targetAmberBrt_ > 0U) {
+            setBacklightHw(targetGreenBrt_, targetAmberBrt_);
+        }
+    }
 }
 
 bool SidHpdDriver::enqueueFrame(uint8_t cmd, const uint8_t* data, size_t len, bool highPrio) {
@@ -160,17 +239,119 @@ bool SidHpdDriver::initLink() {
     return enqueueFrame(0x81U, nullptr, 0U, true);
 }
 
-bool SidHpdDriver::setBacklight(uint8_t green, uint8_t amber) {
+bool SidHpdDriver::setBacklightHw(uint8_t green, uint8_t amber) {
     if (green > SID_HPD_BRT_GREEN_MAX)  green = SID_HPD_BRT_GREEN_MAX;
     if (amber > SID_HPD_BRT_ORANGE_MAX) amber = SID_HPD_BRT_ORANGE_MAX;
-    if (green == lastGreenBrt_ && amber == lastAmberBrt_) return true;
+    if (green == lastGreenBrt_ && amber == lastAmberBrt_) {
+        curGreenBrt_ = green;
+        curAmberBrt_ = amber;
+        return true;
+    }
     uint8_t d[2] = { green, amber };
     if (enqueueFrame(0x80U, d, 2U, true)) {
         lastGreenBrt_ = green;
         lastAmberBrt_ = amber;
+        curGreenBrt_  = green;
+        curAmberBrt_  = amber;
         return true;
     }
     return false;
+}
+
+bool SidHpdDriver::setBacklight(uint8_t green, uint8_t amber) {
+    setTargetBacklight(green, amber, millis());
+    return true;
+}
+
+void SidHpdDriver::setTargetBacklight(uint8_t green, uint8_t amber, uint32_t nowMs) {
+    if (green > SID_HPD_BRT_GREEN_MAX)  green = SID_HPD_BRT_GREEN_MAX;
+    if (amber > SID_HPD_BRT_ORANGE_MAX) amber = SID_HPD_BRT_ORANGE_MAX;
+
+    if (pwrState_ != HPD_PWR_AWAKE) {
+        targetGreenBrt_ = green;
+        targetAmberBrt_ = amber;
+        return;
+    }
+
+    // Immediate extinguish rule for the 64x64 orange square whenever an alert clears
+    if (amber == 0U && curAmberBrt_ != 0U) {
+        setBacklightHw(curGreenBrt_, 0U);
+    }
+
+    if (!fadeEnabled_) {
+        fadeActive_     = false;
+        targetGreenBrt_ = green;
+        targetAmberBrt_ = amber;
+        setBacklightHw(green, amber);
+        return;
+    }
+
+    if (targetGreenBrt_ == green && targetAmberBrt_ == amber) {
+        if (!fadeActive_ && (curGreenBrt_ != green || curAmberBrt_ != amber)) {
+            fadeStartGreen_ = curGreenBrt_;
+            fadeStartAmber_ = curAmberBrt_;
+            fadeStep_       = 0U;
+            fadeActive_     = true;
+            lastFadeStepMs_ = nowMs;
+        }
+        return;
+    }
+
+    targetGreenBrt_ = green;
+    targetAmberBrt_ = amber;
+    const int dg = (green >= curGreenBrt_) ? (green - curGreenBrt_) : (curGreenBrt_ - green);
+    const int da = (amber >= curAmberBrt_) ? (amber - curAmberBrt_) : (curAmberBrt_ - amber);
+    if (dg <= 3 && da <= 3) {
+        fadeActive_ = false;
+        setBacklightHw(green, amber);
+        return;
+    }
+
+    fadeStartGreen_ = curGreenBrt_;
+    fadeStartAmber_ = curAmberBrt_;
+    fadeStep_       = 0U;
+    fadeActive_     = true;
+    lastFadeStepMs_ = nowMs;
+}
+
+void SidHpdDriver::serviceBrightnessFade(uint32_t nowMs) {
+    if (!fadeActive_ || txState_ == HPD_TX_BOOT_SETTLE) {
+        return;
+    }
+    // On wake/boot fade-in, let the initial clear + text setup drain down to <= 3 frames first
+    // so clean text is drawn before illumination ramps up from 0.
+    if (pwrState_ == HPD_PWR_AWAKE && fadeStep_ == 0U && curGreenBrt_ == 0U && qCount_ > 3U) {
+        return;
+    }
+    if (qCount_ >= (HPD_CMD_QUEUE_SLOTS / 2U)) {
+        return;
+    }
+    if ((nowMs - lastFadeStepMs_) < HPD_FADE_STEP_MS) {
+        return;
+    }
+
+    lastFadeStepMs_ = nowMs;
+    fadeStep_++;
+    uint8_t nextG = targetGreenBrt_;
+    uint8_t nextA = targetAmberBrt_;
+    if (fadeStep_ < HPD_FADE_STEPS) {
+        const int32_t dg = static_cast<int32_t>(targetGreenBrt_) - static_cast<int32_t>(fadeStartGreen_);
+        const int32_t da = static_cast<int32_t>(targetAmberBrt_) - static_cast<int32_t>(fadeStartAmber_);
+        nextG = static_cast<uint8_t>(static_cast<int32_t>(fadeStartGreen_) +
+                                     (dg * static_cast<int32_t>(fadeStep_)) / static_cast<int32_t>(HPD_FADE_STEPS));
+        nextA = (targetAmberBrt_ == 0U)
+                    ? 0U
+                    : static_cast<uint8_t>(static_cast<int32_t>(fadeStartAmber_) +
+                                           (da * static_cast<int32_t>(fadeStep_)) / static_cast<int32_t>(HPD_FADE_STEPS));
+    } else {
+        fadeActive_ = false;
+    }
+
+    setBacklightHw(nextG, nextA);
+
+    if (pwrState_ == HPD_PWR_FADE_TO_SLEEP && !fadeActive_) {
+        beginStandbyDrain(nowMs);
+    }
 }
 
 bool SidHpdDriver::clearRegion(uint8_t regionId) {
@@ -422,49 +603,61 @@ void SidHpdDriver::handleSidCtrl(const IcmSidCtrlPayload& ctrl, uint32_t nowMs) 
     s3RendererActive_ = true;
     lastSidCtrlRxMs_  = nowMs;
     rawTileMode_      = ((ctrl.mode_flags & ICM_SID_CTRL_RAW_TILE_MODE) != 0U) || (SID_HPD_USE_RAW_TILES != 0);
-    orangeRawMode_    = rawTileMode_ || ((ctrl.mode_flags & ICM_SID_CTRL_ORANGE_RAW) != 0U);
+    orangeRawMode_    = false; // Region 0x02 orange attention square is strictly reserved for real orange alerts
     toolHoldActive_   = ((ctrl.mode_flags & ICM_SID_CTRL_TOOL_HOLD) != 0U);
+    fadeEnabled_      = ((ctrl.icon_style & ICM_SID_STYLE_TRANS_FADE) != 0U);
+    const uint8_t cleanStyle = static_cast<uint8_t>(ctrl.icon_style & ICM_SID_STYLE_MASK);
 
     // Single wake/sleep authority when S3 is alive: never OR powerSleeping_ against S3 tool overrides / 15s no-key wake
     const bool wantSleep = ((ctrl.mode_flags & ICM_SID_CTRL_SLEEP_OFF) != 0U);
     if (wantSleep) {
-        enterSidSleep(nowMs);
+        enterSidSleep(nowMs, false);
         return;
     }
 
-    if (displayOff_ || (ctrl.mode_flags & ICM_SID_CTRL_FORCE_REINIT) != 0U) {
+    if ((pwrState_ == HPD_PWR_FADE_TO_SLEEP) && wake5vOn_ && !wakeOffPending_ &&
+        ((ctrl.mode_flags & ICM_SID_CTRL_FORCE_REINIT) == 0U)) {
+        // Mid-transition FADE_OUT cancel: +5V rail and SID objects are still live;
+        // abort fade-out immediately and snap illumination right back to active brightness.
+        pwrState_            = HPD_PWR_AWAKE;
+        displayOff_          = false;
+        fadeActive_          = false;
+        sleepHoldoffUntilMs_ = 0U;
+        const bool hasAlertOnCancel = (ctrl.icon_id != SID_ICON_NONE) || (ctrl.door_mask != 0U);
+        targetGreenBrt_      = ctrl.green_brt;
+        targetAmberBrt_      = hasAlertOnCancel ? ctrl.orange_brt : 0x00U;
+        setBacklightHw(targetGreenBrt_, targetAmberBrt_);
+    } else if (pwrState_ != HPD_PWR_AWAKE || displayOff_ || (ctrl.mode_flags & ICM_SID_CTRL_FORCE_REINIT) != 0U) {
         // S3 is the single authority: re-assert +5V, wait the HPD settle, then rebuild the layout
-        const bool wasOff = displayOff_ || !wake5vOn_ || wakeOffPending_;
+        const bool wasOff = (pwrState_ != HPD_PWR_AWAKE) || displayOff_ || !wake5vOn_ || wakeOffPending_;
+        const bool hasAlertOnWake = (ctrl.icon_id != SID_ICON_NONE) || (ctrl.door_mask != 0U);
+        targetGreenBrt_ = ctrl.green_brt;
+        targetAmberBrt_ = hasAlertOnWake ? ctrl.orange_brt : 0x00U;
         exitSidSleep(nowMs, wasOff ? HPD_WAKE_SETTLE_MS : HPD_BOOT_SETTLE_MS);
-        if (orangeRawMode_ && haveOrangeFbData_ && ctrl.icon_id == SID_ICON_NONE && ctrl.door_mask == 0U) {
-            dirtyOrangeTiles_ = 0xFFU;
-            pendingTileDraw_  = true;
-        }
     }
 
-    setBacklight(ctrl.green_brt, ctrl.orange_brt);
+    const bool hasOrangeAlert = (ctrl.icon_id != SID_ICON_NONE) || (ctrl.door_mask != 0U);
+    const uint8_t safeAmberBrt = hasOrangeAlert ? ctrl.orange_brt : 0x00U;
+    setTargetBacklight(ctrl.green_brt, safeAmberBrt, nowMs);
+
     if (!rawTileMode_) {
-        if (ctrl.icon_id != SID_ICON_NONE || ctrl.door_mask != 0U) {
+        if (hasOrangeAlert) {
             dirtyOrangeTiles_ = 0U;
-            applyOrangeZone(ctrl.icon_id, ctrl.icon_style, ctrl.door_mask);
-        } else if (orangeRawMode_) {
-            if (curIconId_ != SID_ICON_NONE || curDoorMask_ != 0U) {
-                curIconId_    = SID_ICON_NONE;
-                curIconStyle_ = 0U;
-                curDoorMask_  = 0U;
-                clearRegion(0x02U);
-                if (haveOrangeFbData_) {
-                    dirtyOrangeTiles_ = 0xFFU;
-                    pendingTileDraw_  = true;
-                }
-            }
+            applyOrangeZone(ctrl.icon_id, cleanStyle, ctrl.door_mask);
         } else {
+            dirtyOrangeTiles_ = 0U;
             applyOrangeZone(SID_ICON_NONE, 0U, 0U);
         }
+    } else if (!hasOrangeAlert) {
+        dirtyOrangeTiles_ = 0U;
+        applyOrangeZone(SID_ICON_NONE, 0U, 0U);
     }
 }
 
 void SidHpdDriver::handleSidCell(const IcmSidCellPayload& cell) {
+    if (pwrState_ != HPD_PWR_AWAKE || displayOff_) {
+        return;
+    }
     if (!s3RendererActive_ && fallbackBuilt_) {
         needLayoutClear_ = true;
         fallbackBuilt_   = false;
@@ -510,11 +703,17 @@ void SidHpdDriver::handleSidCell(const IcmSidCellPayload& cell) {
 }
 
 void SidHpdDriver::handleSidFbDirty(const IcmSidFbDirtyPayload& fb) {
+    if (pwrState_ != HPD_PWR_AWAKE || displayOff_) {
+        return;
+    }
     s3RendererActive_ = true;
     const uint8_t cnt = (fb.tile_count > ICM_SID_TILE_BATCH_MAX) ? ICM_SID_TILE_BATCH_MAX : fb.tile_count;
     for (uint8_t k = 0; k < cnt; k++) {
         const IcmSidTile64& t = fb.tiles[k];
         if (t.panel == 0x02U && t.tile_idx < ORANGE_TILES) {
+            if (!rawTileMode_ || (curIconId_ == SID_ICON_NONE && curDoorMask_ == 0U)) {
+                continue; // Never draw idle content into Region 0x02 orange square
+            }
             const size_t off = static_cast<size_t>(t.tile_idx) * 8U * SID_PANEL_ORANGE_STRIDE;
             memcpy(&orangeFb_[off], t.bits, 64U);
             haveOrangeFbData_  = true;
@@ -534,9 +733,9 @@ void SidHpdDriver::handleSidFbDirty(const IcmSidFbDirtyPayload& fb) {
 }
 
 void SidHpdDriver::flushNextDirtyTile() {
-    if (displayOff_ || qCount_ >= (HPD_CMD_QUEUE_SLOTS - 2U)) return;
+    if (pwrState_ != HPD_PWR_AWAKE || displayOff_ || qCount_ >= (HPD_CMD_QUEUE_SLOTS - 2U)) return;
 
-    const bool allowOrangeTiles = rawTileMode_ || (orangeRawMode_ && curIconId_ == SID_ICON_NONE && curDoorMask_ == 0U);
+    const bool allowOrangeTiles = rawTileMode_ && (curIconId_ != SID_ICON_NONE || curDoorMask_ != 0U);
     if (allowOrangeTiles && dirtyOrangeTiles_ != 0U) {
         for (uint8_t ty = 0; ty < ORANGE_TILES; ty++) {
             if ((dirtyOrangeTiles_ & (1U << ty)) == 0U) continue;
@@ -574,7 +773,7 @@ void SidHpdDriver::flushNextDirtyTile() {
 }
 
 void SidHpdDriver::sendStatusToS3() {
-    if (!router_) return;
+    if (!router_ || coordinatedBusSleep_ || pwrState_ != HPD_PWR_AWAKE) return;
     IcmHpdStatusPayload st{};
     st.link_ok        = linkOk_ ? 1U : 0U;
     st.wake_5v_on     = wake5vOn_ ? 1U : 0U;
@@ -662,18 +861,24 @@ void SidHpdDriver::onUartPacket(const IcmPacketHeader& hdr, const uint8_t* paylo
                 IcmHpdIconBrtPayload b{};
                 memcpy(&b, payload, sizeof(b));
                 if (b.display_off != 0U) {
-                    enterSidSleep(millis());
-                } else if (!sleepHoldoffActive(millis())) {
-                    if (displayOff_) {
+                    enterSidSleep(millis(), b.night_panel == 0xFFU);
+                } else if (!sleepHoldoffActive(millis()) && !coordinatedBusSleep_) {
+                    if (pwrState_ == HPD_PWR_FADE_TO_SLEEP && wake5vOn_ && !wakeOffPending_) {
+                        pwrState_            = HPD_PWR_AWAKE;
+                        displayOff_          = false;
+                        fadeActive_          = false;
+                        sleepHoldoffUntilMs_ = 0U;
+                    } else if (pwrState_ != HPD_PWR_AWAKE || displayOff_) {
                         exitSidSleep(millis(), HPD_WAKE_SETTLE_MS);
                     }
                     displayOff_ = false;
                     setWake5v(true);
                     const uint8_t g = b.night_panel ? static_cast<uint8_t>(b.green_brt / 2U) : b.green_brt;
-                    setBacklight(g, b.amber_brt);
-                    if (b.icon_id > 0U) {
+                    const bool hasAlert = (b.icon_id > 0U) && (b.icon_state > 0U);
+                    setTargetBacklight(g, hasAlert ? b.amber_brt : 0x00U, millis());
+                    if (hasAlert) {
                         applyOrangeZone(b.icon_id, (b.icon_state == 2U) ? 2U : 1U, 0U);
-                    } else if (b.icon_state == 0U) {
+                    } else {
                         applyOrangeZone(SID_ICON_NONE, 0U, 0U);
                     }
                 }
@@ -687,17 +892,17 @@ void SidHpdDriver::onUartPacket(const IcmPacketHeader& hdr, const uint8_t* paylo
 }
 
 void SidHpdDriver::renderFallbackTelem(uint32_t nowMs) {
-    if (!haveTelem_ || s3CtrlAlive(nowMs)) return;
+    if (!haveTelem_ || s3CtrlAlive(nowMs) || coordinatedBusSleep_) return;
 
     const bool sleeping = (telem_.status_bits & ICM_TEL_SID_SLEEPING) != 0U;
     if (sleeping) {
-        if (!displayOff_) {
-            enterSidSleep(nowMs);
+        if (pwrState_ == HPD_PWR_AWAKE && !displayOff_) {
+            enterSidSleep(nowMs, false);
         }
         return;
     }
 
-    if (displayOff_) {
+    if (pwrState_ != HPD_PWR_AWAKE || displayOff_) {
         if (sleepHoldoffActive(nowMs)) return;   // 1.5 s holdoff after any sleep entry
         fallbackBuilt_ = false;
         exitSidSleep(nowMs, HPD_WAKE_SETTLE_MS);
@@ -707,14 +912,11 @@ void SidHpdDriver::renderFallbackTelem(uint32_t nowMs) {
     const uint8_t eff = night ? static_cast<uint8_t>(telem_.inst_brt / 2U) : telem_.inst_brt;
     const uint8_t greenBrt = static_cast<uint8_t>(map(constrain(eff, 15, 255), 15, 255, 0x18, SID_HPD_BRT_GREEN_MAX));
     const uint8_t doors    = telem_.door_mask;
-    const bool    turtle   = (telem_.status_bits & ICM_TEL_TURTLE_ACTIVE) != 0U;
-    const uint8_t amberBrt = (doors != 0U || turtle) ? SID_HPD_BRT_ORANGE_MAX : 0x00U;
-    setBacklight(greenBrt, amberBrt);
+    const uint8_t amberBrt = (doors != 0U) ? SID_HPD_BRT_ORANGE_MAX : 0x00U;
+    setTargetBacklight(greenBrt, amberBrt, nowMs);
 
     if (doors != 0U) {
         applyOrangeZone(SID_ICON_CAR, 1U, doors);
-    } else if (turtle) {
-        applyOrangeZone(SID_ICON_TURTLE, 1U, 0U);
     } else {
         applyOrangeZone(SID_ICON_NONE, 0U, 0U);
     }
@@ -772,17 +974,27 @@ void SidHpdDriver::renderFallbackTelem(uint32_t nowMs) {
 }
 
 void SidHpdDriver::tick(uint32_t nowMs) {
-    if ((rawTileMode_ || orangeRawMode_) && txState_ == HPD_TX_IDLE && qCount_ == 0U) {
+    if (pwrState_ == HPD_PWR_STRICT_SLEEP) {
+        return; // Strictly silent: zero HPD frames and zero COBS status packets
+    }
+
+    if (pwrState_ == HPD_PWR_AWAKE && rawTileMode_ && txState_ == HPD_TX_IDLE && qCount_ == 0U) {
         flushNextDirtyTile();
     }
 
+    serviceBrightnessFade(nowMs);
     pumpTxStateMachine(nowMs);
 
-    // Drop +5V SID wake only after the blank + 0xC0 standby frames drained (or a 400 ms cap)
-    if (wakeOffPending_ &&
+    // Drop +5V SID wake and lock into STRICT_SLEEP once final 0x80(0,0) + 0xC0 standby drained
+    if (pwrState_ == HPD_PWR_DRAIN_STANDBY &&
         ((qCount_ == 0U && txState_ == HPD_TX_IDLE) || static_cast<int32_t>(nowMs - wakeOffDeadlineMs_) >= 0)) {
-        wakeOffPending_ = false;
-        setWake5v(false);
+        forceStrictSleepNow();
+        return;
+    }
+
+    // Gate ALL periodic timers (fallback telemetry, HPD keepalive, COBS status) the instant sleep entry begins
+    if (coordinatedBusSleep_ || pwrState_ != HPD_PWR_AWAKE || displayOff_) {
+        return;
     }
 
     if (!s3CtrlAlive(nowMs) && !s3OverrideActive_ && (nowMs - lastRenderMs_) >= 200UL) {
@@ -794,7 +1006,7 @@ void SidHpdDriver::tick(uint32_t nowMs) {
         renderFallbackTelem(nowMs);
     }
 
-    if (!displayOff_ && (nowMs - lastKeepaliveMs_) >= SID_HPD_KEEPALIVE_MS && qCount_ < 2U) {
+    if ((nowMs - lastKeepaliveMs_) >= SID_HPD_KEEPALIVE_MS && qCount_ < 2U) {
         lastKeepaliveMs_ = nowMs;
         initLink();
     }

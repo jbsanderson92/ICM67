@@ -1,0 +1,1378 @@
+{
+  "schema_version": 3,
+  "module": {
+    "module_id": "gmlan_acc_ibus_245",
+    "code": "ACC",
+    "name": "Automatic Climate Control",
+    "protocol": "GMLAN_ISOTP",
+    "bus": "IBUS_33K3",
+    "obd_pins": [
+      1
+    ],
+    "baud_rate": 33333,
+    "req_id": "0x245",
+    "resp_id": "0x645",
+    "uudt_id": "0x545",
+    "wakeup_id": "0x198",
+    "default_session": {
+      "service": "0x10",
+      "subfunction": "0x02"
+    },
+    "tester_present": {
+      "service": "0x3E",
+      "payload": "0x3E",
+      "interval_ms": 2500
+    },
+    "dtc_profile_id": "gmlan_body_dtc_a9_14",
+    "eras": [
+      "NG93_FACELIFT_08_11",
+      "NG93_MOST_03_06",
+      "NG93_TRANSITION_07"
+    ],
+    "year_ranges_seen": [
+      "2002-2003",
+      "2007-2008",
+      "2009-2010"
+    ]
+  },
+  "live_data_pids": [
+    {
+      "id": "did_gmlan_acc_ibus_245_0x90",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Vehicle Identification Number (VIN)",
+      "service": "0x1A",
+      "did_or_pid": "0x90",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 136,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_acc_ibus_245_0x97",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "System Name / Engine Type",
+      "service": "0x1A",
+      "did_or_pid": "0x97",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 128,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_acc_ibus_245_0xc1",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Hardware Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xC1",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_acc_ibus_245_0xcb",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "End Model Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xCB",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_acc_ibus_245_0xc2",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Software Module Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xC2",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_acc_ibus_245_0xcc",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Base Model Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xCC",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_acc_ibus_245_0xdb",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Calibration Alpha Code",
+      "service": "0x1A",
+      "did_or_pid": "0xDB",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_acc_ibus_245_0x99",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Programming Date",
+      "service": "0x1A",
+      "did_or_pid": "0x99",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "bcd_date"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_acc_ibus_245_0x98",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Repair Shop / Tester Serial",
+      "service": "0x1A",
+      "did_or_pid": "0x98",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 80,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_acc_ibus_245_0x9a",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Diagnostic Data / State",
+      "service": "0x1A",
+      "did_or_pid": "0x9A",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_acc_ibus_245_0xb0",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ECU GMLAN Diagnostic Address",
+      "service": "0x1A",
+      "did_or_pid": "0xB0",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_acc_ibus_245_0x42_b0_m04_acc_market",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ACC Market ($42)",
+      "service": "0x1A",
+      "did_or_pid": "0x42",
+      "byte_offset": 0,
+      "bit_offset": 2,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "EU / ME",
+          "1": "GB / PA"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_acc_ibus_245_0x92_supplier_id",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ECU Supplier Code ($92)",
+      "service": "0x1A",
+      "did_or_pid": "0x92",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 72,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_acc_ibus_245_0xb2_mfg_data",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ECU Manufacturing Data ($B2)",
+      "service": "0x1A",
+      "did_or_pid": "0xB2",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 40,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_acc_ibus_245_0xd1_sw_ver_d1",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ECU Software Version ($D1)",
+      "service": "0x1A",
+      "did_or_pid": "0xD1",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_acc_ibus_245_0xdc_base_alpha",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Base Calibration Alpha Code ($DC)",
+      "service": "0x1A",
+      "did_or_pid": "0xDC",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    }
+  ],
+  "actuator_tests": [
+    {
+      "id": "act_ae_gmlan_acc_ibus_245_cpid_00",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ACC Return All Actuators to ECU ($AE 00)",
+      "service": "0xAE",
+      "cpid": "0x00",
+      "param_len": 0,
+      "control_bytes_activate": "",
+      "control_bytes_release": "",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_acc_ibus_245_cpid_01",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ACC Panel Display & Segment Self-Test",
+      "service": "0xAE",
+      "cpid": "0x01",
+      "param_len": 1,
+      "control_bytes_activate": "0x01",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_acc_ibus_245_cpid_03",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ACC Air Distribution Damper Calibration",
+      "service": "0xAE",
+      "cpid": "0x03",
+      "param_len": 1,
+      "control_bytes_activate": "0x01",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_acc_ibus_245_cpid_04",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ACC Cabin Blower Motor Speed Override (30%)",
+      "service": "0xAE",
+      "cpid": "0x04",
+      "param_len": 2,
+      "control_bytes_activate": "0x0190",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_acc_ibus_245_cpid_05",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ACC Defrost / Upper Distribution Stepper (50%)",
+      "service": "0xAE",
+      "cpid": "0x05",
+      "param_len": 2,
+      "control_bytes_activate": "0x01F4",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_acc_ibus_245_cpid_06",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ACC Panel / Vent Distribution Stepper (50%)",
+      "service": "0xAE",
+      "cpid": "0x06",
+      "param_len": 2,
+      "control_bytes_activate": "0x01F4",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_acc_ibus_245_cpid_07",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ACC Floor / Footwell Distribution Stepper (50%)",
+      "service": "0xAE",
+      "cpid": "0x07",
+      "param_len": 2,
+      "control_bytes_activate": "0x01F4",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_acc_ibus_245_cpid_08",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ACC Left Air-Mix Temperature Stepper (50%)",
+      "service": "0xAE",
+      "cpid": "0x08",
+      "param_len": 2,
+      "control_bytes_activate": "0x01F4",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_acc_ibus_245_cpid_39",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ACC Right Air-Mix Temperature Stepper (50%)",
+      "service": "0xAE",
+      "cpid": "0x39",
+      "param_len": 2,
+      "control_bytes_activate": "0x01F4",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_acc_ibus_245_cpid_09",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ACC Rear / Aux Distribution Stepper (50%)",
+      "service": "0xAE",
+      "cpid": "0x09",
+      "param_len": 2,
+      "control_bytes_activate": "0x01F4",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_acc_ibus_245_cpid_0a",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ACC Recirculation Flap Override (Recirculate)",
+      "service": "0xAE",
+      "cpid": "0x0A",
+      "param_len": 1,
+      "control_bytes_activate": "0x01",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_acc_ibus_245_cpid_0d",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ACC A/C Compressor Clutch Request (0x400 B0b1)",
+      "service": "0xAE",
+      "cpid": "0x0D",
+      "param_len": 1,
+      "control_bytes_activate": "0x01",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_acc_ibus_245_cpid_0e",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ACC Engine Cooling Fan Request (0x400 B0b2)",
+      "service": "0xAE",
+      "cpid": "0x0E",
+      "param_len": 1,
+      "control_bytes_activate": "0x01",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_acc_ibus_245_cpid_0f",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ACC Driver (Left) Heated Seat Output (100%)",
+      "service": "0xAE",
+      "cpid": "0x0F",
+      "param_len": 1,
+      "control_bytes_activate": "0x64",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_acc_ibus_245_cpid_10",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ACC Passenger (Right) Heated Seat Output (100%)",
+      "service": "0xAE",
+      "cpid": "0x10",
+      "param_len": 1,
+      "control_bytes_activate": "0x64",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_acc_ibus_245_cpid_35",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ACC Rear Window & Mirror Defrost Relay (100%)",
+      "service": "0xAE",
+      "cpid": "0x35",
+      "param_len": 1,
+      "control_bytes_activate": "0x64",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_acc_ibus_245_cpid_30",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ACC Driver (Left) Ventilated Seat Fan (50%)",
+      "service": "0xAE",
+      "cpid": "0x30",
+      "param_len": 2,
+      "control_bytes_activate": "0x0032",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_acc_ibus_245_cpid_31",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ACC Passenger (Right) Ventilated Seat Fan (50%)",
+      "service": "0xAE",
+      "cpid": "0x31",
+      "param_len": 2,
+      "control_bytes_activate": "0x0032",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_acc_ibus_245_cpid_a1",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ACC Manual Blower Level Request (0x400 B0[4:3])",
+      "service": "0xAE",
+      "cpid": "0xA1",
+      "param_len": 1,
+      "control_bytes_activate": "0x02",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    }
+  ],
+  "configurations_3b": [
+    {
+      "id": "cfg_gmlan_acc_ibus_245_did_42_b0_m04_market",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ACC Market",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x42",
+      "did_length_bytes": 32,
+      "byte_index": 0,
+      "bitmask": "0x04",
+      "bit_shift": 2,
+      "options": {
+        "EU": "0x00",
+        "ME": "0x00",
+        "GB": "0x04",
+        "PA": "0x04"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "EU": "0x00",
+        "ME": "0x00",
+        "GB": "0x04",
+        "PA": "0x04"
+      },
+      "value_to_label": {
+        "0x00": "EU / ME",
+        "0x04": "GB / PA"
+      }
+    }
+  ],
+  "procedures": [
+    {
+      "id": "proc_ident_dtc_gmlan_acc_ibus_245",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "diagnostics_and_dtc",
+      "title": "ACC Identification & Fault Code Scan",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x90",
+          "save_as": "vin"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0xCB",
+          "save_as": "part_num"
+        },
+        {
+          "op": "read_dtc",
+          "service": "0xA9",
+          "subfunction": "0x81",
+          "status_mask": "0xFF"
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_acc_ibus_245_did_42_b0_m04_market",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure ACC Market",
+      "config_ref": "cfg_gmlan_acc_ibus_245_did_42_b0_m04_market",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x42",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 0,
+          "bitmask": "0x04",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "EU",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x42",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_acc_ibus_245_cpid_00",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "ACC Return All Actuators to ECU ($AE 00)",
+      "actuator_ref": "act_ae_gmlan_acc_ibus_245_cpid_00",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x00",
+          "control_bytes": ""
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_acc_ibus_245_cpid_01",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "ACC Panel Display & Segment Self-Test",
+      "actuator_ref": "act_ae_gmlan_acc_ibus_245_cpid_01",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x01",
+          "control_bytes": "0x01"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_acc_ibus_245_cpid_03",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "ACC Air Distribution Damper Calibration",
+      "actuator_ref": "act_ae_gmlan_acc_ibus_245_cpid_03",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x03",
+          "control_bytes": "0x01"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_acc_ibus_245_cpid_04",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "ACC Cabin Blower Motor Speed Override (30%)",
+      "actuator_ref": "act_ae_gmlan_acc_ibus_245_cpid_04",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x04",
+          "control_bytes": "0x0190"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_acc_ibus_245_cpid_05",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "ACC Defrost / Upper Distribution Stepper (50%)",
+      "actuator_ref": "act_ae_gmlan_acc_ibus_245_cpid_05",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x05",
+          "control_bytes": "0x01F4"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_acc_ibus_245_cpid_06",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "ACC Panel / Vent Distribution Stepper (50%)",
+      "actuator_ref": "act_ae_gmlan_acc_ibus_245_cpid_06",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x06",
+          "control_bytes": "0x01F4"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_acc_ibus_245_cpid_07",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "ACC Floor / Footwell Distribution Stepper (50%)",
+      "actuator_ref": "act_ae_gmlan_acc_ibus_245_cpid_07",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x07",
+          "control_bytes": "0x01F4"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_acc_ibus_245_cpid_08",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "ACC Left Air-Mix Temperature Stepper (50%)",
+      "actuator_ref": "act_ae_gmlan_acc_ibus_245_cpid_08",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x08",
+          "control_bytes": "0x01F4"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_acc_ibus_245_cpid_39",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "ACC Right Air-Mix Temperature Stepper (50%)",
+      "actuator_ref": "act_ae_gmlan_acc_ibus_245_cpid_39",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x39",
+          "control_bytes": "0x01F4"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_acc_ibus_245_cpid_09",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "ACC Rear / Aux Distribution Stepper (50%)",
+      "actuator_ref": "act_ae_gmlan_acc_ibus_245_cpid_09",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x09",
+          "control_bytes": "0x01F4"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_acc_ibus_245_cpid_0a",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "ACC Recirculation Flap Override (Recirculate)",
+      "actuator_ref": "act_ae_gmlan_acc_ibus_245_cpid_0a",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x0A",
+          "control_bytes": "0x01"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_acc_ibus_245_cpid_0d",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "ACC A/C Compressor Clutch Request (0x400 B0b1)",
+      "actuator_ref": "act_ae_gmlan_acc_ibus_245_cpid_0d",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x0D",
+          "control_bytes": "0x01"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_acc_ibus_245_cpid_0e",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "ACC Engine Cooling Fan Request (0x400 B0b2)",
+      "actuator_ref": "act_ae_gmlan_acc_ibus_245_cpid_0e",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x0E",
+          "control_bytes": "0x01"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_acc_ibus_245_cpid_0f",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "ACC Driver (Left) Heated Seat Output (100%)",
+      "actuator_ref": "act_ae_gmlan_acc_ibus_245_cpid_0f",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x0F",
+          "control_bytes": "0x64"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_acc_ibus_245_cpid_10",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "ACC Passenger (Right) Heated Seat Output (100%)",
+      "actuator_ref": "act_ae_gmlan_acc_ibus_245_cpid_10",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x10",
+          "control_bytes": "0x64"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_acc_ibus_245_cpid_35",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "ACC Rear Window & Mirror Defrost Relay (100%)",
+      "actuator_ref": "act_ae_gmlan_acc_ibus_245_cpid_35",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x35",
+          "control_bytes": "0x64"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_acc_ibus_245_cpid_30",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "ACC Driver (Left) Ventilated Seat Fan (50%)",
+      "actuator_ref": "act_ae_gmlan_acc_ibus_245_cpid_30",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x30",
+          "control_bytes": "0x0032"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_acc_ibus_245_cpid_31",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "ACC Passenger (Right) Ventilated Seat Fan (50%)",
+      "actuator_ref": "act_ae_gmlan_acc_ibus_245_cpid_31",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x31",
+          "control_bytes": "0x0032"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_acc_ibus_245_cpid_a1",
+      "module_id": "gmlan_acc_ibus_245",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "ACC Manual Blower Level Request (0x400 B0[4:3])",
+      "actuator_ref": "act_ae_gmlan_acc_ibus_245_cpid_a1",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0xA1",
+          "control_bytes": "0x02"
+        }
+      ]
+    }
+  ]
+}

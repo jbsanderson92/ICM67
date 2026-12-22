@@ -69,7 +69,16 @@ enum SidUiAction : uint8_t {
     SID_ACT_SELECT           = 9,
     SID_ACT_CLEAR_ALL        = 10,
     SID_ACT_SET_SPEED_WARN_EN= 11,
-    SID_ACT_TOGGLE_SPEED_WARN= 12
+    SID_ACT_TOGGLE_SPEED_WARN= 12,
+    SID_ACT_WAKE             = 13
+};
+
+enum SidOverTempAlertFlags : uint8_t {
+    SID_OT_FLG_COOLANT     = (1U << 0), // CC_HOT_ENGINE (Coolant °F)
+    SID_OT_FLG_IAT         = (1U << 1), // CC_HOT_ENGINE (IAT °F)
+    SID_OT_FLG_OIL_PRESS   = (1U << 2), // CC_OIL_PRESS_LOW
+    SID_OT_FLG_COOLANT_LVL = (1U << 3), // CC_COOLANT_LOW
+    SID_OT_FLG_ATF         = (1U << 4)  // CC_GEARBOX_HOT (ATF °F)
 };
 
 struct SidUiActionPayload {
@@ -84,7 +93,10 @@ struct SidUiActionPayload {
     uint8_t overTempFlags;
     int16_t coolantF;
     int16_t iatF;
+    int16_t atfF;
     uint8_t speedWarnEnabled;
+    uint8_t sidTransMode;
+    uint8_t tempUnitF;
 };
 
 struct UiOutboundCmd {
@@ -136,6 +148,7 @@ struct VehicleStateSnapshot {
     // Power & Telemetry
     uint8_t  powerMode       = ICM_PWR_SLEEP_OFF;
     uint8_t  powerFlags      = 0;
+    bool     sysSleeping     = false;
     uint8_t  keyOutRemSec    = 30;
     uint16_t rpm             = 0;
     uint16_t speedKph10      = 0;
@@ -159,7 +172,7 @@ struct VehicleStateSnapshot {
     uint8_t  instBrt         = 255;
     uint16_t batteryMv       = 0;
     uint8_t  dtcCount        = 0;
-    uint16_t statusBits      = (ICM2_DEFAULT_MARRIED ? ICM_TEL_MARRIED_045 : 0U);
+    uint16_t statusBits      = (ICM2_DEFAULT_MARRIED ? static_cast<uint16_t>(ICM_TEL_MARRIED_045) : 0U);
     uint16_t marriageCodeA   = 0U;
     uint16_t telltaleBits    = 0U;
     uint8_t  dashFbFlags     = 0;
@@ -225,6 +238,7 @@ struct VehicleStateSnapshot {
 
     // Local UI-synced customization mirror & SID-HPD state
     uint8_t  unitCfg         = UI_USE_IMPERIAL_MPG ? 0x20U : 0x10U;
+    bool     tempUnitF       = true; // Persistent global °F / °C (defaults to °F)
     uint8_t  doorLockMask    = 0x00U;
     bool     nightPanel      = false;
     bool     espOffActive    = false;

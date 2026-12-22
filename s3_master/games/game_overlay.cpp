@@ -380,7 +380,7 @@ uint32_t presentedFps() { return s_fps; }
 
 int menu(const char* title, const char* const* items, int n, bool keepPaused) {
     pause();
-    const int sel = sa::pickFromList(title, items, n, "RESUME");
+    const int sel = sa::pickFromList(title, items, n, "Resume");
     if (!keepPaused) resume();
     return sel;
 }

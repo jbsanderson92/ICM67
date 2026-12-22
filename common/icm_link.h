@@ -27,13 +27,19 @@ public:
     void pollRx(RxFn&& onPacket) {
         if (!serial_) return;
         while (serial_->available() > 0) {
+            const uint32_t nowMs = millis();
+            if ((rxLen_ > 0 || rxOverflow_) && lastByteRxMs_ != 0U && icm_elapsed_ms(nowMs, lastByteRxMs_) > 25UL) {
+                rxLen_      = 0;
+                rxOverflow_ = false;
+            }
+            lastByteRxMs_ = nowMs;
             uint8_t b = static_cast<uint8_t>(serial_->read());
             rxBytes_++;
             if (b == ICM_COBS_DELIMITER) {
-                if (rxLen_ > 0) {
+                if (rxLen_ > 0 && !rxOverflow_) {
                     processWireFrame(onPacket);
-                    rxLen_ = 0;
                 }
+                rxLen_      = 0;
                 rxOverflow_ = false;
                 continue;
             }
@@ -51,6 +57,7 @@ public:
     }
 
     void serviceTx();
+    void sendSyncDelimiter();
 
     uint32_t rxBytes() const { return rxBytes_; }
     uint32_t baud() const { return baud_; }
@@ -118,6 +125,7 @@ private:
     uint32_t uartDrops_ = 0;
     uint32_t seqDrops_  = 0;
     uint32_t lastRxMs_  = 0;
+    uint32_t lastByteRxMs_ = 0;
 };
 
 class IcmRouter {

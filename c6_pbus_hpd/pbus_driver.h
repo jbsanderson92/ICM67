@@ -20,7 +20,7 @@ public:
     void poll(uint32_t nowMs);
     void tick(uint32_t nowMs);
 
-    bool transmit(uint16_t canId, const uint8_t* data, uint8_t dlc, bool selfTx = true, bool logToStream = true, uint32_t timeoutMs = 0U);
+    bool transmit(uint16_t canId, const uint8_t* data, uint8_t dlc, bool selfTx = true, bool logToStream = true, uint32_t timeoutMs = 0U, bool userCrankTx = false);
     void onUartPacket(const IcmPacketHeader& hdr, const uint8_t* payload);
     void notifyS3Heartbeat(uint32_t nowMs);
     void setRawCanStreamEnabled(bool en, uint32_t nowMs);
@@ -33,7 +33,20 @@ public:
     static constexpr uint32_t kNominalBitrate = 500000UL;
 
     bool isHealthy(uint32_t nowMs) const;
+    bool hasExternalActivityWithin(uint32_t nowMs, uint32_t windowMs) const;
+    uint32_t externalSilenceMs(uint32_t nowMs) const;
+    bool isBusyForSleep() const { return crankActive_ || (crankPhase_ != CRANK_PHASE_IDLE) || synthActive_ || scanner_.isBusy() || flashSafeMode_; }
+    void setUartSleepActive(bool sleeping) { uartSleepActive_ = sleeping; }
+    bool isUartSleepActive() const { return uartSleepActive_; }
+    bool consumeWakeEdge() {
+        const bool w = wokeFromSleepEdge_;
+        wokeFromSleepEdge_ = false;
+        return w;
+    }
     bool isBusOff() const { return busOff_; }
+    // Honest link-state bits for IcmHeartbeatPayload::link_flags (enum IcmHbLinkFlags, always ICM_HB_LINK_VALID).
+    // EXT_SEEN/EXT_LIVE come ONLY from external std frames (!msg.extd && !msg.self).
+    uint8_t linkFlags(uint32_t nowMs) const;
     uint16_t rpm() const { return telem_.rpm; }
     uint32_t rxFrames() const { return rxFrames_; }
     uint32_t txFrames() const { return txFrames_; }
@@ -47,6 +60,8 @@ private:
     uint8_t applyBitrate(uint32_t bps);   // enum IcmCanBitrateStatus (SD flasher high-speed programming)
     void handleBitrateCmd(const IcmCanBitratePayload& req);
     bool ensureTwaiRunning();
+    void abortStalePendingTx(uint32_t nowMs);
+    void serviceTwaiAlerts(uint32_t nowMs);
     void setListenOnly(bool listenOnly);
     void loadBusModeNvs();
     void saveBusModeNvs();
@@ -74,7 +89,9 @@ private:
     void handleCrankCmd(const IcmCrankCmdPayload& cmd, uint32_t nowMs);
     void serviceCrank(uint32_t nowMs);
     void serviceCrankActuation(uint32_t nowMs);
-    void sendCrank140Frame(bool crankReq, uint32_t nowMs);
+    bool isAutoGearParkedOrNeutral(uint32_t nowMs) const;
+    bool sendCim245Cmd(uint8_t sid);
+    bool sendCrank380Frame(uint8_t sysPwrMode);
     void stopCrankNow(uint32_t nowMs, bool enterCooldown);
     void serviceSynthBurst(uint32_t nowMs);
     void servicePeriodic740(uint32_t nowMs);
@@ -109,11 +126,20 @@ private:
     uint16_t             learnedRespId_ = 0;
     uint16_t             learnedUudtId_ = 0;
     uint32_t             lastRxMs_      = 0;
+    uint32_t             lastExternalRxMs_ = 0;
+    bool                 hasExternalRx_    = false;
+    bool                 wokeFromSleepEdge_= false;
+    bool                 uartSleepActive_  = false;
     uint32_t             lastStatusMs_  = 0;
     uint32_t             twaiBusErr_    = 0;
     uint8_t              twaiState_     = 0xFFU;
     uint8_t              twaiTxErr_     = 0;
     uint8_t              twaiRxErr_     = 0;
+    bool                 txFailPending_ = false;  // TWAI_ALERT_TX_FAILED seen; cleared by the next external RX
+    uint32_t             lastTxFailMs_  = 0;
+    uint32_t             lastTxAttemptMs_ = 0;
+    uint32_t             lastTxAbortMs_ = 0;
+    bool                 errPassive_    = false;  // TWAI_ALERT_ERR_PASS / counters >= 128
     bool                 prevHealthy_   = false;
     uint16_t             lastRxIds_[4]{ 0xFFFFU, 0xFFFFU, 0xFFFFU, 0xFFFFU };
 
@@ -177,7 +203,14 @@ private:
     uint8_t               lastExpectedResp4_[4]{};
     bool                  haveChallenge_ = false;
 
-    // Milestone 3 PUSH START state & Car-Safe DEBUG Bus Mode
+    // Verified P-Bus 0x245 ($28/$3E/$20) + 0x380 (CRANK) Push-to-Start state & Car-Safe DEBUG Bus Mode
+    enum CrankPhase : uint8_t {
+        CRANK_PHASE_IDLE          = 0,
+        CRANK_PHASE_WAIT_AFTER_28 = 1,
+        CRANK_PHASE_REARM         = 2,
+        CRANK_PHASE_ASSERT        = 3,
+        CRANK_PHASE_RELEASE       = 4
+    };
     uint8_t               specialFlags_             = 0U;
     uint8_t               debugMode_                = DEFAULT_DEBUG_BUS_MODE;
     uint8_t               busTxFlags_               = DEFAULT_BUS_TX_FLAGS;
@@ -186,11 +219,21 @@ private:
     uint32_t              last110ValidMs_           = 0U;
     uint32_t              lastRpmValidMs_           = 0U;
     uint32_t              last280ValidMs_           = 0U;
+    uint32_t              last320ValidMs_           = 0U;
+    uint32_t              zeroSpeedSinceMs_         = 0U;
     uint32_t              last740TxMs_              = 0U;
-    uint8_t               rawCim140_[8]{};
-    bool                  haveCim140_               = false;
-    uint32_t              lastCim140Ms_             = 0U;
-    uint8_t               crankCtr140_              = 0U;
+    uint8_t               lastRx380_[8]{};
+    bool                  haveRx380_                = false;
+    uint32_t              lastRx380Ms_              = 0U;
+    uint8_t               crankBase380_[8]{};
+    uint8_t               crankCnt380_              = 0U;
+    bool                  engineRanThisIgnCycle_    = false;
+    bool                  cimMuted28_               = false;
+    CrankPhase            crankPhase_               = CRANK_PHASE_IDLE;
+    uint8_t               crankRearmRem_            = 0U;
+    uint8_t               crankReleaseStep_         = 0U;
+    uint32_t              crankNextStepMs_          = 0U;
+    uint32_t              lastCim3ETxMs_            = 0U;
     bool                  crankActive_              = false;
     bool                  requireStopBeforeNextHold_= false;
     bool                  forceTelemEmit_           = false;
@@ -198,8 +241,6 @@ private:
     uint32_t              lastCrankCmdMs_           = 0U;
     uint16_t              crankHoldTtlMs_           = PUSH_START_CMD_TTL_MS;
     uint32_t              crankCooldownUntilMs_     = 0U;
-    uint32_t              lastCrank140TxMs_         = 0U;
-    uint32_t              lastCrank488TxMs_         = 0U;
 
     // Bench selftest synthetic CAN->UART->SD burst (zero TWAI TX)
     bool                  synthActive_              = false;

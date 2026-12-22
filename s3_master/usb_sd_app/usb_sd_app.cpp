@@ -1,9 +1,11 @@
 #include "usb_sd_app.h"
 
 #include <SPI.h>
+#include <SD.h>
 #include <atomic>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -11,6 +13,7 @@
 
 #include "../sd_logger.h"
 #include "../shared_state.h"
+#include "../boot_handoff.h"
 
 #include "soc/soc_caps.h"
 #include "sdkconfig.h"
@@ -65,6 +68,12 @@ std::atomic<uint32_t> s_lastReadMs{0U};
 std::atomic<uint32_t> s_lastWriteMs{0U};
 
 uint32_t s_confirmArmUntilMs = 0U;
+
+// Local (FAT-mounted) card stats cached for the renderer
+bool     s_localSdOk       = false;
+uint64_t s_localCardBytes  = 0ULL;
+uint64_t s_localTotalBytes = 0ULL;
+uint64_t s_localUsedBytes  = 0ULL;
 
 void ensureBlockIoMutex() {
     if (!s_blockIoMutex) {
@@ -498,7 +507,9 @@ bool usbSdAppForceExitAndRemount() {
     s_confirmArmUntilMs = 0U;
     s_appOpen.store(false, std::memory_order_release);
 
-    return sdLoggerRemountAndResumeFromUsb();
+    const bool remounted = sdLoggerRemountAndResumeFromUsb();
+    usbSdAppRefreshLocalStats();
+    return remounted;
 #else
     s_confirmArmUntilMs = 0U;
     s_appOpen.store(false, std::memory_order_release);
@@ -539,6 +550,25 @@ void usbSdAppGetSnapshot(uint32_t nowMs, UsbSdAppSnapshot& out) {
     out.writeActive   = (lw != 0U) && ((nowMs - lw) < kIoActivityHoldMs);
     out.confirmExitArmed = (s_confirmArmUntilMs != 0U) &&
                            (static_cast<int32_t>(nowMs - s_confirmArmUntilMs) < 0);
+    out.localSdOk       = s_localSdOk;
+    out.localCardBytes  = s_localCardBytes;
+    out.localTotalBytes = s_localTotalBytes;
+    out.localUsedBytes  = s_localUsedBytes;
+    out.rtcSynced       = icmClockRtcSynced();
+}
+
+void usbSdAppRefreshLocalStats() {
+    if (s_appOpen.load(std::memory_order_acquire)) return;   // PC owns the raw LBA device
+    Spi2Guard guard(true);
+    const uint8_t ct = SD.cardType();
+    s_localSdOk = (ct != CARD_NONE);
+    if (s_localSdOk) {
+        s_localCardBytes  = SD.cardSize();
+        s_localTotalBytes = SD.totalBytes();
+        s_localUsedBytes  = SD.usedBytes();
+    } else {
+        s_localCardBytes = s_localTotalBytes = s_localUsedBytes = 0ULL;
+    }
 }
 
 uint32_t usbSdAppComputeUiHash(uint32_t nowMs, uint32_t themeSeq) {
@@ -555,6 +585,10 @@ uint32_t usbSdAppComputeUiHash(uint32_t nowMs, uint32_t themeSeq) {
     h = fnvMix(h, snap.readActive ? 1U : 0U);
     h = fnvMix(h, snap.writeActive ? 1U : 0U);
     h = fnvMix(h, snap.confirmExitArmed ? 1U : 0U);
+    h = fnvMix(h, snap.localSdOk ? 1U : 0U);
+    h = fnvMix(h, static_cast<uint32_t>(snap.localUsedBytes >> 20));
+    h = fnvMix(h, snap.rtcSynced ? 1U : 0U);
+    h = fnvMix(h, static_cast<uint32_t>(time(nullptr) / 60));   // RTC readout minute
     h = fnvMix(h, themeSeq);
     return h;
 }
@@ -565,119 +599,187 @@ void usbSdAppDrawScreen(const UsbSdUiDrawArgs& args, uint32_t nowMs) {
     UsbSdAppSnapshot snap{};
     usbSdAppGetSnapshot(nowMs, snap);
     const UiThemePalette& p = *args.pal;
-    LocalStripDraw c(*args.sp, args.stripY, args.stripH);
+    UiStripSpriteAdapter c(*args.sp, args.stripY, args.stripH, ICM_LCD_WIDTH);
 
-    // Row 1: Live USB/SCSI state badge + Detected card capacity
-    const int r1Y = static_cast<int>(args.bodyTopY) + 4;
-    const int r1H = 30;
-    if (c.intersectsY(r1Y, r1H)) {
-        const char* stateTxt = "SD NOT READY";
-        uint32_t    stFill   = 0x2C0808UL;
-        uint32_t    stBorder = kColRedBright;
-        uint32_t    stText   = kColRedBright;
-        if (snap.state == USB_SD_STATE_MOUNTED_TO_PC) {
-            stateTxt = "MOUNTED TO PC";
-            stFill   = 0x092412UL;
-            stBorder = kColEmerald;
-            stText   = kColEmerald;
-        } else if (snap.state == USB_SD_STATE_EJECTED_BY_PC) {
-            stateTxt = "EJECTED BY PC";
-            stFill   = 0x08222CUL;
-            stBorder = kColCyan;
-            stText   = kColCyan;
-        }
-
-        c.fillRoundRect(10, r1Y, 232, r1H, 6, stFill);
-        c.drawRoundRect(10, r1Y, 232, r1H, 6, stBorder);
-        c.drawText(stateTxt, 126, r1Y + r1H / 2, args.font24, stText, MC_DATUM);
-
-        c.fillRoundRect(250, r1Y, 220, r1H, 6, p.card);
-        c.drawRoundRect(250, r1Y, 220, r1H, 6, p.line);
-
-        char capBuf[24];
-        if (!snap.supportedBuild) {
-            snprintf(capBuf, sizeof(capBuf), "NEED OTG");
-        } else if (snap.capacityBytes == 0ULL) {
-            snprintf(capBuf, sizeof(capBuf), "NO CARD");
-        } else if (snap.capacityBytes >= (1024ULL * 1024ULL * 1024ULL)) {
-            const float gb = static_cast<float>(snap.capacityBytes) / (1024.0f * 1024.0f * 1024.0f);
-            snprintf(capBuf, sizeof(capBuf), "%.2f GB", gb);
+    auto fmtBytes = [](uint64_t b, char* out, size_t cap) {
+        if (b >= (1024ULL * 1024ULL * 1024ULL)) {
+            snprintf(out, cap, "%.2f GB", static_cast<double>(b) / (1024.0 * 1024.0 * 1024.0));
         } else {
-            const float mb = static_cast<float>(snap.capacityBytes) / (1024.0f * 1024.0f);
-            snprintf(capBuf, sizeof(capBuf), "%.1f MB", mb);
+            snprintf(out, cap, "%.1f MB", static_cast<double>(b) / (1024.0 * 1024.0));
         }
-        c.drawText(capBuf, 260, r1Y + r1H / 2, args.font24,
-                   (snap.capacityBytes > 0ULL) ? p.bright : kColAmber, ML_DATUM);
-        c.drawText(snap.supportedBuild ? "512B LBA" : "USB_MODE=0",
-                   462, r1Y + r1H / 2, &fonts::Font2, p.dim, MR_DATUM);
+    };
+
+    // Row 1: Elevated mount-state status card + recessed DS1339 RTC timestamp well
+    const int r1Y = static_cast<int>(args.bodyTopY) + 3;   // 46
+    const int r1H = 30;                                    // 46..76
+    if (c.intersectsY(r1Y, r1H)) {
+        const char* stateTxt = "NO SD CARD";
+        uint32_t    stCol    = kColRedBright;
+        uint32_t    stFill   = 0x220B0CUL;
+        if (!snap.active) {
+            if (snap.localSdOk) { stateTxt = "SD READY"; stCol = p.primary; stFill = uiBlendRgb(0x10171CUL, p.card, 120U); }
+        } else if (snap.state == USB_SD_STATE_MOUNTED_TO_PC) {
+            stateTxt = "USB ACTIVE"; stCol = kColCyan; stFill = 0x0C1920UL;
+        } else if (snap.state == USB_SD_STATE_EJECTED_BY_PC) {
+            stateTxt = "PC EJECTED"; stCol = kColAmber; stFill = 0x1E1609UL;
+        } else {
+            stateTxt = "SD NOT READY";
+        }
+        c.fillRoundRect(8, r1Y, 184, r1H, 5, stFill);
+        c.drawRoundRect(8, r1Y, 184, r1H, 5, stCol);
+        c.fillRoundRect(11, r1Y + 5, 4, r1H - 10, 2, stCol);
+        c.setTextDatum(MC_DATUM);
+        c.setTextColor(stCol);
+        c.drawString(stateTxt, 102, r1Y + r1H / 2, args.font24);
+
+        char rtcBuf[44];
+        if (snap.rtcSynced) {
+            const time_t t = time(nullptr);
+            struct tm tmv{};
+            gmtime_r(&t, &tmv);   // wall time is encoded as UTC epoch (TZ unset)
+            snprintf(rtcBuf, sizeof(rtcBuf), "RTC SYNC  %04d-%02d-%02d %02d:%02d",
+                     tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday, tmv.tm_hour, tmv.tm_min);
+        } else {
+            snprintf(rtcBuf, sizeof(rtcBuf), "RTC NOT SYNCED (FILE DATES)");
+        }
+        const uint32_t rtcCol = snap.rtcSynced ? p.primary : kColAmber;
+        uiDrawIcmRecessedPanel(c, 198, r1Y, ICM_LCD_WIDTH - 206, r1H, p, nullptr,
+                               snap.rtcSynced ? p.line : kColAmber, 5);
+        c.setTextDatum(MC_DATUM);
+        c.setTextColor(rtcCol);
+        c.drawString(rtcBuf, 198 + (ICM_LCD_WIDTH - 206) / 2, r1Y + r1H / 2, &fonts::Font2);
     }
 
-    // Row 2: Live READ / WRITE sector counter cards with activity pills
-    const int r2Y = r1Y + r1H + 5;
-    const int r2H = 56;
+    // Row 2: Recessed storage telemetry panel + FAT volume usage bar
+    const int r2Y = r1Y + r1H + 5;   // 81
+    const int r2H = 46;              // 81..127
     if (c.intersectsY(r2Y, r2H)) {
-        auto drawIoCard = [&](int x, const char* title, uint32_t sectors,
-                              bool active, uint32_t activeCol) {
-            const int w = 224;
-            c.fillRoundRect(x, r2Y, w, r2H, 6, p.panel);
-            c.drawRoundRect(x, r2Y, w, r2H, 6, active ? activeCol : p.line);
+        uiDrawIcmRecessedPanel(c, 8, r2Y, ICM_LCD_WIDTH - 16, r2H, p, nullptr, 0U, 7);
+        char capBuf[36];
+        char tmp[16];
+        const uint64_t cap = snap.active ? snap.capacityBytes : snap.localCardBytes;
+        if (!snap.supportedBuild) {
+            snprintf(capBuf, sizeof(capBuf), "CAPACITY: NEED USB-OTG");
+        } else if (cap == 0ULL) {
+            snprintf(capBuf, sizeof(capBuf), "CAPACITY: NO CARD");
+        } else {
+            fmtBytes(cap, tmp, sizeof(tmp));
+            snprintf(capBuf, sizeof(capBuf), "CAPACITY %s", tmp);
+        }
+        c.setTextDatum(ML_DATUM);
+        c.setTextColor((cap > 0ULL) ? p.bright : kColAmber);
+        c.drawString(capBuf, 18, r2Y + 15, args.font24);
 
-            c.drawText(title, x + 10, r2Y + 12, &fonts::Font2, p.dim, ML_DATUM);
+        uint8_t usedPct = 0U;
+        char freeBuf[40];
+        if (snap.localTotalBytes > 0ULL && snap.localTotalBytes >= snap.localUsedBytes) {
+            fmtBytes(snap.localTotalBytes - snap.localUsedBytes, tmp, sizeof(tmp));
+            usedPct = static_cast<uint8_t>(min<uint64_t>(100ULL, (snap.localUsedBytes * 100ULL) / snap.localTotalBytes));
+            snprintf(freeBuf, sizeof(freeBuf), snap.active ? "FREE %s (%u%% USED)" : "FREE %s · %u%% USED",
+                     tmp, static_cast<unsigned>(usedPct));
+        } else if (snap.active && snap.sectorCount > 0U) {
+            snprintf(freeBuf, sizeof(freeBuf), "RAW LBA · %lu SEC", static_cast<unsigned long>(snap.sectorCount));
+            usedPct = 100U;
+        } else {
+            snprintf(freeBuf, sizeof(freeBuf), "FAT VOLUME --");
+        }
+        c.setTextDatum(MR_DATUM);
+        c.setTextColor(p.primary);
+        c.drawString(freeBuf, ICM_LCD_WIDTH - 18, r2Y + 15, &fonts::Font2);
 
-            const int pillX = x + w - 68;
-            const int pillY = r2Y + 5;
-            c.fillRoundRect(pillX, pillY, 60, 16, 4, active ? activeCol : p.card);
-            if (!active) {
-                c.drawRoundRect(pillX, pillY, 60, 16, 4, p.line);
+        const uint32_t barCol = (snap.active && snap.localTotalBytes == 0ULL) ? kColCyan
+                              : ((usedPct >= 90U) ? kColRedBright : ((usedPct >= 75U) ? kColAmber : p.primary));
+        uiDrawIcmProgressBar(c, 18, r2Y + 30, ICM_LCD_WIDTH - 36, 10, usedPct, false, 0U, p, barCol);
+    }
+
+    // Row 3: Dual recessed SCSI block I/O telemetry cards with live RD / WR activity pills
+    const int r3Y = r2Y + r2H + 5;   // 132
+    const int r3H = 44;              // 132..176
+    if (c.intersectsY(r3Y, r3H)) {
+        auto drawIoCard = [&](int x, const char* title, uint32_t sectors, bool active, uint32_t activeCol, bool showErr) {
+            const int w = 228;
+            const uint32_t bd = (showErr && snap.ioErrors > 0U) ? kColRed
+                              : (active ? activeCol : 0U);
+            uiDrawIcmRecessedPanel(c, x, r3Y, w, r3H, p, nullptr, bd, 6);
+            if (active) {
+                c.fillRoundRect(x + 3, r3Y + 6, 3, r3H - 12, 1, activeCol);
             }
-            c.drawText(active ? "ACTIVE" : "IDLE", pillX + 30, pillY + 8, &fonts::Font2,
-                       active ? kColBlack : p.dim, MC_DATUM);
+            c.setTextDatum(ML_DATUM);
+            c.setTextColor(uiSubtleTextCol(p));
+            c.drawString(title, x + 11, r3Y + 12, &fonts::Font2);
 
-            char secBuf[24];
+            uiDrawIcmPillBadge(c, x + w - 68, r3Y + 4, 60, 16,
+                               active ? "ACTIVE" : "IDLE",
+                               active ? activeCol : p.card,
+                               active ? activeCol : p.line,
+                               active ? kColBlack : p.dim,
+                               &fonts::Font2, 4);
+
+            char secBuf[28];
             snprintf(secBuf, sizeof(secBuf), "%lu SEC", static_cast<unsigned long>(sectors));
-            c.drawText(secBuf, x + 10, r2Y + 41, args.font24, p.bright, ML_DATUM);
+            c.setTextDatum(ML_DATUM);
+            c.setTextColor(p.bright);
+            c.drawString(secBuf, x + 11, r3Y + 31, args.font24);
 
-            const float mb = (static_cast<float>(sectors) * static_cast<float>(kBlockSize)) / (1024.0f * 1024.0f);
-            char mbBuf[16];
-            snprintf(mbBuf, sizeof(mbBuf), "%.1fMB", mb);
-            c.drawText(mbBuf, x + w - 10, r2Y + 41, &fonts::Font2, p.primary, MR_DATUM);
+            char rhsBuf[24];
+            if (showErr && snap.ioErrors > 0U) {
+                snprintf(rhsBuf, sizeof(rhsBuf), "ERR %lu", static_cast<unsigned long>(snap.ioErrors));
+                c.setTextColor(kColRedBright);
+            } else {
+                const float mb = (static_cast<float>(sectors) * static_cast<float>(kBlockSize)) / (1024.0f * 1024.0f);
+                snprintf(rhsBuf, sizeof(rhsBuf), "%.1f MB", mb);
+                c.setTextColor(p.primary);
+            }
+            c.setTextDatum(MR_DATUM);
+            c.drawString(rhsBuf, x + w - 10, r3Y + 31, args.font24);
         };
-
-        drawIoCard(10,  "READ",  snap.readSectors,  snap.readActive,  kColEmerald);
-        drawIoCard(246, "WRITE", snap.writeSectors, snap.writeActive, kColAmber);
+        drawIoCard(8,   "SCSI READ",  snap.readSectors,  snap.readActive,  p.primary, false);
+        drawIoCard(244, "SCSI WRITE", snap.writeSectors, snap.writeActive, kColAmber, true);
     }
 
-    // Row 3: Reminder line
-    const int r3Y = r2Y + r2H + 11;
-    if (c.intersectsY(r3Y - 10, 20)) {
-        const char* hint = !snap.supportedBuild
-                               ? "Rebuild with USB Mode: USB-OTG (TinyUSB)"
-                               : (snap.ejectedByHost
-                                      ? "Safe to unmount - Windows ejected volume"
-                                      : "Safely eject drive in Windows before exiting");
+    // Row 4: Guidance subtitle
+    const int r4Y = r3Y + r3H + 10;   // 186
+    if (c.intersectsY(r4Y - 8, 16)) {
+        const char* hint = !snap.supportedBuild ? "Rebuild with USB Mode: USB-OTG (TinyUSB)"
+                         : (!snap.active ? "Tap ENABLE USB DRIVE to mount SD card on PC"
+                         : (snap.ejectedByHost ? "Host ejected volume — safe to tap RECLAIM SD"
+                                               : "Safely eject volume on PC before EJECT / BACK"));
         const uint32_t hintCol = !snap.supportedBuild ? kColRed
-                               : (snap.ejectedByHost ? kColEmerald : kColAmber);
-        c.drawText(hint, ICM_LCD_WIDTH / 2, r3Y, &fonts::Font2, hintCol, MC_DATUM);
+                               : (!snap.active ? uiSubtleTextCol(p) : (snap.ejectedByHost ? p.primary : kColAmber));
+        c.setTextDatum(MC_DATUM);
+        c.setTextColor(hintCol);
+        c.drawString(hint, ICM_LCD_WIDTH / 2, r4Y, &fonts::Font2);
     }
 
-    // Row 4: UNMOUNT & EXIT button (two-tap confirmation if host has not ejected)
+    // Row 5: Tactile ICM2 ENABLE / EJECT button (exact computeExitBtnRect hitbox preserved)
     const ExitBtnRect btn = computeExitBtnRect(args.bodyTopY, args.bodyBotY);
     if (c.intersectsY(btn.y, btn.h)) {
-        const bool canCleanExit = (snap.state != USB_SD_STATE_MOUNTED_TO_PC);
-        const uint32_t faceCol  = snap.confirmExitArmed ? 0x3A0A0AUL
-                                : (canCleanExit ? p.primary : kColOemCharcoal);
-        const uint32_t bdCol    = snap.confirmExitArmed ? kColRed
-                                : (canCleanExit ? kColWhite : kColAmber);
-        const uint32_t txtCol   = snap.confirmExitArmed ? kColWhite
-                                : (canCleanExit ? p.onPrimary : kColWhite);
-        const char* lbl         = snap.confirmExitArmed
-                                      ? "TAP AGAIN: UNMOUNT & EXIT"
-                                      : "UNMOUNT & EXIT";
-        c.drawSculptedButton(btn.x, btn.y, btn.w, btn.h, 7,
-                             faceCol, bdCol, snap.confirmExitArmed,
-                             snap.confirmExitArmed || canCleanExit);
-        c.drawText(lbl, btn.x + btn.w / 2, btn.y + btn.h / 2,
-                   args.font24, txtCol, MC_DATUM);
+        const char*   lbl   = "ENABLE USB DRIVE";
+        UiActionStyle style = UI_ACT_STYLE_PRIMARY;
+        bool          armed = false;
+
+        if (!snap.supportedBuild) {
+            lbl   = "USB-OTG BUILD REQUIRED";
+            style = UI_ACT_STYLE_DISABLED;
+        } else if (!snap.active) {
+            lbl   = "ENABLE USB DRIVE";
+            style = snap.localSdOk ? UI_ACT_STYLE_PRIMARY : UI_ACT_STYLE_ACCENT;
+            armed = false;
+        } else if (snap.confirmExitArmed) {
+            lbl   = "TAP AGAIN: FORCE EJECT";
+            style = UI_ACT_STYLE_DANGER;
+            armed = true;
+        } else if (snap.state == USB_SD_STATE_EJECTED_BY_PC) {
+            lbl   = "RECLAIM SD CARD";
+            style = UI_ACT_STYLE_SUCCESS;
+            armed = false;
+        } else {
+            lbl   = "EJECT FROM PC";
+            style = UI_ACT_STYLE_WARN;
+            armed = false;
+        }
+        uiDrawIcmActionBtn(c, btn.x, btn.y, btn.w, btn.h, lbl, nullptr,
+                           style, armed, p, args.font24, &fonts::Font0, 7);
     }
 }
 

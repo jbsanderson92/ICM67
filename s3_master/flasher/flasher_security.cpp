@@ -10,8 +10,9 @@
 
 #include "flasher_log.h"
 #include "flasher_pkg.h"
+#include "../build_profile.h"
+#include "../sec_vault.h"
 #include "../user_sd_config.h"   // /user_config.json "security_keys" table
-#include "../SaabOfflineSas.h"
 
 namespace {
 
@@ -50,22 +51,139 @@ void formatHex(const uint8_t* d, size_t n, char* out, size_t cap) {
     }
 }
 
-bool resolveSasAlgoId(const FlashSecuritySpec& spec, uint16_t& algoOut) {
-    if (spec.hasSecAlgo) {
-        algoOut = spec.secAlgo;
-        return true;
-    }
-    if (spec.algo[0] == '\0' || flasherSecurityAlgoIsNone(spec.algo)) {
-        return false;
-    }
-    const char* p = spec.algo;
+struct SymbolicSasAlgo {
+    const char* name;
+    uint16_t    algoId;
+};
+
+
+// Ground-truth verification:
+//   - Saab 148.bin t3apps.dwn ecu_channel_t[] @ 0x05D30B6..0x05D33C2: EVERY NG 9-3 CIM channel on P-Bus
+//     (0x245/0x645) and I-Bus (0x241/0x641) across 2002..2010 uses 0x0365 (e.g. live 12761345 / 12800471
+
+//   - 0x0361 in ecu_channel_t[] @ 0x05D2C0A..0x05D2D76 is BCM (0x242/0x642), NOT CIM Level 0x01.
+constexpr SymbolicSasAlgo kSymbolicSasAlgos[] = {
+    {"CIM_M16C",   0x0365U},   
+    {"CIM",        0x0365U},   // Column Integration Module (0x241 I-Bus / 0x245 P-Bus)
+    {"CIM_SPS",    0x0365U},   // SPS $27 Level 0x01 (00_MOD1294 sec_byte=0x65 -> 0x0365)
+    {"CIM_DIAG",   0x0365U},   // Tech 2 t3apps.dwn diagnostic channel access (0x241 / 0x245)
+    {"CIM_0365",   0x0365U},
+    {"BCM",        0x0361U},   // Body Control Module (0x242: 0x6046 -> 0xBBEE, 0x5BC3 -> 0xBF71)
+    {"T8",         0x0339U},   // Trionic 8 ECM main (0x7E0)
+    {"T8_MAIN",    0x0339U},
+    {"T8_MCP",     0x0339U},
+    {"ECM",        0x0339U},
+    {"ME96",       0x030BU},   // Bosch ME9.6 V6 ECM
+    {"EDC16",      0x0375U},   // Bosch EDC16C9 / EDC16C39 Diesel ECM
+    {"MIU",        0x0398U},   // Main Instrument Unit 2004-2011 (0x246)
+    {"IPC",        0x0398U},
+    {"MIU_03",     0x030BU},   // Early 2003 MIU
+    {"MIU_08",     0x0374U},   // Facelift / variant MIU (0x536D -> 0xB3C1)
+    {"TCM",        0x032FU},   // Transmission Control Module (0x7E1 / 0x7E2: 0x14C0 -> 0x8852)
+    {"ACM",        0x0366U},   // Airbag / SDM Control Module (0x257)
+    {"SDM",        0x0366U},
+    {"SCL",        0x0367U},   // Steering Column Lock / Immobilizer companion (0xE682 -> 0xB108)
+    {"TWICE",      0x0367U},
+    {"EHU",        0x0360U},   // Entertainment Head Unit (0x258)
+    {"UHP",        0x0360U},   // Universal Handsfree Phone (0x259)
+    {"ICM_PBUS",   0x0360U},   // Facelift Radio/ICM P-Bus (0x247)
+    {"DDM",        0x0339U},   // Driver Door Module (0x243 I-Bus)
+    {"PDM",        0x0339U},   // Passenger Door Module (0x248 I-Bus)
+    {"RLDM",       0x0339U},   // Rear Left Door Module (0x24A I-Bus)
+    {"RRDM",       0x0339U},   // Rear Right Door Module (0x24B I-Bus)
+    {"SCM",        0x0339U},   // Signal Conversion Module (0x7E3 P-Bus)
+    {"RDCM",       0x03D9U},   // Rear Drive / Haldex XWD Control Module (0x24F P-Bus)
+    {"XWD",        0x03D9U},
+    {"ACC",        0xFF00U},   
+    {"REC",        0xFF00U},
+    {"UEC",        0xFF00U},
+    {"DSM",        0xFF00U},
+    {"PSM",        0xFF00U},
+    {"SRM",        0xFF00U},
+    {"STC",        0xFF00U},
+    {"SPA",        0xFF00U},
+    {"AHL",        0xFF00U},
+    {"EHPS",       0xFF00U},
+    {"ESP",        0xFF01U},   // Opaque GMLAN $27 algorithm IDs resolved via /SECURITY/sec_vault.bin
+    {"TCS",        0xFF01U},
+};
+
+struct CimPnAlgoEntry {
+    uint32_t pn;
+    uint16_t level01Algo;
+};
+
+// Known NG 9-3 Delphi/Renesas M16C CIM End-Model ($1A CB) & Software Module 1 Calibration ($1A C1) PNs
+// extracted from Saab 148.bin t3apps.dwn @ 0x0511974..0x05119D0, SAS.bin (12761345 / 12800471), and TIS/EPC.
+constexpr CimPnAlgoEntry kCimPnAlgoTable[] = {
+    
+    {12761345UL, 0x0365U},   // End-Model PN 0x00C2B901
+    {12800471UL, 0x0365U},   // Calibration PN 0x00C351D7 (t3apps.dwn @ 0x051199E)
+    // Saab 148.bin t3apps.dwn CIM $1A C1 calibration switch @ 0x0511974..0x05119CE
+    {12786575UL, 0x0365U},   // 0x00C31B8F
+    {12800625UL, 0x0365U},   // 0x00C35271
+    {12801147UL, 0x0365U},   // 0x00C3547B
+    {12801016UL, 0x0365U},   // 0x00C353F8
+    {12800185UL, 0x0365U},   // 0x00C350B9
+    {12804200UL, 0x0365U},   // 0x00C36068
+    
+    {12842079UL, 0x0365U},   // 0x00C3F45F
+    // NG 9-3 (9440) 2003-2011 CIM End-Model hardware / service part numbers
+    {12756474UL, 0x0365U},
+    {12757369UL, 0x0365U},
+    {12759994UL, 0x0365U},
+    {12761344UL, 0x0365U},
+    {12769713UL, 0x0365U},
+    {12769714UL, 0x0365U},
+    {12771235UL, 0x0365U},
+    {12771236UL, 0x0365U},
+    {12772809UL, 0x0365U},
+    {12772810UL, 0x0365U},
+    {12777268UL, 0x0365U},
+    {12777269UL, 0x0365U},
+    {12781987UL, 0x0365U},
+    {12781988UL, 0x0365U},
+    {12799114UL, 0x0365U},
+    {12802463UL, 0x0365U},
+    {12805099UL, 0x0365U},
+    {12847563UL, 0x0365U},
+};
+
+bool resolveSymbolicOrNumericSas(const char* raw, uint16_t& algoOut) {
+    if (!raw || raw[0] == '\0' || flasherSecurityAlgoIsNone(raw)) return false;
+    const char* p = raw;
     if ((strncasecmp(p, "SAS_", 4) == 0 || strncasecmp(p, "SAS:", 4) == 0) && p[4] != '\0') {
         p += 4;
     }
     uint32_t u = 0;
-    if (flasherParseU32(p, u) && u <= 0xFFFFUL) {
+    if (flasherParseU32(p, u) && u > 0UL && u <= 0xFFFFUL) {
         algoOut = static_cast<uint16_t>(u);
         return true;
+    }
+    for (const SymbolicSasAlgo& entry : kSymbolicSasAlgos) {
+        if (strcasecmp(p, entry.name) == 0) {
+            algoOut = entry.algoId;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool resolveSasAlgoId(const FlashSecuritySpec& spec, const char* fallbackModule, uint16_t& algoOut) {
+    if (strcasecmp(spec.algo, FLASHER_SEC_ALGO_CIM_M16C) == 0 &&
+        (!spec.hasSecAlgo || spec.secAlgo == 0U || spec.secAlgo == 0x0361U)) {
+        algoOut = 0x0365U;
+        return true;
+    }
+    if (spec.hasSecAlgo && spec.secAlgo != 0U) {
+        algoOut = spec.secAlgo;
+        return true;
+    }
+    if (resolveSymbolicOrNumericSas(spec.algo, algoOut)) {
+        return true;
+    }
+    if (!flasherSecurityAlgoIsNone(spec.algo) && fallbackModule && fallbackModule[0] != '\0') {
+        return resolveSymbolicOrNumericSas(fallbackModule, algoOut);
     }
     return false;
 }
@@ -127,6 +245,94 @@ void flasherSetSecurityContext(const char* module, uint16_t rxId) {
     portEXIT_CRITICAL(&g_ctxMux);
 }
 
+bool flasherResolveSasAlgoByName(const char* nameOrModule, uint16_t& algoOut) {
+    return resolveSymbolicOrNumericSas(nameOrModule, algoOut);
+}
+
+bool flasherResolveCimSasAlgoByPn(uint32_t endModelPn, uint32_t calPn, uint8_t level, uint16_t& algoOut) {
+    if (level == 0xFBU) {
+        algoOut = 0x0361U;
+        return true;
+    }
+    for (const CimPnAlgoEntry& e : kCimPnAlgoTable) {
+        if ((calPn != 0UL && e.pn == calPn) || (endModelPn != 0UL && e.pn == endModelPn)) {
+            algoOut = e.level01Algo;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool flasherApplyLiveEcuSecurityOverride(FlashSecuritySpec& spec, const char* module,
+                                         uint16_t txId, uint16_t rxId,
+                                         uint32_t endModelPn, uint32_t calPn,
+                                         FlashSessionLog* log) {
+    if (strcasecmp(spec.order, "NONE") == 0 ||
+        (flasherSecurityAlgoIsNone(spec.algo) && !spec.hasSecAlgo && !spec.hasStaticKey)) {
+        return false;
+    }
+
+    const uint8_t level = spec.level ? spec.level : 0x01U;
+    // Ensure symbolic algo names always have spec.secAlgo synced even if manifest had sec_algo=0x0000
+    if (!spec.hasSecAlgo || spec.secAlgo == 0U) {
+        uint16_t synced = 0U;
+        if (resolveSasAlgoId(spec, module, synced)) {
+            spec.hasSecAlgo = true;
+            spec.secAlgo    = synced;
+        }
+    }
+    if (module && strcasecmp(module, "UEC") == 0 && spec.secAlgo == 0xFF00U && !spec.hasAltSecAlgo) {
+        spec.hasAltSecAlgo = true;
+        spec.altSecAlgo    = 0x03FCU;   // 00_MOD4755 Step 2 (0xFF00) -> Step 3 (0x03FC) on NRC 0x35
+    }
+
+    const bool isCimModule = (module && strcasecmp(module, "CIM") == 0) ||
+                             (strncasecmp(spec.algo, "CIM", 3) == 0) ||
+                             (txId == 0x241U && rxId == 0x641U);
+    if (!isCimModule) return false;
+
+    uint16_t liveAlgo = 0U;
+    const bool matchedPn = flasherResolveCimSasAlgoByPn(endModelPn, calPn, level, liveAlgo);
+    if (!matchedPn) {
+        // Saab 148.bin ecu_channel_t[] @ 0x05D30B6..0x05D33C2: all NG 9-3 CIMs on P-Bus 0x245/0x645
+        // and I-Bus 0x241/0x641 use 0x0365 for Level 0x01 (0x0361 was BCM 0x242/0x642).
+        if (level == 0x01U && ((txId == 0x245U && rxId == 0x645U) || (txId == 0x241U && rxId == 0x641U))) {
+            liveAlgo = 0x0365U;
+        } else {
+            return false;
+        }
+    }
+
+    const uint16_t prevAlgo = spec.hasSecAlgo ? spec.secAlgo : 0U;
+    spec.hasSecAlgo = true;
+    spec.secAlgo    = liveAlgo;
+    // If manifest algo was a raw hex literal like "0x0361", update display tag too
+    uint32_t numericTag = 0UL;
+    if (flasherParseU32(spec.algo, numericTag)) {
+        snprintf(spec.algo, sizeof(spec.algo), "0x%04X", static_cast<unsigned>(liveAlgo));
+    }
+
+    if (prevAlgo != liveAlgo) {
+        if (log) {
+            log->log("SEC CIM $1A ident (EndModel=%lu Cal=%lu level=0x%02X) -> algo 0x%04X (%s%s0x%04X)",
+                     static_cast<unsigned long>(endModelPn),
+                     static_cast<unsigned long>(calPn),
+                     static_cast<unsigned>(level),
+                     static_cast<unsigned>(liveAlgo),
+                     matchedPn ? "PN-table match" : "Saab148 CIM channel",
+                     prevAlgo ? ", overriding manifest " : ", was ",
+                     static_cast<unsigned>(prevAlgo));
+        }
+        Serial.printf("[FLASHER $27] CIM ident EndModel=%lu Cal=%lu -> algo 0x%04X (was 0x%04X)\n",
+                      static_cast<unsigned long>(endModelPn),
+                      static_cast<unsigned long>(calPn),
+                      static_cast<unsigned>(liveAlgo),
+                      static_cast<unsigned>(prevAlgo));
+        return true;
+    }
+    return false;
+}
+
 bool flasherSecurityProviderAvailable(const char* algo, String& statusOut) {
     if (flasherSecurityAlgoIsNone(algo)) {
         statusOut = "security: none required";
@@ -140,14 +346,16 @@ bool flasherSecurityProviderAvailable(const char* algo, String& statusOut) {
     FlashSecuritySpec tmpSpec{};
     if (algo) strncpy(tmpSpec.algo, algo, sizeof(tmpSpec.algo) - 1U);
     uint16_t sasAlgo = 0U;
-    if (resolveSasAlgoId(tmpSpec, sasAlgo)) {
-        char buf[64];
-        snprintf(buf, sizeof(buf), "security: SaabOfflineSas sec_algo 0x%04X", static_cast<unsigned>(sasAlgo));
+    if (resolveSasAlgoId(tmpSpec, nullptr, sasAlgo)) {
+        char vErr[72] = "";
+        if (!secVaultEnsureLoaded(vErr, sizeof(vErr))) {
+            statusOut = vErr[0] ? vErr : "OPEN SECURITY ACCESS WITH AUTHORIZED TECH2.BIN";
+            return false;
+        }
+        char buf[80];
+        snprintf(buf, sizeof(buf), "security: %s via SecVault (0x%04X)",
+                 algo ? algo : "SAS", static_cast<unsigned>(sasAlgo));
         statusOut = buf;
-        return true;
-    }
-    if (g_cimHook.supports(algo)) {
-        statusOut = "security: CIM_M16C (0x0000 / 0x1234 bench vector / manifest static_key)";
         return true;
     }
     statusOut = String("security: no provider registered for '") + algo + "'";
@@ -155,7 +363,11 @@ bool flasherSecurityProviderAvailable(const char* algo, String& statusOut) {
 }
 
 bool flasherSecuritySpecReady(const FlashSecuritySpec& spec, String& statusOut) {
-    if (flasherSecurityAlgoIsNone(spec.algo) || strcasecmp(spec.order, "NONE") == 0) {
+    if (flasherSecurityAlgoIsNone(spec.algo) && !spec.hasSecAlgo && !spec.hasStaticKey) {
+        statusOut = "security: none required";
+        return true;
+    }
+    if (strcasecmp(spec.order, "NONE") == 0) {
         statusOut = "security: none required";
         return true;
     }
@@ -165,20 +377,16 @@ bool flasherSecuritySpecReady(const FlashSecuritySpec& spec, String& statusOut) 
         return true;
     }
     uint16_t sasAlgo = 0U;
-    if (resolveSasAlgoId(spec, sasAlgo)) {
-        char buf[64];
-        snprintf(buf, sizeof(buf), "security: SaabOfflineSas sec_algo 0x%04X", static_cast<unsigned>(sasAlgo));
-        statusOut = buf;
-        return true;
-    }
-    if (g_cimHook.supports(spec.algo)) {
-        if (spec.hasStaticKey) {
-            char buf[64];
-            snprintf(buf, sizeof(buf), "security: CIM_M16C static_key 0x%04X", static_cast<unsigned>(spec.staticKey));
-            statusOut = buf;
-        } else {
-            statusOut = "security: CIM_M16C (0x0000 / 0x1234 bench vector; no static_key)";
+    if (resolveSasAlgoId(spec, nullptr, sasAlgo)) {
+        char vErr[72] = "";
+        if (!secVaultEnsureLoaded(vErr, sizeof(vErr))) {
+            statusOut = vErr[0] ? vErr : "OPEN SECURITY ACCESS WITH AUTHORIZED TECH2.BIN";
+            return false;
         }
+        char buf[80];
+        snprintf(buf, sizeof(buf), "security: %s via SecVault (0x%04X)",
+                 spec.algo[0] ? spec.algo : "SAS", static_cast<unsigned>(sasAlgo));
+        statusOut = buf;
         return true;
     }
     if (spec.hasStaticKey) {
@@ -204,7 +412,9 @@ bool flasherComputeSecurityKey(const char* algo, uint8_t level, const uint8_t* s
 FlashSecurityEvalStatus flasherEvaluateSecuritySeed(const FlashSecuritySpec& spec, uint8_t level,
                                                     const uint8_t* seed, size_t seedLen,
                                                     uint8_t* keyOut, size_t& keyLenOut,
-                                                    FlashSessionLog* log, String& statusOut) {
+                                                    FlashSessionLog* log, String& statusOut,
+                                                    uint16_t* resolvedAlgoOut) {
+    if (resolvedAlgoOut) *resolvedAlgoOut = spec.hasSecAlgo ? spec.secAlgo : 0U;
     char hex[3 * 16 + 1];
     formatHex(seed, seedLen > 16U ? 16U : seedLen, hex, sizeof(hex));
     char ctxModule[FLASHER_MODULE_LEN];
@@ -214,10 +424,19 @@ FlashSecurityEvalStatus flasherEvaluateSecuritySeed(const FlashSecuritySpec& spe
     ctxRx = g_secRxId;
     portEXIT_CRITICAL(&g_ctxMux);
     ctxModule[sizeof(ctxModule) - 1U] = '\0';
+
+    uint16_t sasAlgoId = 0U;
+    const bool hasSasAlgo = resolveSasAlgoId(spec, ctxModule, sasAlgoId);
+    if (hasSasAlgo && resolvedAlgoOut) {
+        *resolvedAlgoOut = sasAlgoId;
+    }
+
     if (log) {
-        log->log("SEC $27 SEED RECEIVED module=%s rx=0x%03X level=0x%02X algo=%s seed[%u]=%s",
+        log->log("SEC $27 SEED RECEIVED module=%s rx=0x%03X level=0x%02X algo=%s sec_algo=0x%04X seed[%u]=%s",
                  ctxModule[0] ? ctxModule : "?", static_cast<unsigned>(ctxRx),
-                 level, spec.algo[0] ? spec.algo : "NONE", static_cast<unsigned>(seedLen), hex);
+                 level, spec.algo[0] ? spec.algo : "NONE",
+                 static_cast<unsigned>(hasSasAlgo ? sasAlgoId : (spec.hasSecAlgo ? spec.secAlgo : 0U)),
+                 static_cast<unsigned>(seedLen), hex);
     }
 
     if (!seed || seedLen == 0U || !keyOut) {
@@ -268,19 +487,6 @@ FlashSecurityEvalStatus flasherEvaluateSecuritySeed(const FlashSecuritySpec& spe
         }
     }
 
-    // CIM_M16C built-in bench vector (0x12 0x34 -> 0xDB 0x24) when no numeric sec_algo overrides it.
-    uint16_t sasAlgoId = 0U;
-    const bool hasSasAlgo = resolveSasAlgoId(spec, sasAlgoId);
-    const bool isCim = g_cimHook.supports(spec.algo);
-    if (!hasSasAlgo && isCim && seedLen == 2U && seed[0] == 0x12U && seed[1] == 0x34U && cap >= 2U) {
-        keyOut[0] = 0xDBU;
-        keyOut[1] = 0x24U;
-        keyLenOut = 2U;
-        if (log) log->log("SEC CIM_M16C bench vector seed=%s -> key=DB 24", hex);
-        statusOut = String("$27 seed ") + hex + " -> key DB 24 (bench)";
-        return FLASH_SEC_KEY_READY;
-    }
-
     SecurityAccessProvider* p = flasherFindSecurityProvider(spec.algo);
     if (p) {
         keyLenOut = cap;
@@ -300,13 +506,20 @@ FlashSecurityEvalStatus flasherEvaluateSecuritySeed(const FlashSecuritySpec& spe
 
     if (hasSasAlgo) {
         if (seedLen != 2U || cap < 2U) {
-            statusOut = String("security: SaabOfflineSas expects 2-byte seed, got ") + String(static_cast<unsigned>(seedLen));
+            statusOut = String("security: SecVault expects 2-byte seed, got ") + String(static_cast<unsigned>(seedLen));
             if (log) log->log("SEC %s", statusOut.c_str());
             keyLenOut = 0;
             return FLASH_SEC_ERROR;
         }
         const uint16_t seed16 = static_cast<uint16_t>((static_cast<uint16_t>(seed[0]) << 8) | seed[1]);
-        const uint16_t key16  = SaabOfflineSas::calcSeedKey(seed16, sasAlgoId);
+        uint16_t key16 = 0U;
+        char vErr[72] = "";
+        if (!secVaultCalcSeedKey(seed16, sasAlgoId, key16, vErr, sizeof(vErr))) {
+            statusOut = vErr[0] ? String(vErr) : String("OPEN SECURITY ACCESS WITH AUTHORIZED TECH2.BIN");
+            if (log) log->log("SEC %s", statusOut.c_str());
+            keyLenOut = 0;
+            return FLASH_SEC_ERROR;
+        }
         keyOut[0] = static_cast<uint8_t>((key16 >> 8) & 0xFFU);
         keyOut[1] = static_cast<uint8_t>(key16 & 0xFFU);
         keyLenOut = 2U;
@@ -315,7 +528,7 @@ FlashSecurityEvalStatus flasherEvaluateSecuritySeed(const FlashSecuritySpec& spe
         char abuf[16];
         snprintf(abuf, sizeof(abuf), "0x%04X", static_cast<unsigned>(sasAlgoId));
         if (log) {
-            log->log("SEC SaabOfflineSas algo=%s seed=%s -> key=%s", abuf, hex, khex);
+            log->log("SEC SecVault algo=%s seed=%s -> key=%s", abuf, hex, khex);
         }
         Serial.printf("[FLASHER $27] algo=%s seed=%s -> key=%s\n", abuf, hex, khex);
         statusOut = String("$27 seed ") + hex + " -> key " + khex + " (algo " + abuf + ")";

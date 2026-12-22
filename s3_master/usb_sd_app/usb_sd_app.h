@@ -34,6 +34,11 @@ struct UsbSdAppSnapshot {
     bool       writeActive;
     bool       ejectedByHost;
     bool       confirmExitArmed;
+    bool       localSdOk;        // local FAT mounted (SD READY) at the last stats refresh
+    uint64_t   localCardBytes;   // physical card size
+    uint64_t   localTotalBytes;  // FAT volume size
+    uint64_t   localUsedBytes;   // FAT used bytes (free = total - used)
+    bool       rtcSynced;        // POSIX clock set from the DS1339 (valid SD file dates)
 };
 
 struct UsbSdUiDrawArgs {
@@ -57,5 +62,8 @@ void            usbSdAppGetSnapshot(uint32_t nowMs, UsbSdAppSnapshot& out);
 uint32_t        usbSdAppComputeUiHash(uint32_t nowMs, uint32_t themeSeq);
 void            usbSdAppDrawScreen(const UsbSdUiDrawArgs& args, uint32_t nowMs);
 bool            usbSdAppHitExitButton(int16_t x, int16_t y, int16_t bodyTopY, int16_t bodyBotY);
+// Reads card capacity + FAT free space (SPI2-locked). Call while the local FAT is mounted
+// (screen entry / after EJECT); never from the strip renderer.
+void            usbSdAppRefreshLocalStats();
 
 #endif // S3_MASTER_USB_SD_APP_H

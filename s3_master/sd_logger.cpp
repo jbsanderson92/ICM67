@@ -1,9 +1,12 @@
 #include "sd_logger.h"
+#include "can_log_filter.h"
 #include "dtc_decoder.h"
 #include "err_notify.h"
 #include "user_sd_config.h"
 #include <SD.h>
 #include <SPI.h>
+#include <esp_attr.h>
+#include <esp_heap_caps.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -52,7 +55,7 @@ volatile bool    g_usbHoldAck        = false;
 SdLoggingMode    g_savedModeBeforeUsb = LOG_OFF;
 
 File                 g_selfTestFile;
-DtcEntry             s_sdDtcSnap[MAX_DTC_ENTRIES]{};
+DtcEntry*            s_sdDtcSnap = nullptr;
 VehicleStateSnapshot s_sdVehSnap{};
 char                 s_sdLineBuf[96]{};
 CanLogRecord         s_sdRecTmp{};
@@ -83,6 +86,7 @@ void ensureLogDirs() {
     if (!SD.exists("/logs/P-bus"))   SD.mkdir("/logs/P-bus");
     if (!SD.exists("/logs/DTC"))     SD.mkdir("/logs/DTC");
     if (!SD.exists("/logs/Keyseed")) SD.mkdir("/logs/Keyseed");
+    if (!SD.exists("/CAN_LOGGER"))   SD.mkdir("/CAN_LOGGER");
 }
 
 bool probeOrMountSd() {
@@ -384,8 +388,17 @@ void writeDtcReportToSd() {
         return;
     }
 
+    if (!s_sdDtcSnap) {
+        s_sdDtcSnap = static_cast<DtcEntry*>(
+            heap_caps_calloc(MAX_DTC_ENTRIES, sizeof(DtcEntry), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        if (!s_sdDtcSnap) {
+            s_sdDtcSnap = static_cast<DtcEntry*>(heap_caps_calloc(MAX_DTC_ENTRIES, sizeof(DtcEntry), MALLOC_CAP_8BIT));
+        }
+    }
     size_t count = 0U;
-    dtcStoreSnapshot(s_sdDtcSnap, MAX_DTC_ENTRIES, count);
+    if (s_sdDtcSnap) {
+        dtcStoreSnapshot(s_sdDtcSnap, MAX_DTC_ENTRIES, count);
+    }
     readSnapshot(s_sdVehSnap);
 
     Spi2Guard guard(true);
@@ -509,12 +522,14 @@ void initSdLogger() {
         }
     }
 
+    canLogFilterInit();
     if (probeOrMountSd()) {
         {
             Spi2Guard guard(true);
             ensureLogDirs();
         }
         userSdConfigLoadOrCreate();
+        (void)canLogFilterLoadFromSd();
     }
     g_loggingMode      = LOG_OFF;
     g_logEnabled       = false;
@@ -648,6 +663,7 @@ bool sdLoggerRemountAndResumeFromUsb(uint64_t* outTotalBytes, uint64_t* outFreeB
 
     if (ok) {
         userSdConfigLoadOrCreate();
+        (void)canLogFilterLoadFromSd();
     }
 
     if (ok && g_savedModeBeforeUsb != LOG_OFF) {
@@ -835,7 +851,8 @@ void taskSdLogger(void* param) {
                 const bool wantP = (g_loggingMode == LOG_PBUS || g_loggingMode == LOG_BOTH);
                 const bool wantI = (g_loggingMode == LOG_IBUS || g_loggingMode == LOG_BOTH);
                 while (g_pbusRing.pop(s_sdRecTmp)) {
-                    if (!wantP || (s_sdRecTmp.flags & ICM_CAN_FLAG_SYNTH_TEST) != 0U) continue;
+                    if (!wantP || (s_sdRecTmp.flags & ICM_CAN_FLAG_SYNTH_TEST) != 0U ||
+                        !canLogFilterAllows(ICM_BUS_PBUS, s_sdRecTmp.can_id)) continue;
                     g_loggedPBus++;
                     if (g_sdReady && g_logEnabled && ensureBusFileOpen('P')) {
                         size_t len = 0;
@@ -853,7 +870,8 @@ void taskSdLogger(void* param) {
                     }
                 }
                 while (g_ibusRing.pop(s_sdRecTmp)) {
-                    if (!wantI || (s_sdRecTmp.flags & ICM_CAN_FLAG_SYNTH_TEST) != 0U) continue;
+                    if (!wantI || (s_sdRecTmp.flags & ICM_CAN_FLAG_SYNTH_TEST) != 0U ||
+                        !canLogFilterAllows(ICM_BUS_IBUS, s_sdRecTmp.can_id)) continue;
                     g_loggedIBus++;
                     if (g_sdReady && g_logEnabled && ensureBusFileOpen('I')) {
                         size_t len = 0;
@@ -1008,7 +1026,8 @@ void taskSdLogger(void* param) {
         const bool wantI = (g_loggingMode == LOG_IBUS || g_loggingMode == LOG_BOTH);
 
         while (g_pbusRing.pop(s_sdRecTmp)) {
-            if (!wantP || (s_sdRecTmp.flags & ICM_CAN_FLAG_SYNTH_TEST) != 0U) continue;
+            if (!wantP || (s_sdRecTmp.flags & ICM_CAN_FLAG_SYNTH_TEST) != 0U ||
+                !canLogFilterAllows(ICM_BUS_PBUS, s_sdRecTmp.can_id)) continue;
             g_loggedPBus++;
             if (g_sdReady && g_logEnabled && ensureBusFileOpen('P')) {
                 size_t len = 0;
@@ -1039,7 +1058,8 @@ void taskSdLogger(void* param) {
         }
 
         while (g_ibusRing.pop(s_sdRecTmp)) {
-            if (!wantI || (s_sdRecTmp.flags & ICM_CAN_FLAG_SYNTH_TEST) != 0U) continue;
+            if (!wantI || (s_sdRecTmp.flags & ICM_CAN_FLAG_SYNTH_TEST) != 0U ||
+                !canLogFilterAllows(ICM_BUS_IBUS, s_sdRecTmp.can_id)) continue;
             g_loggedIBus++;
             if (g_sdReady && g_logEnabled && ensureBusFileOpen('I')) {
                 size_t len = 0;

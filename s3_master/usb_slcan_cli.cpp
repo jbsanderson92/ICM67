@@ -1,4 +1,5 @@
 #include "usb_slcan_cli.h"
+#include "can_log_filter.h"
 #include "psram_ring.h"
 #include "err_notify.h"
 #include "tech2_mode.h"
@@ -21,6 +22,7 @@ volatile bool               g_slcanTimestamp = false;
 volatile bool               g_humanSnoop     = false;
 volatile uint32_t           g_ptTxFrames     = 0;
 volatile uint32_t           g_ptRxFrames     = 0;
+std::atomic<bool>           g_ptFlushReq{false};   // STOP: drop partial SLCAN line + pending USB RX bytes
 
 VehicleStateSnapshot        s_cliSnap{};
 std::atomic<uint32_t>       g_pingSeq{0};
@@ -514,7 +516,8 @@ void handleLine(const char* s, size_t len, char term) {
             const uint8_t txBus = activeTxBus();
             IcmCanFramePayload f{};
             f.bus_id      = txBus;
-            f.frame_flags = ICM_CAN_FLAG_SLCAN_INJ | (isRtr ? ICM_CAN_FLAG_RTR : 0U);
+            f.frame_flags = static_cast<uint8_t>(ICM_CAN_FLAG_SLCAN_INJ) |
+                            (isRtr ? static_cast<uint8_t>(ICM_CAN_FLAG_RTR) : 0U);
             f.can_id      = static_cast<uint16_t>(strtoul(idHex, nullptr, 16) & 0x7FFU);
             f.ts_ms       = millis();
             f.dlc         = dlc;
@@ -701,9 +704,11 @@ void usbSlcanOnSynthFrame(uint16_t count) {
 void setUsbPassthroughMode(UsbPassthroughMode mode) {
     g_ptMode = mode;
     if (mode == PT_OFF) {
-        g_slcanOpen  = false;
-        g_ptTxFrames = 0;
-        g_ptRxFrames = 0;
+        // STOP: halt USB<->CAN forwarding immediately (rxBusMatches()/TX paths gate on g_slcanOpen
+        // and g_ptMode), keep the last RX/TX counters visible on the STOPPED panel, and ask the
+        // CLI task to flush its buffers (non-blocking, never waits on the USB host).
+        g_slcanOpen = false;
+        g_ptFlushReq.store(true, std::memory_order_release);
     } else {
         g_humanSnoop = false;
         g_ptTxFrames = 0;
@@ -746,6 +751,7 @@ bool isFlashSafeActive() {
 
 void usbSlcanOnCanRecord(const CanLogRecord& rec) {
     if ((rec.flags & (ICM_CAN_FLAG_SLCAN_INJ | ICM_CAN_FLAG_SYNTH_TEST)) != 0U) return;
+    if (canLogFilterAppliesToUsb() && !canLogFilterAllows(rec.bus_id, rec.can_id)) return;
 
     if (g_slcanOpen && rxBusMatches(rec.bus_id)) {
         static const char kHex[17] = "0123456789ABCDEF";
@@ -795,6 +801,12 @@ void taskUsbSlcanCli(void* param) {
     size_t idx = 0;
 
     while (true) {
+        if (g_ptFlushReq.exchange(false, std::memory_order_acq_rel)) {
+            idx = 0;   // discard any half-received SLCAN command
+            for (int n = 0; n < 4096 && Serial.available() > 0; n++) {
+                (void)Serial.read();
+            }
+        }
         while (Serial.available() > 0) {
             char c = static_cast<char>(Serial.read());
             if (c == '\r' || c == '\n') {

@@ -1,28 +1,24 @@
 #include "dash_can_ctrl.h"
 #include "err_notify.h"
-#include "user_sd_config.h"
 #include <atomic>
 #include <string.h>
 
 namespace {
 
-constexpr uint32_t kTrunkTicketMask  = 0xFF000000UL;
-constexpr uint32_t kTrunkTicketTag   = 0xD5000000UL;
+constexpr uint32_t kTrunkTicketMask   = 0xFF000000UL;
+constexpr uint32_t kTrunkTicketTag    = 0xD5000000UL;
 constexpr uint32_t kTrunkAckTimeoutMs = 180UL;
 
 std::atomic<bool>    g_crankActiveUi{false};
 std::atomic<uint8_t> g_trunkFeedback{TRUNK_FB_NONE};
 
-// Core-0 Task_UartRxTx owned state
-bool            g_cranking         = false;
-uint32_t        g_crankStartMs     = 0U;
-uint32_t        g_lastHoldMs       = 0U;
-uint32_t        g_lastAeTxMs       = 0U;
-uint32_t        g_crankMaxMs       = MAX_CRANK_MS;
-StarterAeConfig g_aeCfg{};
-uint8_t         g_rtnRem           = 0U;
-uint32_t        g_nextRtnMs        = 0U;
-bool            g_requireRelease   = false;   // latched after any auto-stop: never re-crank while still held
+// Core-0 Task_UartRxTx owned crank forwarder state (routes through C6_1 ICM_MSG_CRANK_CMD; zero 0x7E0 $AE TX)
+bool     g_cranking       = false;
+uint32_t g_crankStartMs   = 0U;
+uint32_t g_lastHoldMs     = 0U;
+uint32_t g_lastCrankTxMs  = 0U;
+uint8_t  g_holdSeq        = 0U;
+bool     g_requireRelease = false;
 
 bool     g_trunkReleasePend = false;
 uint32_t g_trunkReleaseAtMs = 0U;
@@ -36,7 +32,8 @@ bool sendRawBridgeFrame(IcmRouter& router, uint8_t dstNode, uint8_t busId,
                         bool reqAck = false, uint32_t ticket = 0U) {
     IcmCanFramePayload f{};
     f.bus_id      = busId;
-    f.frame_flags = ICM_CAN_FLAG_SLCAN_INJ | (reqAck ? ICM_CAN_FLAG_TX_ACK_REQ : 0U);
+    f.frame_flags = static_cast<uint8_t>(ICM_CAN_FLAG_SLCAN_INJ) |
+                    (reqAck ? static_cast<uint8_t>(ICM_CAN_FLAG_TX_ACK_REQ) : 0U);
     f.can_id      = canId;
     f.ts_ms       = reqAck ? ticket : millis();
     f.dlc         = (dlc > 8U) ? 8U : dlc;
@@ -46,23 +43,12 @@ bool sendRawBridgeFrame(IcmRouter& router, uint8_t dstNode, uint8_t busId,
     return router.send(dstNode, ICM_MSG_CAN_FRAME, ICM_FLAG_HIGH_PRIO, &f, sizeof(f));
 }
 
-void txStartAeTesterPresent(IcmRouter& router) {
-    const uint8_t tp[8] = { 0x01U, 0x3EU, 0U, 0U, 0U, 0U, 0U, 0U };
-    sendRawBridgeFrame(router, ICM_NODE_C6_PBUS_HPD, ICM_BUS_PBUS, START_AE_CAN_ID, tp, 8U);
-}
-
-void txStartAeAssert(IcmRouter& router, const StarterAeConfig& cfg) {
-    const uint8_t ae[8] = {
-        0x07U, 0xAEU, cfg.cpid,
-        cfg.maskHi, cfg.maskLo,
-        cfg.stateHi, cfg.stateLo, 0x00U
-    };
-    sendRawBridgeFrame(router, ICM_NODE_C6_PBUS_HPD, ICM_BUS_PBUS, START_AE_CAN_ID, ae, 8U);
-}
-
-void txStartAeReturnToNormal(IcmRouter& router) {
-    const uint8_t rel[8] = { 0x01U, 0x20U, 0U, 0U, 0U, 0U, 0U, 0U };
-    sendRawBridgeFrame(router, ICM_NODE_C6_PBUS_HPD, ICM_BUS_PBUS, START_AE_CAN_ID, rel, 8U);
+void sendC6CrankCmd(IcmRouter& router, IcmCrankAction action) {
+    IcmCrankCmdPayload cmd{};
+    cmd.action      = static_cast<uint8_t>(action);
+    cmd.hold_seq    = g_holdSeq++;
+    cmd.hold_ttl_ms = (action == ICM_CRANK_HOLD) ? static_cast<uint16_t>(PUSH_START_CMD_TTL_MS) : 0U;
+    router.send(ICM_NODE_C6_PBUS_HPD, ICM_MSG_CRANK_CMD, ICM_FLAG_HIGH_PRIO, &cmd, sizeof(cmd));
 }
 
 void txTrunkAssertFrame(IcmRouter& router, uint32_t ticket) {
@@ -91,61 +77,52 @@ void txTrunkReleaseFrame(IcmRouter& router) {
 #endif
 }
 
-void stopCrank(IcmRouter& router, uint32_t nowMs) {
+bool isSnapParkedForCrank(const VehicleStateSnapshot& snap, uint32_t nowMs) {
+    const bool keyOn = (snap.powerMode >= ICM_PWR_IGN_ON) ||
+                       ((snap.powerFlags & ICM_PWR_FLG_IGN_ON) != 0U) ||
+                       ((snap.statusBits & ICM_TEL_IGN_ON) != 0U);
+    const bool speedZeroHeld = (snap.speedKph10 == 0U) && (snap.zeroSpeedSinceMs != 0U) &&
+                               (icm_elapsed_ms(nowMs, snap.zeroSpeedSinceMs) >= 500UL);
+    const bool gearOk = (!snap.reverseActive) &&
+                        (snap.gearPrndm == 0U || snap.gearPrndm == 1U || snap.gearPrndm == 3U);
+    return snap.c1LinkOk && snap.c2LinkOk && snap.pbusOk && snap.ibusOk && keyOn && speedZeroHeld && gearOk;
+}
+
+void stopCrank(IcmRouter& router) {
     const bool wasCranking = g_cranking;
     g_cranking = false;
     g_crankActiveUi.store(false, std::memory_order_release);
     if (wasCranking) {
-        // Immediately hand control back to the ECM ($20 ReturnToNormalMode x2, 20 ms apart), then silence
-        txStartAeReturnToNormal(router);
-        g_rtnRem    = (START_AE_RTN_COUNT > 1U) ? static_cast<uint8_t>(START_AE_RTN_COUNT - 1U) : 0U;
-        g_nextRtnMs = nowMs + START_AE_RTN_GAP_MS;
+        sendC6CrankCmd(router, ICM_CRANK_STOP);
     }
 }
 
 } // namespace
 
-StartAeReady dashStartAeReadiness() {
-    StarterAeConfig cfg{};
-    userSdConfigGetStarterAe(cfg);
-    if (cfg.cpid == 0x00U) return START_AE_NEED_CPID;
-    if (!cfg.enabled)      return START_AE_DISABLED;
-    return START_AE_READY;
-}
-
 void dashCanCtrlSetStartHold(IcmRouter& router, const VehicleStateSnapshot& snap, bool holdActive, uint32_t nowMs) {
     if (!holdActive) {
         g_requireRelease = false;
-        stopCrank(router, nowMs);
+        stopCrank(router);
         return;
     }
 
-    if (!snap.c1LinkOk || snap.rpm >= CRANK_RPM_CUTOFF) {
+    if (!isSnapParkedForCrank(snap, nowMs) || snap.rpm >= CRANK_RPM_CUTOFF) {
         if (g_cranking) g_requireRelease = true;
-        stopCrank(router, nowMs);
+        stopCrank(router);
         return;
     }
 
     if (g_requireRelease && (nowMs - g_lastHoldMs) > 500UL) {
-        g_requireRelease = false;   // hold refresh gap >= 500 ms == the button was released and re-pressed
+        g_requireRelease = false;
     }
     g_lastHoldMs = nowMs;
     if (!g_cranking) {
-        if (g_requireRelease) return;   // max_crank_ms / rpm / link auto-stop: user must release first
-        // Hard interlocks: only START while the engine is stopped (rpm == 0) and starter_ae is configured
-        if (snap.rpm != 0U) return;
-        StarterAeConfig cfg{};
-        userSdConfigGetStarterAe(cfg);
-        if (!cfg.enabled || cfg.cpid == 0x00U) return;   // UI shows "SET AE CPID" / disabled toast
-        g_aeCfg         = cfg;
-        g_crankMaxMs    = (cfg.maxCrankMs > 0U && cfg.maxCrankMs <= MAX_CRANK_MS) ? cfg.maxCrankMs : MAX_CRANK_MS;
+        if (g_requireRelease || snap.rpm != 0U) return;
         g_cranking      = true;
         g_crankStartMs  = nowMs;
-        g_lastAeTxMs    = nowMs;
-        g_rtnRem        = 0U;
+        g_lastCrankTxMs = nowMs;
         g_crankActiveUi.store(true, std::memory_order_release);
-        txStartAeTesterPresent(router);
-        txStartAeAssert(router, g_aeCfg);
+        sendC6CrankCmd(router, ICM_CRANK_HOLD);
     }
 }
 
@@ -186,22 +163,15 @@ void dashCanCtrlOnTxAck(const IcmCanTxAckPayload& ack) {
 void dashCanCtrlTick(IcmRouter& router, const VehicleStateSnapshot& snap, bool flashSafe, uint32_t nowMs) {
     if (g_cranking) {
         const bool rpmExceeded = (snap.rpm >= CRANK_RPM_CUTOFF);
-        const bool maxTimedOut = (nowMs - g_crankStartMs) >= g_crankMaxMs;
-        const bool holdExpired = (nowMs - g_lastHoldMs) > CRANK_HOLD_TTL_MS;   // release / drift / screen exit
-        if (flashSafe || !snap.c1LinkOk || rpmExceeded || maxTimedOut || holdExpired) {
+        const bool maxTimedOut = (nowMs - g_crankStartMs) >= MAX_CRANK_MS;
+        const bool holdExpired = (nowMs - g_lastHoldMs) > CRANK_HOLD_TTL_MS;
+        if (flashSafe || !isSnapParkedForCrank(snap, nowMs) || rpmExceeded || maxTimedOut || holdExpired) {
             g_requireRelease = true;
-            stopCrank(router, nowMs);
-        } else if ((nowMs - g_lastAeTxMs) >= START_AE_TP_PERIOD_MS) {
-            g_lastAeTxMs = nowMs;
-            txStartAeTesterPresent(router);
-            txStartAeAssert(router, g_aeCfg);
+            stopCrank(router);
+        } else if ((nowMs - g_lastCrankTxMs) >= PUSH_START_CMD_PERIOD_MS) {
+            g_lastCrankTxMs = nowMs;
+            sendC6CrankCmd(router, ICM_CRANK_HOLD);
         }
-    }
-
-    if (g_rtnRem > 0U && static_cast<int32_t>(nowMs - g_nextRtnMs) >= 0) {
-        txStartAeReturnToNormal(router);
-        g_rtnRem--;
-        g_nextRtnMs = nowMs + START_AE_RTN_GAP_MS;
     }
 
     if (g_trunkAckPending && (nowMs - g_trunkAckSentMs) >= kTrunkAckTimeoutMs) {

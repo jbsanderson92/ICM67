@@ -51,15 +51,12 @@
 // NO physical MOST optical transceiver or audio hardware is required)
 #define ENABLE_VIRTUAL_OBUS          1
 #define VIRTUAL_OBUS_NODE_MASK       0x00FFU // Bits 0..7: EHU, CDF, AMP1, AMP2, CDCR, DVD, CU, DAB
-// Optional Bench-Only P-Bus Immobilizer Responder Placeholders (omitted in public release;
-// keep ENABLE_PBUS_IMMO_RESPONDER = 0 on any vehicle with a functioning CIM)
+// Editable Immobilizer Key / Cipher Block (extracted verbatim from ./IMMOCIPH.txt)
 #define IMMO_KEY_12B                 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 #define IMMO_MANUFACTURER_TAG        0x00, 0x00, 0x00, 0x00
 #define IMMO_INIT_STATE_4B           0x00, 0x00, 0x00, 0x00
 #define IMMO_RESP_PREFIX_4B          0x00, 0x00, 0x00, 0x00
 
-// P-Bus Trionic 8 Immobilizer Challenge/Response (0x480 -> 0x488) cipher tables
-// (restored from the ICM2 1-1 config; required by common/icm_t8_cipher.cpp)
 #ifndef ENABLE_PBUS_IMMO_RESPONDER
 #define ENABLE_PBUS_IMMO_RESPONDER   0  // Keep 0 with a stock CIM installed
 #endif
@@ -171,12 +168,25 @@ constexpr int PIN_BTN_RIGHT = 21;  // Enter / SELECT (>)
 #define PIN_C6_2_IBUS_RX             5        // Transceiver RxD
 
 // 8-Pin TH8056 / NCV7356 Mode Control Pins:
-//   0/0 = Sleep, 0/1 = 12V HV Wake-Up, 1/1 = Normal 33.333 kbps
+//   MODE0=0, MODE1=0 : Sleep Mode (~30-60 uA; 5V RX comparator OFF; >6.6-7.9V HVW detector ON -> RXD LOW)
+//   MODE0=0, MODE1=1 : High-Voltage Wake-Up TX Mode (~10-12.5V; used ONLY when explicitly waking a bus)
+//   MODE0=1, MODE1=0 : High-Speed Mode (83.333 kbps wave-shaping bypass)
+//   MODE0=1, MODE1=1 : Normal Mode (33.333 kbps 5V TX/RX)
 //   Set BOTH to -1 if your transceiver is hardwired to Normal mode.
 #define TH8056_MODE0_PIN             23
 #define TH8056_MODE1_PIN             22
 #define PIN_IBUS_TH8056_MODE0        TH8056_MODE0_PIN
 #define PIN_IBUS_TH8056_MODE1        TH8056_MODE1_PIN
+
+// Desk / Bench 5V-Only Sleep-Wake Fallback (keep 0 for 100% OEM Saab 9-3 car compliance):
+//   0 = OEM Car Mode (DEFAULT): TH8056 enters true 0/0 Sleep (~30-60 uA) and wakes ONLY on a real
+//       >6.6V-7.9V GMLAN High-Voltage Wakeup pulse on RXD followed by >=1 valid frame within 400 ms.
+//       (On a 5V bench without HVW, wake via touchscreen tap or SYSTEM -> Bus Mode -> Advanced Mode.)
+//   1 = 5V Bench Generator Mode: keeps TH8056 5V RX comparator active (1/1) while TWAI is quiesced
+//       (TX held recessive HIGH, zero ACK) and runs the same RXD edge -> 400 ms Listen-Only validation.
+#ifndef IBUS_BENCH_5V_SLEEP_WAKE
+#define IBUS_BENCH_5V_SLEEP_WAKE     0
+#endif
 
 // Optional Battery-Backed I2C RTC (DS1339 / DS3231 at 0x68)
 #define ENABLE_DS1339_RTC            1        // Set 0 if no external I2C RTC is connected
@@ -246,10 +256,9 @@ constexpr int PIN_BTN_RIGHT = 21;  // Enter / SELECT (>)
 // --- Optional SID Wake Output & Starter Relay on Node 1 (ESP32-C6) ---
 // #define PIN_OPT_C6_1_HPD_WAKE     19       // Optional +5V SID Wake gate (ICM2 Pin 9)
 // #define PIN_OPT_C6_1_STARTER_RELAY 3       // Active-HIGH starter relay output (forced LOW at boot)
-#define PUSH_START_PBUS_CRANK_ENABLE 0        // 0 = GPIO starter relay only, 1 = also assert P-Bus 0x140 crank bit
-#define PUSH_START_140_CRANK_MASK    0x04U
-#define PUSH_START_RPM_CUTOFF        300U     // Auto-stop cranking above 300 RPM
-#define PUSH_START_MAX_CRANK_MS      4000UL
+#define PUSH_START_PBUS_CRANK_ENABLE 1        // 0 = GPIO starter relay only, 1 = verified P-Bus 0x245 ($28/$20) + 0x380 (CRANK)
+#define PUSH_START_RPM_CUTOFF        650U     // Auto-stop cranking at >= 650 RPM (T8 opens R8 at 400-500 RPM)
+#define PUSH_START_MAX_CRANK_MS      5000UL
 #define PUSH_START_COOLDOWN_MS       3000UL
 #define PUSH_START_CMD_PERIOD_MS     80UL
 #define PUSH_START_CMD_TTL_MS        240UL

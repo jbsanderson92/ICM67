@@ -18,6 +18,15 @@ public:
     static constexpr uint8_t  MAX_CELLS           = 12U;
     static constexpr uint8_t  GREEN_TILES         = 48U;
     static constexpr uint8_t  ORANGE_TILES        = 8U;
+    static constexpr uint8_t  HPD_FADE_STEPS      = 7U;
+    static constexpr uint32_t HPD_FADE_STEP_MS    = 40UL; // 7 * 40 ms = 280 ms smooth hardware ramp
+
+    enum PowerState : uint8_t {
+        HPD_PWR_AWAKE         = 0, // Active operation (instant or fading illumination)
+        HPD_PWR_FADE_TO_SLEEP = 1, // Non-blocking FADE_OUT brightness ramp down to 0
+        HPD_PWR_DRAIN_STANDBY = 2, // Final 0x80(0,0) + 0xC0 standby draining on UART1
+        HPD_PWR_STRICT_SLEEP  = 3  // Strictly silent: +5V wake LOW, zero HPD TX, zero COBS status TX
+    };
 
     void begin(IcmRouter* router, HardwareSerial* serial);
     void onUartPacket(const IcmPacketHeader& hdr, const uint8_t* payload);
@@ -37,7 +46,13 @@ public:
     bool makeIcon(uint8_t regionId, uint8_t sub0, uint8_t sub1, uint8_t iconId, uint8_t style = 0x00U);
     bool writeRawTile(uint8_t regionId, uint8_t tileX, uint8_t tileY, const uint8_t bits64[64]);
     bool standbyOff();
+    void enterSidSleep(uint32_t nowMs, bool immediateCutoff = false);
+    void setCoordinatedBusSleep(bool sleeping) { coordinatedBusSleep_ = sleeping; }
+    void forceStrictSleepNow();
 
+    PowerState powerState() const { return pwrState_; }
+    bool isStrictSleeping() const { return pwrState_ == HPD_PWR_STRICT_SLEEP; }
+    bool isSleepInProgress() const { return pwrState_ != HPD_PWR_AWAKE; }
     bool isLinkOk() const { return linkOk_; }
     uint32_t txFrames() const { return txFrames_; }
     uint32_t rxFrames() const { return rxFrames_; }
@@ -75,7 +90,10 @@ private:
     }
     static uint8_t computeRawChecksum(const uint8_t* frameBytes, size_t nonCsumLen);
     void setWake5v(bool on);
-    void enterSidSleep(uint32_t nowMs);
+    bool setBacklightHw(uint8_t green, uint8_t amber);
+    void setTargetBacklight(uint8_t green, uint8_t amber, uint32_t nowMs);
+    void serviceBrightnessFade(uint32_t nowMs);
+    void beginStandbyDrain(uint32_t nowMs);
     void exitSidSleep(uint32_t nowMs, uint32_t settleMs);
     bool sleepHoldoffActive(uint32_t nowMs) const {
         return sleepHoldoffUntilMs_ != 0U && static_cast<int32_t>(nowMs - sleepHoldoffUntilMs_) < 0;
@@ -101,6 +119,7 @@ private:
     uint8_t         qCount_           = 0U;
 
     TxState         txState_          = HPD_TX_BOOT_SETTLE;
+    PowerState      pwrState_         = HPD_PWR_AWAKE;
     QueuedFrame     curTx_{};
     size_t          echoIdx_          = 0U;
     uint8_t         rxBuf_[HPD_MAX_FRAME_BYTES]{};
@@ -112,8 +131,9 @@ private:
     bool            wakeOffPending_   = false;  // 5V wake drops only after the 0xC0 standby frame drained
     uint32_t        wakeOffDeadlineMs_= 0U;
     uint32_t        sleepHoldoffUntilMs_ = 0U;  // 1.5 s: trailing frames / fallback cannot bounce SID awake
+    bool            coordinatedBusSleep_ = false;
 
-    // Link & brightness state
+    // Link, brightness & non-blocking FADE engine state
     bool            linkOk_           = false;
     bool            wake5vOn_         = false;
     bool            displayOff_       = false;
@@ -121,10 +141,20 @@ private:
     bool            s3RendererActive_ = false;
     bool            s3OverrideActive_ = false;
     bool            rawTileMode_      = (SID_HPD_USE_RAW_TILES != 0);
-    bool            orangeRawMode_    = (SID_HPD_USE_RAW_TILES != 0);
+    bool            orangeRawMode_    = false;
     bool            toolHoldActive_   = false;
     bool            haveOrangeFbData_ = false;
     bool            fallbackBuilt_    = false;
+    bool            fadeEnabled_      = true;   // Defaults to ICM_SID_TRANS_FADE
+    bool            fadeActive_       = false;
+    uint8_t         fadeStep_         = 0U;
+    uint32_t        lastFadeStepMs_   = 0U;
+    uint8_t         curGreenBrt_      = 0U;
+    uint8_t         curAmberBrt_      = 0U;
+    uint8_t         fadeStartGreen_   = 0U;
+    uint8_t         fadeStartAmber_   = 0U;
+    uint8_t         targetGreenBrt_   = 0x50U;
+    uint8_t         targetAmberBrt_   = 0x00U;
     uint32_t        lastSidCtrlRxMs_  = 0U;
     uint8_t         consecTimeouts_   = 0U;
     uint8_t         lastReplyCmd_     = 0U;
@@ -135,10 +165,10 @@ private:
     uint32_t        txFrames_         = 0U;
     uint32_t        rxFrames_         = 0U;
 
-    // Region 0x02 orange zone shadow
-    uint8_t         curIconId_        = 0xFFU;
-    uint8_t         curIconStyle_     = 0xFFU;
-    uint8_t         curDoorMask_      = 0xFFU;
+    // Region 0x02 orange zone shadow (strictly 0 / hidden unless a real orange alert is active)
+    uint8_t         curIconId_        = SID_ICON_NONE;
+    uint8_t         curIconStyle_     = 0U;
+    uint8_t         curDoorMask_      = 0U;
 
     // Region 0x01 logical cell shadow
     uint8_t         curLayoutId_      = 0U;

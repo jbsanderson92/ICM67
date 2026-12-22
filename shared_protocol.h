@@ -56,14 +56,15 @@ enum IcmBusId {
 };
 
 enum IcmCanFrameFlags {
-    ICM_CAN_FLAG_NONE       = 0x00,
-    ICM_CAN_FLAG_SELF_TX    = 0x01, // Frame originated from our own ICM2 emulator
-    ICM_CAN_FLAG_SLCAN_INJ  = 0x02, // Injected from S3 USB SLCan / GoCAN
-    ICM_CAN_FLAG_EXT_ID     = 0x04, // Reserved (Saab NG9-3 uses 11-bit standard IDs)
-    ICM_CAN_FLAG_RTR        = 0x08,
-    ICM_CAN_FLAG_SYNTH_TEST = 0x10, // Synthetic selftest CAN burst frame (never transmitted on vehicle CAN)
-    ICM_CAN_FLAG_HV_WAKE    = 0x20, // Force TH8056 12V HV Wake-Up pulse (0x100) on C6_2 for Tech 2
-    ICM_CAN_FLAG_TX_ACK_REQ = 0x40  // Request ICM_MSG_CAN_TX_ACK reply echoing ticket in ts_ms
+    ICM_CAN_FLAG_NONE             = 0x00,
+    ICM_CAN_FLAG_SELF_TX          = 0x01, // Frame originated from our own ICM2 emulator
+    ICM_CAN_FLAG_SLCAN_INJ        = 0x02, // Injected from S3 USB SLCan / GoCAN / SaabDiagVM
+    ICM_CAN_FLAG_EXT_ID           = 0x04, // Reserved (Saab NG9-3 uses 11-bit standard IDs)
+    ICM_CAN_FLAG_RTR              = 0x08,
+    ICM_CAN_FLAG_SYNTH_TEST       = 0x10, // Synthetic selftest CAN burst frame (never transmitted on vehicle CAN)
+    ICM_CAN_FLAG_HV_WAKE          = 0x20, // Force TH8056 12V HV Wake-Up pulse on C6_2 for Tech 2 / SaabDiagVM
+    ICM_CAN_FLAG_TX_ACK_REQ       = 0x40, // Request ICM_MSG_CAN_TX_ACK reply echoing ticket in ts_ms
+    ICM_CAN_FLAG_HV_SKIP_IF_AWAKE = 0x80  // Skip 12V HV pulse if external I-Bus RX occurred within last 500 ms
 };
 
 enum IcmPowerMode {
@@ -160,6 +161,57 @@ enum IcmHeartbeatFlags {
     ICM_HB_FLG_STREAM_RAW_CAN = (ICM_HB_FLG_STREAM_PBUS | ICM_HB_FLG_STREAM_IBUS)
 };
 
+// Appended as the LAST byte of IcmHeartbeatPayload: `uint8_t link_flags;`
+enum IcmHbLinkFlags : uint8_t {
+    ICM_HB_LINK_VALID       = (1U << 0), // link_flags populated by a C6 CAN node (S3/tool heartbeats leave 0)
+    ICM_HB_LINK_EXT_SEEN    = (1U << 1), // >= 1 external CAN frame (std 11-bit, !msg.extd && !msg.self) since C6 boot
+    ICM_HB_LINK_EXT_LIVE    = (1U << 2), // external frame within ICM_LINK_LIVE_WINDOW_MS
+    ICM_HB_LINK_TX_FAIL     = (1U << 3), // TWAI_ALERT_TX_FAILED (no ACK) seen within ICM_LINK_LIVE_WINDOW_MS
+    ICM_HB_LINK_ERR_PASSIVE = (1U << 4), // TWAI error-passive (TEC or REC >= 128)
+    ICM_HB_LINK_BUS_OFF     = (1U << 5), // TWAI_STATE_BUS_OFF or RECOVERING
+    ICM_HB_LINK_SLEEP       = (1U << 6)  // node in coordinated sleep (TH8056 0/0 on C6_2) / UART quiet
+};
+#define ICM_LINK_LIVE_WINDOW_MS 2500UL
+
+enum IcmBusLinkState : uint8_t {
+    ICM_LINK_ST_NO_C6  = 0, // C6 UART heartbeat timeout                       (red)
+    ICM_LINK_ST_NO_BUS = 1, // C6 online, zero external frames since boot      (gray/amber)
+    ICM_LINK_ST_LIVE   = 2, // external frames within 2500 ms                  (green)
+    ICM_LINK_ST_QUIET  = 3, // frames seen earlier, quiet > 2500 ms            (dim cyan) - I-Bus label "SLEEP"
+    ICM_LINK_ST_NO_ACK = 4, // TX failed with no bus ACK                        (red)
+    ICM_LINK_ST_ERR    = 5  // TWAI BUS_OFF                                     (red)
+};
+
+// Pure helper (no Arduino deps). Priority: NO_C6 > ERR > LIVE > NO_ACK > QUIET > NO_BUS.
+// Legacy peers ((linkFlags & ICM_HB_LINK_VALID) == 0): LIVE when ICM_HB_FLG_BUS_OK else NO_BUS.
+static inline uint8_t icm_compute_bus_link_state(bool c6Online, uint8_t hbStatusFlags, uint8_t linkFlags, uint8_t tec) {
+    if (!c6Online) return (uint8_t)ICM_LINK_ST_NO_C6;
+    if ((linkFlags & ICM_HB_LINK_VALID) == 0U) {
+        if ((hbStatusFlags & ICM_HB_FLG_BUS_OFF) != 0U) return (uint8_t)ICM_LINK_ST_ERR;
+        return ((hbStatusFlags & ICM_HB_FLG_BUS_OK) != 0U) ? (uint8_t)ICM_LINK_ST_LIVE : (uint8_t)ICM_LINK_ST_NO_BUS;
+    }
+    if (((hbStatusFlags & ICM_HB_FLG_BUS_OFF) != 0U) || ((linkFlags & ICM_HB_LINK_BUS_OFF) != 0U)) {
+        return (uint8_t)ICM_LINK_ST_ERR;
+    }
+    if ((linkFlags & ICM_HB_LINK_EXT_LIVE) != 0U) return (uint8_t)ICM_LINK_ST_LIVE;
+    if (((linkFlags & ICM_HB_LINK_TX_FAIL) != 0U) || (tec >= 128U)) return (uint8_t)ICM_LINK_ST_NO_ACK;
+    if ((linkFlags & ICM_HB_LINK_EXT_SEEN) != 0U) return (uint8_t)ICM_LINK_ST_QUIET;
+    return (uint8_t)ICM_LINK_ST_NO_BUS;
+}
+
+// Returns e.g. "P: LIVE", "P: NO BUS", "P: QUIET", "I: SLEEP", "P: NO ACK", "P: ERR", "P: NO C6".
+static inline const char* icm_bus_link_label(bool isPbus, uint8_t state) {
+    switch (state) {
+        case ICM_LINK_ST_NO_C6:  return isPbus ? "P: NO C6"  : "I: NO C6";
+        case ICM_LINK_ST_NO_BUS: return isPbus ? "P: NO BUS" : "I: NO BUS";
+        case ICM_LINK_ST_LIVE:   return isPbus ? "P: LIVE"   : "I: LIVE";
+        case ICM_LINK_ST_QUIET:  return isPbus ? "P: QUIET"  : "I: SLEEP";
+        case ICM_LINK_ST_NO_ACK: return isPbus ? "P: NO ACK" : "I: NO ACK";
+        case ICM_LINK_ST_ERR:    return isPbus ? "P: ERR"    : "I: ERR";
+        default:                 return isPbus ? "P: ?"      : "I: ?";
+    }
+}
+
 enum IcmExtTelemFlags {
     ICM_EXT_REVERSE_ACTIVE = (1U << 0), // Reverse gear engaged (UEC 0x370 b0[3] or 0x230/0x320)
     ICM_EXT_IAT_VALID      = (1U << 1), // Passively decoded P-Bus IAT is valid
@@ -174,9 +226,19 @@ enum IcmSidCtrlFlags {
     ICM_SID_CTRL_FORCE_REINIT  = 0x08, // Force HPD 0x81/0x60 layout rebuild
     ICM_SID_CTRL_RAW_TILE_MODE = 0x10, // Flush dirty 64x8 tiles via HPD opcode 0x32
     ICM_SID_CTRL_CLOCK_24H     = 0x20, // 24H clock formatting
-    ICM_SID_CTRL_ORANGE_RAW    = 0x40, // Render Region 0x02 via 0x32 raw tiles when icon_id == SID_ICON_NONE
+    ICM_SID_CTRL_ORANGE_RAW    = 0x40, // Reserved (legacy raw tile flag; Region 0x02 stays dark when idle)
     ICM_SID_CTRL_TOOL_HOLD     = 0x80  // Tool override hold (TECH2 / static I-Bus Flasher keeps SID awake)
 };
+
+enum IcmSidTransMode {
+    ICM_SID_TRANS_OFF  = 0x00, // Instant SID hardware backlight step/on/off
+    ICM_SID_TRANS_FADE = 0x01  // Smooth ~280 ms (7 x 40 ms) SID hardware brightness ramp (DEFAULT)
+};
+
+// Bit 7 of IcmSidCtrlPayload::icon_style carries SID_TRANS_FADE (S3 -> C6_1) while preserving
+// sizeof(IcmSidCtrlPayload) == 10; bits 0..1 carry icon style (0=off, 1=solid, 2=blink).
+#define ICM_SID_STYLE_MASK        0x03U
+#define ICM_SID_STYLE_TRANS_FADE  0x80U
 
 enum IcmTelemStatusBits {
     ICM_TEL_LOW_FUEL      = (1U << 0),
@@ -312,10 +374,11 @@ enum IcmMsgType {
     ICM_MSG_RTC_SET          = 0x31, // IcmRtcSetPayload
     ICM_MSG_MARRIAGE_SYNC    = 0x3A, // IcmMarriageSyncPayload (C6_2 <-> C6_1 <-> S3)
 
-    // Live Telemetry Snapshots (0x40 - 0x4F)
+    // Live Telemetry Snapshots & Coordinated Bus Sleep (0x40 - 0x4F)
     ICM_MSG_TELEM_PBUS       = 0x40, // IcmTelemPbusPayload (Node 1 -> Node 2 / S3)
     ICM_MSG_TELEM_FULL       = 0x41, // IcmTelemFullPayload (Node 2 -> S3)
     ICM_MSG_TELEM_T8_LIVE    = 0x42, // IcmTelemT8LivePayload (Node 1 -> S3 via Node 2, Card 7 active ONLY)
+    ICM_MSG_SYS_SLEEP        = 0x45, // IcmSysSleepPayload (coordinated 3-MCU CAN/UART low-power sleep & wake)
 
     // Virtual ICM2 Dash Buttons, Customizations, Windows, Chimes & Milestone 3 Special (0x50 - 0x5F)
     ICM_MSG_ICM2_BUTTON      = 0x50, // IcmDashButtonPayload
@@ -359,6 +422,7 @@ typedef struct {
     uint16_t crc_errors;
     uint8_t  twai_tx_err;
     uint8_t  twai_rx_err;
+    uint8_t  link_flags;   // enum IcmHbLinkFlags (C6 CAN nodes set ICM_HB_LINK_VALID; S3/tool leave 0)
 } IcmHeartbeatPayload;
 
 // --- 0x02: Link ACK / NAK ---
@@ -700,6 +764,19 @@ typedef struct {
     uint16_t err_seq;        // Incremented on each new poll timeout streak / NRC event
 } IcmTelemT8LivePayload;
 
+// --- 0x45: Coordinated 3-MCU Low-Power Bus/UART Sleep & Wake Notification ---
+enum IcmSysSleepAction : uint8_t {
+    ICM_SYS_WAKE        = 0x00, // External CAN RX or user touch/tool wake -> resume UART & normal transceiver mode
+    ICM_SYS_ENTER_SLEEP = 0x01, // Both buses silent >= 10s -> TH8056 0/0 sleep + silence periodic UART chatter
+    ICM_SYS_PBUS_QUIET  = 0x02  // Node 1 -> Node 2: P-Bus has had zero external RX frames for >= 10s
+};
+
+typedef struct {
+    uint8_t  action;      // enum IcmSysSleepAction
+    uint8_t  wake_source; // enum IcmBusId (ICM_BUS_IBUS, ICM_BUS_PBUS, or ICM_BUS_NONE = S3 touch/tool)
+    uint16_t flags;       // Reserved (0)
+} IcmSysSleepPayload;
+
 // --- 0x50: Virtual ICM2 Dash Button Action ---
 typedef struct {
     uint8_t  button_id;     // enum IcmDashButtonId
@@ -740,13 +817,37 @@ typedef enum : uint8_t {
 } IcmDebugBusMode;
 
 typedef enum : uint8_t {
-    ICM_BUSTX_VIRTUAL_OBUS  = (1U << 0), // 0x251..0x25A & 0x247 Virtual O-Bus / ICM2 diag responder (default OFF)
-    ICM_BUSTX_MARRIAGE_045  = (1U << 1), // 0x040 -> 0x045 Infotainment marriage responder (default OFF)
-    ICM_BUSTX_ICM2_PERIODIC = (1U << 2), // 0x310/0x460/0x627/0x740/0x135 + auto 0x670 BCM sync (default OFF)
-    ICM_BUSTX_HV_WAKE_100   = (1U << 3), // TH8056 12V HV Wake-Up pulse + 0x100 frame (default OFF)
-    ICM_BUSTX_T8_CARD7_POLL = (1U << 4), // P-Bus 0x7E0 Card-7 T8 polling (default OFF)
-    ICM_BUSTX_CFG_VALID     = (1U << 7)  // Marks debug_mode + bus_tx_flags valid in IcmSpecialCfgPayload
+    ICM_BUSTX_VIRTUAL_OBUS    = (1U << 0), // 0x251..0x25A & 0x247 Virtual O-Bus / ICM2 diag responder (default OFF)
+    ICM_BUSTX_MARRIAGE_045    = (1U << 1), // 0x040 -> 0x045 Infotainment marriage responder (default OFF)
+    ICM_BUSTX_ICM2_PERIODIC   = (1U << 2), // 0x310/0x460/0x627/0x740/0x135 + auto 0x670 BCM sync (default OFF)
+    ICM_BUSTX_HV_WAKE_100     = (1U << 3), // TH8056 12V HV Wake-Up pulse + 0x100 frame (default OFF)
+    ICM_BUSTX_T8_CARD7_POLL   = (1U << 4), // P-Bus 0x7E0 Card-7 T8 polling (default OFF)
+    ICM_BUSTX_ESP_BTN_PASSIVE = (1U << 5), // On-demand PASSIVE momentary 0x310 b1[0] ESP pulse (default ON in NVS)
+    ICM_BUSTX_BLINKERS_MASTER = (1U << 6), // Master Blinkers enable (PASSIVE & ACTIVE RMW blinkers)
+    ICM_BUSTX_CFG_VALID       = (1U << 7)  // Marks debug_mode + bus_tx_flags valid in IcmSpecialCfgPayload
 } IcmBusTxCfgFlags;
+
+// Packed blinker option bitfields inside IcmSpecialCfgPayload::blink_count (consumed by C6_2 only;
+// sizeof(IcmSpecialCfgPayload) == 5 preserved 1:1 so C6_1 wire format is untouched):
+//   bits [1:0] : Comfort flash count when ICM_SPEC_COMFORT_BLINKERS=1 (0 or 3 => 3, 1 => 4, 2 => 5)
+//   bits [3:2] : Stalk tap window (0 => Normal 350ms, 1 => Short 250ms, 2 => Relaxed 450ms)
+//   bit  4     : 0 => Opposite-Tap Cancel ON (default), 1 => OFF
+//   bit  5     : 0 => Highway Auto +2 (>55 MPH) OFF (default), 1 => ON
+//   bit  6     : 0 => Hazard / Full-Latch Abort ON (default), 1 => OFF
+//   bit  7     : 0 => Front Fog Low-Speed (<25 MPH / 40.0 km/h) ON (default), 1 => OFF
+#define ICM_BLINK_CNT_MASK           0x03U
+#define ICM_BLINK_CNT_3              0x00U
+#define ICM_BLINK_CNT_4              0x01U
+#define ICM_BLINK_CNT_5              0x02U
+#define ICM_BLINK_TAP_WIN_SHIFT      2U
+#define ICM_BLINK_TAP_WIN_MASK       0x0CU
+#define ICM_BLINK_TAP_NORMAL_350     (0U << ICM_BLINK_TAP_WIN_SHIFT)
+#define ICM_BLINK_TAP_SHORT_250      (1U << ICM_BLINK_TAP_WIN_SHIFT)
+#define ICM_BLINK_TAP_RELAXED_450    (2U << ICM_BLINK_TAP_WIN_SHIFT)
+#define ICM_BLINK_OPT_NO_OPP_CANCEL  (1U << 4)
+#define ICM_BLINK_OPT_HIGHWAY_PLUS2  (1U << 5)
+#define ICM_BLINK_OPT_NO_HAZ_ABORT   (1U << 6)
+#define ICM_BLINK_OPT_FOG_ALL_SPEEDS (1U << 7)
 
 static inline uint8_t icm_default_bustx_for_debug(uint8_t dbgMode) {
     switch (dbgMode) {
@@ -769,6 +870,7 @@ typedef struct {
     uint8_t cfg_seq;
     uint8_t debug_mode;    // enum IcmDebugBusMode
     uint8_t bus_tx_flags;  // enum IcmBusTxCfgFlags | ICM_BUSTX_CFG_VALID
+    uint8_t blink_count;   // 0 = legacy/default (3), else 3..5 comfort turn-signal flashes
 } IcmSpecialCfgPayload;
 
 // --- 0x55: PUSH START Press-and-Hold Crank Command (S3 -> C6_1) ---
@@ -840,7 +942,7 @@ typedef struct {
 // =============================================================================
 #ifdef __cplusplus
 static_assert(sizeof(IcmPacketHeader)      == 6,   "IcmPacketHeader size mismatch");
-static_assert(sizeof(IcmHeartbeatPayload)  == 25,  "IcmHeartbeatPayload size mismatch");
+static_assert(sizeof(IcmHeartbeatPayload)  == 26,  "IcmHeartbeatPayload size mismatch");
 static_assert(sizeof(IcmAckPayload)        == 3,   "IcmAckPayload size mismatch");
 static_assert(sizeof(IcmLogFlushPayload)   == 2,   "IcmLogFlushPayload size mismatch");
 static_assert(sizeof(IcmPowerStatePayload) == 8,   "IcmPowerStatePayload size mismatch");
@@ -871,11 +973,12 @@ static_assert(sizeof(IcmMarriageSyncPayload)==24,  "IcmMarriageSyncPayload size 
 static_assert(sizeof(IcmTelemPbusPayload)  == 27,  "IcmTelemPbusPayload size mismatch");
 static_assert(sizeof(IcmTelemFullPayload)  == 52,  "IcmTelemFullPayload size mismatch");
 static_assert(sizeof(IcmTelemT8LivePayload)== 22,  "IcmTelemT8LivePayload size mismatch");
+static_assert(sizeof(IcmSysSleepPayload)   == 4,   "IcmSysSleepPayload size mismatch");
 static_assert(sizeof(IcmDashButtonPayload) == 5,   "IcmDashButtonPayload size mismatch");
 static_assert(sizeof(IcmCustom310Payload)  == 10,  "IcmCustom310Payload size mismatch");
 static_assert(sizeof(IcmWindowCtrlPayload) == 4,   "IcmWindowCtrlPayload size mismatch");
 static_assert(sizeof(IcmChimePayload)      == 5,   "IcmChimePayload size mismatch");
-static_assert(sizeof(IcmSpecialCfgPayload) == 4,   "IcmSpecialCfgPayload size mismatch");
+static_assert(sizeof(IcmSpecialCfgPayload) == 5,   "IcmSpecialCfgPayload size mismatch");
 static_assert(sizeof(IcmCrankCmdPayload)   == 4,   "IcmCrankCmdPayload size mismatch");
 static_assert(sizeof(IcmDiagCmdPayload)    == 3,   "IcmDiagCmdPayload size mismatch");
 static_assert(sizeof(IcmDiagDtcPayload)    == 13,  "IcmDiagDtcPayload size mismatch");

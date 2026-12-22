@@ -10,6 +10,7 @@ inline uint8_t dstSeqSlot(uint8_t dstNode) {
 inline bool isCriticalSystemOrUserMsg(uint8_t msgType) {
     switch (msgType) {
         case ICM_MSG_HEARTBEAT:
+        case ICM_MSG_SYS_SLEEP:
         case ICM_MSG_ACK:
         case ICM_MSG_POWER_STATE:
         case ICM_MSG_PING_REQ:
@@ -35,6 +36,8 @@ inline bool isCriticalSystemOrUserMsg(uint8_t msgType) {
 inline bool isReservedHeartbeatOrCmdMsg(uint8_t msgType) {
     switch (msgType) {
         case ICM_MSG_HEARTBEAT:
+        case ICM_MSG_SYS_SLEEP:
+        case ICM_MSG_UI_BUS_MODE:
         case ICM_MSG_ACK:
         case ICM_MSG_PING_REQ:
         case ICM_MSG_PING_RESP:
@@ -105,6 +108,7 @@ void IcmLinkPort::begin(HardwareSerial* serial,
     uartDrops_  = 0;
     seqDrops_   = 0;
     lastRxMs_   = 0;
+    lastByteRxMs_ = 0;
     highQ_      = TxQueue{};
     normQ_      = TxQueue{};
     memset(lastSeq_, 0, sizeof(lastSeq_));
@@ -256,7 +260,7 @@ void IcmLinkPort::drainQueue(TxQueue& q, uint8_t maxPackets, int minRemainingTxB
 
 void IcmLinkPort::serviceTx() {
     if (!serial_) return;
-    drainQueue(highQ_, 8U, 0);
+    drainQueue(highQ_, 16U, 0);
     bool highEmpty = false;
     portENTER_CRITICAL(&txMux_);
     highEmpty = highQ_.isEmpty();
@@ -266,6 +270,16 @@ void IcmLinkPort::serviceTx() {
         const int normReserve = (txBufBytes_ >= 1024U) ? 256 : 0;
         drainQueue(normQ_, 2U, normReserve);
     }
+}
+
+void IcmLinkPort::sendSyncDelimiter() {
+    if (!serial_) return;
+    const uint8_t delim = ICM_COBS_DELIMITER;
+    portENTER_CRITICAL(&txMux_);
+    if (serial_->availableForWrite() >= 1) {
+        serial_->write(&delim, 1U);
+    }
+    portEXIT_CRITICAL(&txMux_);
 }
 
 void IcmRouter::init(uint8_t localNodeId, IcmLinkPort* portA, IcmLinkPort* portB) {
@@ -347,7 +361,12 @@ void IcmRouter::handleIngress(IcmLinkPort* ingressPort,
             fwd.ver_flags = ICM_VER_FLAGS(
                 ICM_GET_VERSION(hdr.ver_flags),
                 static_cast<uint8_t>(ICM_GET_FLAGS(hdr.ver_flags) | ICM_FLAG_RELAYED));
-            if (oppositePort->enqueueRaw(fwd, payload, hdr.payload_len)) {
+            bool enqOk = oppositePort->enqueueRaw(fwd, payload, hdr.payload_len);
+            if (!enqOk) {
+                oppositePort->serviceTx();
+                enqOk = oppositePort->enqueueRaw(fwd, payload, hdr.payload_len);
+            }
+            if (enqOk) {
                 relayedPackets_++;
             }
         }
@@ -359,7 +378,12 @@ void IcmRouter::handleIngress(IcmLinkPort* ingressPort,
         fwd.ver_flags = ICM_VER_FLAGS(
             ICM_GET_VERSION(hdr.ver_flags),
             static_cast<uint8_t>(ICM_GET_FLAGS(hdr.ver_flags) | ICM_FLAG_RELAYED));
-        if (oppositePort->enqueueRaw(fwd, payload, hdr.payload_len)) {
+        bool enqOk = oppositePort->enqueueRaw(fwd, payload, hdr.payload_len);
+        if (!enqOk) {
+            oppositePort->serviceTx();
+            enqOk = oppositePort->enqueueRaw(fwd, payload, hdr.payload_len);
+        }
+        if (enqOk) {
             relayedPackets_++;
         }
     }

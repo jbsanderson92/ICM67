@@ -1,3 +1,5 @@
+#include "../../build_profile.h"
+#if ICM_ENABLE_GPL_GAMES
 #include "gnuboy.h"
 #include "hw.h"
 #include "lcd.h"
@@ -948,5 +950,7 @@ void gb_cpu_disassemble(unsigned pc, int count)
 		);
 	}
 }
+
+#endif
 
 #endif

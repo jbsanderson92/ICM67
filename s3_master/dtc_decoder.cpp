@@ -1,4 +1,6 @@
 #include "dtc_decoder.h"
+#include <esp_attr.h>
+#include <esp_heap_caps.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include <stdio.h>
@@ -7,8 +9,19 @@
 namespace {
 
 SemaphoreHandle_t g_dtcMutex = nullptr;
-DtcEntry          g_dtcs[MAX_DTC_ENTRIES]{};
+DtcEntry*         g_dtcs     = nullptr;
 size_t            g_dtcCount = 0U;
+
+DtcEntry* ensureDtcStoreBuf() {
+    if (!g_dtcs) {
+        g_dtcs = static_cast<DtcEntry*>(
+            heap_caps_calloc(MAX_DTC_ENTRIES, sizeof(DtcEntry), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        if (!g_dtcs) {
+            g_dtcs = static_cast<DtcEntry*>(heap_caps_calloc(MAX_DTC_ENTRIES, sizeof(DtcEntry), MALLOC_CAP_8BIT));
+        }
+    }
+    return g_dtcs;
+}
 
 struct KnownDtcDesc {
     const char* code;
@@ -211,28 +224,35 @@ void dtcStoreBeginScan() {
 void dtcStoreClearAll() {
     if (g_dtcMutex) xSemaphoreTake(g_dtcMutex, portMAX_DELAY);
     g_dtcCount = 0U;
-    memset(g_dtcs, 0, sizeof(g_dtcs));
+    if (DtcEntry* buf = ensureDtcStoreBuf()) {
+        memset(buf, 0, MAX_DTC_ENTRIES * sizeof(DtcEntry));
+    }
     if (g_dtcMutex) xSemaphoreGive(g_dtcMutex);
 }
 
 void dtcStoreAdd(const IcmDiagDtcPayload& pkt) {
     if (pkt.dtc_raw == 0U) return;
     if (g_dtcMutex) xSemaphoreTake(g_dtcMutex, portMAX_DELAY);
+    DtcEntry* buf = ensureDtcStoreBuf();
+    if (!buf) {
+        if (g_dtcMutex) xSemaphoreGive(g_dtcMutex);
+        return;
+    }
 
     for (size_t i = 0; i < g_dtcCount; i++) {
-        if (g_dtcs[i].bus_id == pkt.bus_id &&
-            g_dtcs[i].req_id == pkt.req_id &&
-            g_dtcs[i].dtc_raw == pkt.dtc_raw &&
-            g_dtcs[i].failure_type == pkt.failure_type) {
-            g_dtcs[i].status = pkt.status;
-            formatDtcStatusText(pkt.status, g_dtcs[i].stateStr, sizeof(g_dtcs[i].stateStr));
+        if (buf[i].bus_id == pkt.bus_id &&
+            buf[i].req_id == pkt.req_id &&
+            buf[i].dtc_raw == pkt.dtc_raw &&
+            buf[i].failure_type == pkt.failure_type) {
+            buf[i].status = pkt.status;
+            formatDtcStatusText(pkt.status, buf[i].stateStr, sizeof(buf[i].stateStr));
             if (g_dtcMutex) xSemaphoreGive(g_dtcMutex);
             return;
         }
     }
 
     if (g_dtcCount < MAX_DTC_ENTRIES) {
-        DtcEntry& e = g_dtcs[g_dtcCount++];
+        DtcEntry& e = buf[g_dtcCount++];
         e.bus_id       = pkt.bus_id;
         strncpy(e.ecu_tag, pkt.ecu_tag, sizeof(e.ecu_tag) - 1U);
         e.ecu_tag[sizeof(e.ecu_tag) - 1U] = '\0';
@@ -262,9 +282,10 @@ void dtcStoreSnapshot(DtcEntry* out, size_t maxOut, size_t& outCount) {
     outCount = 0U;
     if (!out || maxOut == 0U) return;
     if (g_dtcMutex) xSemaphoreTake(g_dtcMutex, portMAX_DELAY);
-    const size_t n = (g_dtcCount < maxOut) ? g_dtcCount : maxOut;
+    DtcEntry* buf = ensureDtcStoreBuf();
+    const size_t n = buf ? ((g_dtcCount < maxOut) ? g_dtcCount : maxOut) : 0U;
     if (n > 0U) {
-        memcpy(out, g_dtcs, n * sizeof(DtcEntry));
+        memcpy(out, buf, n * sizeof(DtcEntry));
     }
     outCount = n;
     if (g_dtcMutex) xSemaphoreGive(g_dtcMutex);

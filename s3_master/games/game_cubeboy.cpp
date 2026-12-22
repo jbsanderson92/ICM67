@@ -1,3 +1,5 @@
+#include "../build_profile.h"
+#if ICM_ENABLE_GPL_GAMES
 // =============================================================================
 // games/game_cubeboy.cpp - Cube Boy (Game Boy / Game Boy Color, gnuboy core)
 // targetMode 3. ICM67 hardware only, ICM67 native orientation (DisplayHw rotation).
@@ -219,6 +221,58 @@ void audioCb(void* buf, size_t len) {   // len = int16 samples (interleaved ster
     gaudio::write(static_cast<const int16_t*>(buf), len / 2U);
 }
 
+int parseHexNibble(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'A' && c <= 'F') return 10 + (c - 'A');
+    if (c >= 'a' && c <= 'f') return 10 + (c - 'a');
+    return -1;
+}
+
+int parseHexByte(const char* p) {
+    const int hi = parseHexNibble(p[0]);
+    const int lo = parseHexNibble(p[1]);
+    return (hi >= 0 && lo >= 0) ? ((hi << 4) | lo) : -1;
+}
+
+void loadRomCheats() {
+    gnuboy_clear_cheats();
+    if (!s_base[0]) return;
+    char chtPath[192];
+    snprintf(chtPath, sizeof(chtPath), "/sdcard/GAMES/CHEATS/%s.cht", s_base);
+    icm_game_io_lock();
+    FILE* f = fopen(chtPath, "rb");
+    if (f) {
+        char line[64];
+        int slot = 0;
+        while (slot < GNUBOY_MAX_CHEATS && fgets(line, sizeof(line), f)) {
+            char* p = line;
+            while (*p == ' ' || *p == '\t') ++p;
+            if (*p == '\0' || *p == '#' || *p == '\r' || *p == '\n') continue;
+            bool en = true;
+            if ((*p == '0' || *p == '1') && (p[1] == ' ' || p[1] == '\t' || p[1] == ',')) {
+                en = (*p == '1');
+                p += 2;
+                while (*p == ' ' || *p == '\t') ++p;
+            }
+            if (strlen(p) >= 8U) {
+                const int b0 = parseHexByte(p + 0);
+                const int vv = parseHexByte(p + 2);
+                const int lo = parseHexByte(p + 4);
+                const int hi = parseHexByte(p + 6);
+                if (b0 == 0x01 && vv >= 0 && lo >= 0 && hi >= 0) {
+                    const uint16_t addr = static_cast<uint16_t>(lo | (hi << 8));
+                    if (addr >= 0xC000U && addr <= 0xDFFFU) {
+                        gnuboy_set_cheat(slot, en, addr, static_cast<uint8_t>(vv));
+                    }
+                }
+            }
+            ++slot;
+        }
+        fclose(f);
+    }
+    icm_game_io_unlock();
+}
+
 bool startRom(int idx) {
     char romPath[192];
     snprintf(romPath, sizeof(romPath), "/sdcard/roms/%s", s_roms[idx]);
@@ -229,6 +283,7 @@ bool startRom(int idx) {
     snprintf(s_savePath, sizeof(s_savePath), "/sdcard/saves/%s.sav", s_base);
     snprintf(s_rtcPath, sizeof(s_rtcPath), "/sdcard/saves/%s.rtc", s_base);
     message("LOADING ROM...", TFT_WHITE);
+    gnuboy_clear_cheats();
     icm_game_io_lock();
     const bool ok = gnuboy_load_rom_file(romPath) == 0;   // bank preload: nested locks are recursive
     if (ok) {
@@ -238,12 +293,14 @@ bool startRom(int idx) {
     icm_game_io_unlock();
     if (!ok) { s_savePath[0] = s_rtcPath[0] = '\0'; return false; }
     rtcLoad();                                            // .rtc overrides the .sav RTC tail
+    loadRomCheats();
     s_savePending = false;
     s_lastSaveMs  = 0;
     return true;
 }
 
 void stopRom() {
+    gnuboy_clear_cheats();
     saveSram(true);   // ROM switch / exit always flushes SRAM + RTC
     icm_game_io_lock();
     gnuboy_free_rom();
@@ -255,7 +312,7 @@ void stopRom() {
 int runMenu() {
     static const char* const kItems[] = { "SAVE SRAM", "SYNC RTC", "AUDIO / VOL", "ROM LIST", "EXIT TO ICM67" };
     for (;;) {
-        const int sel = ov::menu("CUBE BOY MENU", kItems, 5, true);
+        const int sel = ov::menu("CUBE-BOY MENU", kItems, 5, true);
         switch (sel) {
             case 0: saveSram(true); message("SRAM + RTC SAVED", sa::kColGreen); delay(700); continue;
             case 1:
@@ -289,13 +346,13 @@ uint8_t padFromHeld(uint32_t h) {
 
 int pickRom() {
     scanRoms();
-    if (s_nRoms == 0) sa::fatalMessage("CUBE BOY", "No .gb / .gbc ROMs in /roms/", "Copy ROM files to /roms/ on the microSD card");
-    return sa::pickFromList("CUBE BOY - /roms/", s_roms, s_nRoms);
+    if (s_nRoms == 0) sa::fatalMessage("CUBE-BOY", "No .gb / .gbc ROMs in /roms/", "Copy ROM files to /roms/ on the microSD card");
+    return sa::pickFromList("CUBE-BOY - /roms/", s_roms, s_nRoms);
 }
 
 void cubeBoyTask(void* arg) {
     (void)arg;
-    if (!sa::sdReady()) sa::fatalMessage("CUBE BOY", "No microSD card detected", "Insert the card with /roms/ and retry");
+    if (!sa::sdReady()) sa::fatalMessage("CUBE-BOY", "No microSD card detected", "Insert the card with /roms/ and retry");
     icmHandoffApplySavedTime();   // ICM67 DS1339 wall clock -> settimeofday() -> time(nullptr)
     {
         Spi2Guard guard(true);
@@ -303,15 +360,26 @@ void cubeBoyTask(void* arg) {
         if (!SD.exists("/roms")) SD.mkdir("/roms");
     }
     s_snd = static_cast<int16_t*>(heap_caps_malloc(2048 * 2, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
-    if (!s_snd) sa::fatalMessage("CUBE BOY", "Out of internal RAM");
+    if (!s_snd) sa::fatalMessage("CUBE-BOY", "Out of internal RAM");
     const bool audio = gaudio::begin(kAudioRate, true);
     if (gnuboy_init(static_cast<int>(kAudioRate), GB_AUDIO_STEREO_S16, GB_PIXEL_565_LE, nullptr,
                     audio ? &audioCb : nullptr) != 0) {
-        sa::fatalMessage("CUBE BOY", "gnuboy initialization failed");
+        sa::fatalMessage("CUBE-BOY", "gnuboy initialization failed");
     }
     gnuboy_set_soundbuffer(s_snd, 2048);
 
-    int pick = pickRom();
+    int pick = -1;
+    const char* preRom = icmHandoffCurrent().gameRomName;
+    if (preRom && preRom[0] != '\0') {
+        scanRoms();
+        for (int i = 0; i < s_nRoms; ++i) {
+            if (strcasecmp(s_roms[i], preRom) == 0) {
+                pick = i;
+                break;
+            }
+        }
+    }
+    if (pick < 0) pick = pickRom();
     if (pick < 0) sa::exitToIcm67();
     ov::Layout lay{};
     lay.a = "A";
@@ -330,7 +398,7 @@ void cubeBoyTask(void* arg) {
             continue;
         }
         if (!presenterUp) {
-            if (!ov::begin(lay, vid, true)) sa::fatalMessage("CUBE BOY", "Display pipeline unavailable");
+            if (!ov::begin(lay, vid, true)) sa::fatalMessage("CUBE-BOY", "Display pipeline unavailable");
             presenterUp = true;
         } else {
             ov::resume();
@@ -384,3 +452,5 @@ void gameCubeBoyRun() {
 }
 
 #endif // ICM_ENABLE_CUBEBOY
+
+#endif

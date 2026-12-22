@@ -71,6 +71,11 @@ public:
     virtual void endSession() = 0;
     // Queue one CAN frame. 'ticket' must later be acknowledged via IsoTpFlashTransport::onTxAck().
     virtual bool sendFrame(uint8_t busId, uint16_t canId, const uint8_t* data, uint8_t dlc, uint32_t ticket) = 0;
+    virtual bool sendFrameEx(uint8_t busId, uint16_t canId, const uint8_t* data, uint8_t dlc,
+                             uint32_t ticket, uint8_t extraFlags) {
+        (void)extraFlags;
+        return sendFrame(busId, canId, data, dlc, ticket);
+    }
     // Switch / restore the C6 TWAI bitrate. Blocks up to timeoutMs for the C6 reply.
     virtual bool setBitrate(uint8_t busId, uint32_t bps, bool restoreNominal, uint32_t timeoutMs, String& err) = 0;
     // Called from transport wait loops (the mock ECU uses it to emit delayed responses).
@@ -117,6 +122,12 @@ public:
     FlashReqResult sendOnly(const uint8_t* req, size_t reqLen);
     // Functional single frame on funcId with GMLAN AllNodes extended address (0xFE). len <= 6.
     bool sendFunctional(const uint8_t* data, uint8_t len);
+    // Wait until all queued frames have received their C6 CAN_TX_ACK.
+    bool flushTx(uint32_t timeoutMs = FLASHER_TX_ACK_TIMEOUT_MS);
+    // Drain RX queue for durationMs (feeding watchdog / idle hook) and clear residual frames.
+    void drainRx(uint32_t durationMs);
+    // Issue SW-CAN 12V HV Wake-Up pulse on I-Bus (skipped on C6_2 if bus already awake).
+    bool sendIbusHvWakeup();
     // Waits windowMs for an unsolicited 0x7F <sid> NRC (used after no-reply requests).
     FlashReqResult checkNoNegative(uint8_t sid, uint32_t windowMs);
 
@@ -137,6 +148,9 @@ public:
     uint32_t txFrames() const { return txFrames_; }
     uint32_t rxFrames() const { return rxFrames_; }
     uint32_t rxDrops() const { return rxDrops_; }
+    uint32_t ackFails() const { return txAckFails_; }
+    void     clearAckFails() { txAckFails_ = 0U; }
+    uint32_t busTrafficSeen() const { return busTrafficSeen_; }
     const FlashTransportConfig& config() const { return cfg_; }
 
     // Optional hook called from long waits (engine feeds the task watchdog here).
@@ -155,6 +169,7 @@ private:
     bool waitTxCredit(uint32_t maxOutstanding, uint32_t timeoutMs);
     bool popFrame(FlashCanFrame& f, uint32_t timeoutMs);
     void sendFlowControl(uint8_t fs, uint8_t bs, uint8_t stmin);
+    bool enforceP3ClientGap();
     void waitTick();
     void flushRx();
     static uint32_t stminToUs(uint8_t st);
@@ -171,12 +186,14 @@ private:
     bool                 tpEnabled_       = false;
     bool                 inMultiFrame_    = false;   // physical TP suppressed while true
     uint32_t             tpLastMs_        = 0;
+    uint32_t             lastRxDoneMs_    = 0;       // P3_client turnaround anchor (12 ms P-Bus / 20 ms I-Bus)
     uint8_t              lastNrc_         = 0;
     uint16_t             lastPending_     = 0;
     uint8_t              lastBusyRetries_ = 0;
     uint32_t             txFrames_        = 0;
     uint32_t             rxFrames_        = 0;
     volatile uint32_t    rxDrops_         = 0;
+    volatile uint32_t    busTrafficSeen_  = 0;
     // Diagnostic responses seen from IDs other than cfg_.rxId (wrong manifest rx_id / bus diagnosis)
     volatile uint16_t    foreignIds_[4]   = {0, 0, 0, 0};
     volatile uint16_t    foreignCnt_[4]   = {0, 0, 0, 0};
@@ -198,6 +215,8 @@ public:
     bool beginSession(uint8_t busId, String& err) override;
     void endSession() override;
     bool sendFrame(uint8_t busId, uint16_t canId, const uint8_t* data, uint8_t dlc, uint32_t ticket) override;
+    bool sendFrameEx(uint8_t busId, uint16_t canId, const uint8_t* data, uint8_t dlc,
+                     uint32_t ticket, uint8_t extraFlags) override;
     bool setBitrate(uint8_t busId, uint32_t bps, bool restoreNominal, uint32_t timeoutMs, String& err) override;
 };
 C6BridgeCanPort& flasherC6Port();

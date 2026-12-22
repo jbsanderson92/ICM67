@@ -25,6 +25,33 @@ uint32_t g_lastBusDiagMs = 0;
 bool     g_ledState      = false;
 bool     g_prevPbusHealthy = false;
 
+// Coordinated 3-MCU CAN + COBS UART low-power sleep tracking
+constexpr uint32_t kPbusSleepSilenceMs = 10000UL;
+bool     g_sysSleeping        = false;
+bool     g_pbusQuietReported  = false;
+uint32_t g_sleepEnteredMs     = 0;
+uint32_t g_lastUartRxWakeMs   = 0;
+// Safety ceiling while SID-HPD finishes any in-flight FADE_OUT + 0xC0 standby on UART1 after ENTER_SLEEP.
+// All periodic status / keepalive / fallback timers are gated immediately upon sleep entry (zero leak),
+// and ticking stops the instant g_sidHpd.isStrictSleeping() locks true.
+constexpr uint32_t kSidSleepMaxDrainMs = 750UL;
+
+void wakePbusNodeFromSleep(bool notifyPeers) {
+    if (!g_sysSleeping) return;
+    g_sysSleeping = false;
+    g_pbus.setUartSleepActive(false);
+    g_sidHpd.setCoordinatedBusSleep(false);
+    g_lastHbMs      = 0U;
+    g_lastBusDiagMs = 0U;
+    if (notifyPeers) {
+        IcmSysSleepPayload sp{};
+        sp.action      = ICM_SYS_WAKE;
+        sp.wake_source = ICM_BUS_PBUS;
+        sp.flags       = 0U;
+        g_router.send(ICM_NODE_BROADCAST, ICM_MSG_SYS_SLEEP, ICM_FLAG_HIGH_PRIO, &sp, sizeof(sp));
+    }
+}
+
 void sendBusDiag() {
     IcmBusDiagPayload bd{};
     g_pbus.fillBusDiag(bd);
@@ -35,6 +62,40 @@ void sendBusDiag() {
 
 void onLocalPacket(const IcmPacketHeader& hdr, const uint8_t* payload, void* ctx) {
     (void)ctx;
+    const uint32_t nowMs = millis();
+
+    if (hdr.msg_type == ICM_MSG_SYS_SLEEP && hdr.payload_len == sizeof(IcmSysSleepPayload)) {
+        IcmSysSleepPayload sp{};
+        memcpy(&sp, payload, sizeof(sp));
+        if (sp.action == ICM_SYS_ENTER_SLEEP) {
+            g_sysSleeping      = true;
+            g_sleepEnteredMs   = nowMs;
+            g_lastUartRxWakeMs = 0U;
+            g_pbus.setUartSleepActive(true);
+            g_sidHpd.setCoordinatedBusSleep(true);
+            g_sidHpd.enterSidSleep(nowMs, false);
+            if (PIN_C6_1_HB_LED >= 0) {
+                g_ledState = false;
+                digitalWrite(PIN_C6_1_HB_LED, LOW);
+            }
+#if ARDUINO_USB_CDC_ON_BOOT
+            Serial.println("[C6_1] Enter coordinated bus sleep -> COBS UART quiet");
+#endif
+        } else if (sp.action == ICM_SYS_WAKE) {
+            g_lastUartRxWakeMs  = nowMs;
+            g_pbusQuietReported = false;
+            wakePbusNodeFromSleep(false);
+        }
+        return;
+    }
+
+    // Any valid non-ENTER_SLEEP packet/heartbeat from C6_2 or S3 keeps C6_1 awake and polling.
+    g_lastUartRxWakeMs  = nowMs;
+    g_pbusQuietReported = false;
+    if (g_sysSleeping) {
+        wakePbusNodeFromSleep(false);
+    }
+
     if (hdr.msg_type == ICM_MSG_BUS_DIAG && hdr.payload_len == 0U) {
         sendBusDiag();
         return;
@@ -61,14 +122,19 @@ void onLocalPacket(const IcmPacketHeader& hdr, const uint8_t* payload, void* ctx
         return;
     }
     if (hdr.msg_type == ICM_MSG_HEARTBEAT &&
-        hdr.payload_len == sizeof(IcmHeartbeatPayload) &&
+        hdr.payload_len >= 5U &&   // legacy 25-byte or current 26-byte (link_flags) heartbeat
         hdr.src_node == ICM_NODE_S3_MASTER) {
         IcmHeartbeatPayload hb{};
-        memcpy(&hb, payload, sizeof(hb));
+        memcpy(&hb, payload, (hdr.payload_len < sizeof(hb)) ? hdr.payload_len : sizeof(hb));
         const uint32_t nowMs = millis();
+        const bool wantStream = (hb.status_flags & ICM_HB_FLG_STREAM_PBUS) != 0U;
+        const bool wantSafe   = (hb.status_flags & ICM_HB_FLG_FLASH_SAFE) != 0U;
+        if (g_sysSleeping && (wantStream || wantSafe)) {
+            wakePbusNodeFromSleep(false);
+        }
         g_pbus.notifyS3Heartbeat(nowMs);
-        g_pbus.setRawCanStreamEnabled((hb.status_flags & ICM_HB_FLG_STREAM_PBUS) != 0U, nowMs);
-        g_pbus.setFlashSafeMode((hb.status_flags & ICM_HB_FLG_FLASH_SAFE) != 0U, nowMs);
+        g_pbus.setRawCanStreamEnabled(wantStream, nowMs);
+        g_pbus.setFlashSafeMode(wantSafe, nowMs);
         return;
     }
     g_pbus.onUartPacket(hdr, payload);
@@ -93,6 +159,10 @@ void sendHeartbeat(uint32_t nowMs) {
     hb.crc_errors  = static_cast<uint16_t>(g_router.crcErrors() > 0xFFFFU ? 0xFFFFU : g_router.crcErrors());
     hb.twai_tx_err = g_pbus.twaiTxErr();
     hb.twai_rx_err = g_pbus.twaiRxErr();
+    // Honest link state: external-frame activity / no-ACK / error-passive / bus-off / coordinated sleep
+    uint8_t lf = g_pbus.linkFlags(nowMs);
+    if (g_sysSleeping) lf |= static_cast<uint8_t>(ICM_HB_LINK_SLEEP);
+    hb.link_flags  = lf;
 
     g_router.send(ICM_NODE_BROADCAST, ICM_MSG_HEARTBEAT, ICM_FLAG_HIGH_PRIO, &hb, sizeof(hb));
 }
@@ -157,9 +227,49 @@ void loop() {
     const uint32_t nowMs = millis();
 
     g_pbus.poll(nowMs);
+    if (g_pbus.hasExternalActivityWithin(nowMs, 250UL)) {
+        g_pbusQuietReported = false;
+    }
+    if (g_pbus.consumeWakeEdge() || (g_sysSleeping && g_pbus.hasExternalActivityWithin(nowMs, 250UL))) {
+        g_pbusQuietReported = false;
+        wakePbusNodeFromSleep(true);
+    }
+
     g_pbus.tick(nowMs);
-    g_sidHpd.tick(nowMs);
+    if (!g_sysSleeping) {
+        g_sidHpd.tick(nowMs);
+    } else if (!g_sidHpd.isStrictSleeping()) {
+        if (icm_elapsed_ms(nowMs, g_sleepEnteredMs) < kSidSleepMaxDrainMs) {
+            g_sidHpd.tick(nowMs);
+        } else {
+            g_sidHpd.forceStrictSleepNow();
+        }
+    }
     g_router.serviceTx();
+
+    if (!g_sysSleeping && !g_pbusQuietReported &&
+        nowMs >= kPbusSleepSilenceMs &&
+        !g_pbus.isBusyForSleep() &&
+        !g_pbus.isRawCanStreamEnabled() &&
+        g_pbus.externalSilenceMs(nowMs) >= kPbusSleepSilenceMs &&
+        (g_lastUartRxWakeMs == 0U || icm_elapsed_ms(nowMs, g_lastUartRxWakeMs) >= 15000UL)) {
+        g_pbusQuietReported = true;
+        IcmSysSleepPayload sp{};
+        sp.action      = ICM_SYS_PBUS_QUIET;
+        sp.wake_source = ICM_BUS_PBUS;
+        sp.flags       = 0U;
+        g_router.send(ICM_NODE_C6_IBUS_RTC, ICM_MSG_SYS_SLEEP, ICM_FLAG_HIGH_PRIO, &sp, sizeof(sp));
+        g_router.serviceTx();
+    }
+
+    if (g_sysSleeping && g_lastUartRxWakeMs != 0U && icm_elapsed_ms(nowMs, g_lastUartRxWakeMs) <= 3500UL) {
+        wakePbusNodeFromSleep(false);
+    }
+
+    if (g_sysSleeping) {
+        delay(2);
+        return;
+    }
 
     const bool pbusHealthyNow = g_pbus.isHealthy(nowMs);
     if (pbusHealthyNow != g_prevPbusHealthy || (nowMs - g_lastHbMs) >= 500UL) {
@@ -173,7 +283,7 @@ void loop() {
         sendBusDiag();
     }
 
-    if ((nowMs - g_lastLedMs) >= 500UL) {
+    if (PIN_C6_1_HB_LED >= 0 && (nowMs - g_lastLedMs) >= 500UL) {
         g_lastLedMs = nowMs;
         g_ledState  = !g_ledState;
         digitalWrite(PIN_C6_1_HB_LED, g_ledState ? HIGH : LOW);

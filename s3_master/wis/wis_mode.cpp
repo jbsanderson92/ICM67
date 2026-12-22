@@ -10,7 +10,10 @@
 
 #include "../user_config.h"
 #include "../shared_state.h"
+#include "../display_hw.h"
 #include "../boot_handoff.h"
+#include "../ui_theme.h"
+#include "../icm2_ui.h"
 #include "../games/game_boot.h"
 
 namespace wis {
@@ -33,22 +36,38 @@ constexpr int     kMaxYears  = 16;
 constexpr int     kMaxCh     = 32;
 constexpr int     kMaxResults = 80;
 
-// ---- Palette (day = classic WIS paper, night = dark) ----------------------------------------
+// ---- Palette (ICM2 matte dark theme by default; optional DAY white-paper workshop mode) -----
 struct Palette {
     uint32_t paper, text, dim, head, headBand, warnBg, warnBar, dangerBg, dangerBar,
              specBg, rowLine, listBg, listAlt, badge, btnBg, btnText;
 };
-const Palette kDay   = { 0xFFFFFFUL, 0x101010UL, 0x5A6470UL, 0x1A3FA8UL, 0xE4EAF6UL, 0xFFF3B0UL, 0xE0A800UL,
-                         0xFFD9D6UL, 0xC8262BUL, 0xDDEBFAUL, 0xC9CED4UL, 0xFFFFFFUL, 0xF2F4F7UL, 0x1A3FA8UL,
-                         0x1A3FA8UL, 0xFFFFFFUL };
-const Palette kNight = { 0x14171BUL, 0xDADFE4UL, 0x8A949EUL, 0x8FB4FFUL, 0x1F2A3CUL, 0x3D3204UL, 0xE0A800UL,
-                         0x4A1517UL, 0xE5484DUL, 0x17283FUL, 0x2E353DUL, 0x14171BUL, 0x1B1F24UL, 0x8FB4FFUL,
-                         0x2B4F9EUL, 0xFFFFFFUL };
-constexpr uint32_t kNavy    = 0x0B2A5BUL;
-constexpr uint32_t kNavyPill = 0x24508FUL;
-constexpr uint32_t kSilver  = 0xCDD1D5UL;
-constexpr uint32_t kSilverHi = 0xF4F5F6UL;
-constexpr uint32_t kSilverLo = 0x7C8288UL;
+const Palette kDay = { 0xF7F8FAUL, 0x101418UL, 0x5A6470UL, 0x1A3FA8UL, 0xE5EAF2UL, 0xFFF3B0UL, 0xD89E00UL,
+                       0xFFD9D6UL, 0xC8262BUL, 0xE2EDF8UL, 0xCBD0D6UL, 0xF7F8FAUL, 0xECEFF3UL, 0x1A3FA8UL,
+                       0x1A3FA8UL, 0xFFFFFFUL };
+UiThemePalette s_icmPal{};
+Palette        s_nightPal{};
+
+void syncWisIcmPalette() {
+    UiThemeConfig cfg = makeStockSaabTheme();
+    loadThemeNvs(cfg);
+    computeThemePalette(cfg, s_icmPal);
+    s_nightPal.paper     = s_icmPal.bg;
+    s_nightPal.text      = s_icmPal.bright;
+    s_nightPal.dim       = uiSubtleTextCol(s_icmPal);
+    s_nightPal.head      = s_icmPal.primary;
+    s_nightPal.headBand  = uiBlendRgb(0x0D1217UL, s_icmPal.panel, 110U);
+    s_nightPal.warnBg    = 0x221706UL;
+    s_nightPal.warnBar   = 0xD49A28UL;
+    s_nightPal.dangerBg  = 0x260A0CUL;
+    s_nightPal.dangerBar = 0xD83A3EUL;
+    s_nightPal.specBg    = uiBlendRgb(0x0E141AUL, s_icmPal.primary, 32U);
+    s_nightPal.rowLine   = s_icmPal.dim;
+    s_nightPal.listBg    = s_icmPal.bg;
+    s_nightPal.listAlt   = uiBlendRgb(s_icmPal.bg, s_icmPal.panel, 64U);
+    s_nightPal.badge     = uiBlendRgb(0x10161CUL, s_icmPal.panel, 96U);
+    s_nightPal.btnBg     = uiBlendRgb(0x12181FUL, s_icmPal.panel, 108U);
+    s_nightPal.btnText   = s_icmPal.primary;
+}
 
 // ---- Data ----------------------------------------------------------------------------------
 struct ModelInfo {
@@ -72,8 +91,8 @@ ModelInfo  s_models[kMaxModels];
 int        s_nModels   = 0;
 int        s_model     = 0;
 char       s_year[6]   = "2006";
-bool       s_night     = false;
-const Palette* P       = &kDay;
+bool       s_night     = true;
+const Palette* P       = &s_nightPal;
 
 ChRow      s_ch[kMaxCh];
 int        s_nCh       = 0;
@@ -101,7 +120,7 @@ ResKind    s_resKind   = RES_DTC;
 
 Screen     s_scr       = SCR_HOME;
 Screen     s_readerReturn = SCR_BROWSER;
-int32_t    s_scroll    = 0;          // list scroll for the active list screen
+[[maybe_unused]] int32_t    s_scroll    = 0;          // list scroll for the active list screen
 int32_t    s_homeScroll = 0;
 int32_t    s_browserScroll = 0;
 int32_t    s_resScroll = 0;
@@ -467,7 +486,7 @@ void loadBookmarks() {
     heap_caps_free(buf);
 }
 
-bool isStarred(const char* model, const char* year, const char* doc) {
+[[maybe_unused]] bool isStarred(const char* model, const char* year, const char* doc) {
     uint32_t len = 0;
     char* buf = loadFile("/wis/bookmarks.txt", len, 256U * 1024U);
     if (!buf) return false;
@@ -519,32 +538,79 @@ bool toggleStar(const char* model, const char* year, const char* doc, const char
 
 // ---- Drawing primitives ----------------------------------------------------------------------
 void present() {
-    Spi2Guard guard(false);
-    s_canvas->pushSprite(&sa::tft(), 0, 0);
+    g_displayHw.pushSwappedRows(static_cast<const lgfx::swap565_t*>(s_canvas->getBuffer()), 0, kH);
+    if (g_displayHw.isRevealPending()) {
+        g_displayHw.revealAfterFirstFrame(icmHandoffTargetPwm(200U), 220U, true);
+    }
 }
 
-void bevelButton(int16_t x, int16_t y, int16_t w, int16_t h, const char* label, bool active) {
-    auto& g = *s_canvas;
-    g.fillRect(x, y, w, h, active ? 0xAEB4BAUL : kSilver);
-    g.drawFastHLine(x, y, w, active ? kSilverLo : kSilverHi);
-    g.drawFastVLine(x, y, h, active ? kSilverLo : kSilverHi);
-    g.drawFastHLine(x, y + h - 1, w, active ? kSilverHi : kSilverLo);
-    g.drawFastVLine(x + w - 1, y, h, active ? kSilverHi : kSilverLo);
-    g.setFont(&fonts::FreeSansBold9pt7b);
-    g.setTextDatum(MC_DATUM);
-    g.setTextColor(0x0F1720UL);
-    g.drawString(label, x + w / 2 + (active ? 1 : 0), y + h / 2 + (active ? 1 : 0));
+void drawWisCaretH(lgfx::LovyanGFX& g, int cx, int cy, int dir, int halfH, uint32_t col, bool doubleWing = false) {
+    const int s     = (dir < 0) ? -1 : 1;
+    const int spanX = (halfH * 7) / 10 + 2;
+    const int tipX  = cx + s * (doubleWing ? (spanX / 2 + 2) : (spanX / 2));
+    const int tailX = tipX - s * spanX;
+    g.drawWedgeLine(tipX, cy, tailX, cy - halfH, 1.9f, 1.1f, col);
+    g.drawWedgeLine(tipX, cy, tailX, cy + halfH, 1.9f, 1.1f, col);
+    if (doubleWing && halfH >= 5) {
+        const int inHalfH = (halfH * 55) / 100;
+        const int inTipX  = tipX - s * ((spanX * 55) / 100 + 2);
+        const int inTailX = inTipX - s * ((spanX * 65) / 100);
+        g.drawWedgeLine(inTipX, cy, inTailX, cy - inHalfH, 1.1f, 0.7f, col);
+        g.drawWedgeLine(inTipX, cy, inTailX, cy + inHalfH, 1.1f, 0.7f, col);
+    }
 }
 
-void pill(int16_t x, int16_t y, int16_t w, int16_t h, const char* label) {
+void drawWisCaretV(lgfx::LovyanGFX& g, int cx, int cy, int dir, int halfW, uint32_t col, bool doubleWing = true) {
+    const int spanY = (halfW * 7) / 10 + 2;
+    const int s     = (dir < 0) ? -1 : 1;
+    const int tipY  = cy + s * (doubleWing ? (spanY / 2 + 1) : (spanY / 2));
+    const int tailY = tipY - s * spanY;
+    g.drawWedgeLine(cx, tipY, cx - halfW, tailY, 1.95f, 1.1f, col);
+    g.drawWedgeLine(cx, tipY, cx + halfW, tailY, 1.95f, 1.1f, col);
+    if (doubleWing && halfW >= 5) {
+        const int inHalfW = (halfW * 52) / 100;
+        const int inTipY  = tipY - s * ((spanY * 58) / 100 + 2);
+        const int inTailY = inTipY - s * ((spanY * 65) / 100);
+        g.drawWedgeLine(cx, inTipY, cx - inHalfW, inTailY, 1.1f, 0.7f, col);
+        g.drawWedgeLine(cx, inTipY, cx + inHalfW, inTailY, 1.1f, 0.7f, col);
+    }
+}
+
+void bevelButton(int16_t x, int16_t y, int16_t w, int16_t h, const char* label, bool active, bool accentText = false) {
     auto& g = *s_canvas;
-    g.fillRoundRect(x, y, w, h, h / 2, kNavyPill);
-    g.drawRoundRect(x, y, w, h, h / 2, 0x6F95CFUL);
-    g.setFont(&fonts::FreeSansBold9pt7b);
+    const uint32_t face = active ? s_icmPal.primary : uiBlendRgb(0x131920UL, s_icmPal.panel, 88U);
+    const uint32_t rim  = active ? s_icmPal.bright
+                                 : (accentText ? s_icmPal.primary : uiBlendRgb(0x2D3742UL, s_icmPal.line, 128U));
+    const uint32_t fg   = active ? s_icmPal.onPrimary : (accentText ? s_icmPal.primary : s_icmPal.bright);
+    g.fillRoundRect(x, y, w, h, 4, face);
+    if (!active && w > 10 && h > 8) {
+        g.drawFastHLine(x + 3, y + 1, w - 6, uiBlendRgb(face, s_icmPal.bright, 18U));
+        g.drawFastHLine(x + 3, y + h - 2, w - 6, 0x06080AUL);
+    }
+    g.drawRoundRect(x, y, w, h, 4, rim);
+    if (label && label[0]) {
+        const lgfx::IFont* f24 = icm2UiFont24();
+        g.setFont((h >= 34 && strlen(label) <= 5) ? f24 : static_cast<const lgfx::IFont*>(&fonts::Font2));
+        g.setTextDatum(MC_DATUM);
+        g.setTextColor(fg);
+        g.drawString(label, x + w / 2, y + h / 2);
+    }
+}
+
+void pill(int16_t x, int16_t y, int16_t w, int16_t h, const char* label, bool openDrop) {
+    auto& g = *s_canvas;
+    const uint32_t fill = openDrop ? s_icmPal.primary : uiBlendRgb(0x12181FUL, s_icmPal.panel, 96U);
+    const uint32_t bd   = openDrop ? s_icmPal.bright  : s_icmPal.primary;
+    const uint32_t fg   = openDrop ? s_icmPal.onPrimary : s_icmPal.bright;
+    g.fillRoundRect(x, y, w, h, 5, fill);
+    g.drawRoundRect(x, y, w, h, 5, bd);
+    g.setClipRect(x + 6, y + 1, w - 24, h - 2);
+    g.setFont(&fonts::Font2);
     g.setTextDatum(MC_DATUM);
-    g.setTextColor(TFT_WHITE);
-    g.drawString(label, x + w / 2 - 6, y + h / 2);
-    g.fillTriangle(x + w - 16, y + h / 2 - 3, x + w - 8, y + h / 2 - 3, x + w - 12, y + h / 2 + 3, TFT_WHITE);
+    g.setTextColor(fg);
+    g.drawString(label, x + (w - 16) / 2, y + h / 2);
+    g.clearClipRect();
+    drawWisCaretV(g, x + w - 12, y + h / 2, openDrop ? -1 : +1, 4, openDrop ? s_icmPal.onPrimary : s_icmPal.primary, false);
 }
 
 constexpr int16_t kPillModelX = 150, kPillModelW = 196, kPillYearX = 354, kPillYearW = 116;
@@ -552,23 +618,27 @@ constexpr int16_t kToolBtnW = 78;
 
 void drawChrome() {
     auto& g = *s_canvas;
-    g.fillRect(0, 0, kW, kTitleY + kTitleH, kNavy);
-    g.setFont(&fonts::FreeSansBold12pt7b);
+    const uint32_t hdrBg = uiBlendRgb(0x0B0F13UL, s_icmPal.panel, 132U);
+    g.fillRect(0, 0, kW, kTitleY + kTitleH, hdrBg);
+    g.drawFastHLine(0, kTitleY + kTitleH - 1, kW, s_icmPal.line);
+    g.setFont(icm2UiFont24());
     g.setTextDatum(ML_DATUM);
-    g.setTextColor(TFT_WHITE);
-    g.drawString("SAAB WIS", 8, kTitleY + kTitleH / 2);
+    g.setTextColor(s_icmPal.primary);
+    g.drawString("SAAB WIS", 10, kTitleY + kTitleH / 2);
     char lbl[40];
     if (s_nModels > 0) {
         snprintf(lbl, sizeof(lbl), "%s", curModel().name[0] ? curModel().name : curModel().code);
-        pill(kPillModelX, kTitleY + 3, kPillModelW, kTitleH - 6, lbl);
-        pill(kPillYearX, kTitleY + 3, kPillYearW, kTitleH - 6, s_year);
+        pill(kPillModelX, kTitleY + 3, kPillModelW, kTitleH - 6, lbl, s_scr == SCR_DROP_MODEL);
+        pill(kPillYearX, kTitleY + 3, kPillYearW, kTitleH - 6, s_year, s_scr == SCR_DROP_YEAR);
     }
-    g.fillRect(0, kToolY, kW, kToolH, 0xB9BEC3UL);
-    const char* const names[6] = { "HOME", "SEARCH", "DTC", "STARS", s_night ? "DAY" : "NIGHT", "EXIT" };
+    g.fillRect(0, kToolY, kW, kToolH, 0x0A0E12UL);
+    g.drawFastHLine(0, kToolY + kToolH - 1, kW, s_icmPal.dim);
+    const char* const names[6] = { "Home", "Search", "DTC", "Stars", s_night ? "Day" : "ICM", "Exit" };
     for (int i = 0; i < 6; i++) {
         const bool active = (i == 0 && s_scr == SCR_HOME) || (i == 1 && s_scr == SCR_SEARCH) ||
                             (i == 2 && s_scr == SCR_DTC) || (i == 3 && s_scr == SCR_RESULTS && s_resKind == RES_STARS);
-        bevelButton(static_cast<int16_t>(3 + i * (kToolBtnW + 1)), kToolY + 3, kToolBtnW, kToolH - 6, names[i], active);
+        bevelButton(static_cast<int16_t>(3 + i * (kToolBtnW + 1)), kToolY + 3, kToolBtnW, kToolH - 6,
+                    names[i], active, (i == 5));
     }
 }
 
@@ -576,22 +646,28 @@ void drawToast() {
     if (!s_toast[0]) return;
     if (millis() - s_toastMs > 2200UL) { s_toast[0] = '\0'; return; }
     auto& g = *s_canvas;
-    g.setFont(&fonts::FreeSansBold9pt7b);
-    const int w = g.textWidth(s_toast) + 30;
-    g.fillRoundRect((kW - w) / 2, kH - 96, w, 32, 8, 0x202830UL);
-    g.drawRoundRect((kW - w) / 2, kH - 96, w, 32, 8, sa::kColAmber);
+    g.setFont(&fonts::Font2);
+    const int w = g.textWidth(s_toast) + 32;
+    const int tx = (kW - w) / 2;
+    g.fillRoundRect(tx, kH - 96, w, 30, 6, uiBlendRgb(0x10151BUL, s_icmPal.panel, 110U));
+    g.drawRoundRect(tx, kH - 96, w, 30, 6, s_icmPal.primary);
     g.setTextDatum(MC_DATUM);
-    g.setTextColor(TFT_WHITE);
-    g.drawString(s_toast, kW / 2, kH - 80);
+    g.setTextColor(s_icmPal.bright);
+    g.drawString(s_toast, kW / 2, kH - 81);
 }
 
 void drawScrollbar(int16_t y0, int16_t h, int32_t scroll, int32_t total) {
-    if (total <= h) return;
+    if (total <= h || h <= 14) return;
     auto& g = *s_canvas;
-    const int16_t barH = static_cast<int16_t>(max<int32_t>(24, (h * h) / total));
-    const int16_t by = static_cast<int16_t>(y0 + ((h - barH) * scroll) / max<int32_t>(1, total - h));
-    g.fillRect(kW - 5, y0, 5, h, P->listAlt);
-    g.fillRoundRect(kW - 5, by, 5, barH, 2, P->dim);
+    const int16_t sbX = kW - 8;
+    const int16_t sbW = 6;
+    const uint32_t trk = s_night ? s_icmPal.dim : 0xB8C0C8UL;
+    const uint32_t thm = s_night ? s_icmPal.primary : 0x1A3FA8UL;
+    g.drawRect(sbX, y0 + 2, sbW, h - 4, trk);
+    const int16_t trackH = h - 8;
+    const int16_t barH = static_cast<int16_t>(max<int32_t>(18, (static_cast<int32_t>(h) * trackH) / total));
+    const int16_t by = static_cast<int16_t>(y0 + 4 + ((trackH - barH) * scroll) / max<int32_t>(1, total - h));
+    g.fillRoundRect(sbX + 1, by, sbW - 2, barH, 1, thm);
 }
 
 int32_t clampScroll(int32_t s, int32_t total, int32_t viewH) {
@@ -609,7 +685,7 @@ void drawHome() {
     g.fillRect(0, y0, kW, h, P->paper);
     g.setClipRect(0, y0, kW, h);
     if (s_nCh == 0) {
-        g.setFont(&fonts::FreeSans9pt7b);
+        g.setFont(icm2UiFont24());
         g.setTextDatum(MC_DATUM);
         g.setTextColor(P->dim);
         char msg[64];
@@ -617,26 +693,43 @@ void drawHome() {
         g.drawString(msg, kW / 2, y0 + 60);
     }
     const int rows = (s_nCh + 1) / 2;
+    const uint32_t tileBg = s_night ? uiBlendRgb(0x10151BUL, s_icmPal.panel, 96U) : P->listAlt;
+    const uint32_t tileBd = s_night ? s_icmPal.line : P->rowLine;
+    const uint32_t idBg   = s_night ? uiBlendRgb(0x141C24UL, s_icmPal.primary, 42U) : P->btnBg;
+    const uint32_t idFg   = s_night ? s_icmPal.primary : TFT_WHITE;
     for (int i = 0; i < s_nCh; i++) {
         const int col = i % 2, row = i / 2;
-        const int16_t x = static_cast<int16_t>(6 + col * 236);
+        const int16_t x = static_cast<int16_t>(6 + col * 234);
         const int32_t y = y0 + 6 + row * kHomeRowH - s_homeScroll;
+        const int16_t tw = 228;
+        const int16_t th = kHomeRowH - 6;
         if (y + kHomeRowH < y0 || y > kH) continue;
-        g.fillRect(x, y, 230, kHomeRowH - 6, P->listAlt);
-        g.drawRect(x, y, 230, kHomeRowH - 6, P->rowLine);
-        g.fillRect(x, y, 40, kHomeRowH - 6, P->btnBg);
-        g.setFont(&fonts::FreeSansBold12pt7b);
+        g.fillRoundRect(x, y, tw, th, 5, tileBg);
+        g.drawRoundRect(x, y, tw, th, 5, tileBd);
+        g.fillRoundRect(x + 3, y + 3, 38, th - 6, 4, idBg);
+        if (s_night) {
+            g.drawRoundRect(x + 3, y + 3, 38, th - 6, 4, uiBlendRgb(s_icmPal.line, s_icmPal.primary, 96U));
+        }
+        g.setFont(icm2UiFont24());
         g.setTextDatum(MC_DATUM);
-        g.setTextColor(TFT_WHITE);
-        g.drawString(s_ch[i].id, x + 20, y + (kHomeRowH - 6) / 2);
-        g.setFont(&fonts::DejaVu12);
-        g.setTextDatum(TL_DATUM);
-        g.setTextColor(P->head);
-        g.drawString(s_ch[i].name, x + 48, y + 8);
-        char cnt[24];
-        snprintf(cnt, sizeof(cnt), "%u documents", static_cast<unsigned>(s_ch[i].count));
-        g.setTextColor(P->dim);
-        g.drawString(cnt, x + 48, y + 26);
+        g.setTextColor(idFg);
+        g.drawString(s_ch[i].id, x + 22, y + th / 2);
+
+        const int32_t cy0 = max<int32_t>(y + 2, y0);
+        const int32_t cy1 = min<int32_t>(y + th - 2, kH);
+        if (cy1 > cy0) {
+            g.setClipRect(x + 46, cy0, tw - 60, cy1 - cy0);
+            g.setFont(&fonts::Font2);
+            g.setTextDatum(TL_DATUM);
+            g.setTextColor(P->head);
+            g.drawString(s_ch[i].name, x + 47, y + 6);
+            char cnt[24];
+            snprintf(cnt, sizeof(cnt), "%u docs", static_cast<unsigned>(s_ch[i].count));
+            g.setTextColor(P->dim);
+            g.drawString(cnt, x + 47, y + 25);
+            g.setClipRect(0, y0, kW, h);
+        }
+        drawWisCaretH(g, x + tw - 9, y + th / 2, +1, 4, P->dim, false);
     }
     g.clearClipRect();
     drawScrollbar(y0, h, s_homeScroll, rows * kHomeRowH + 6 + kFooterPad);
@@ -647,38 +740,68 @@ constexpr int16_t kListRowH = 50;
 
 void drawFilterStrip(int16_t y) {
     auto& g = *s_canvas;
-    g.fillRect(0, y, kW, kSubBarH, 0xDDE1E5UL);
+    g.fillRect(0, y, kW, kSubBarH, s_night ? 0x0C1014UL : 0xDDE1E5UL);
+    g.drawFastHLine(0, y + kSubBarH - 1, kW, s_night ? s_icmPal.dim : 0xB8C0C8UL);
     const int16_t w = kW / kNumFilters;
     for (int i = 0; i < kNumFilters; i++) {
         const int16_t x = static_cast<int16_t>(i * w);
         const bool on = (i == s_filter);
-        g.fillRoundRect(x + 2, y + 3, w - 4, kSubBarH - 6, 5, on ? 0x1A3FA8UL : 0xF4F5F6UL);
-        g.drawRoundRect(x + 2, y + 3, w - 4, kSubBarH - 6, 5, 0x8A929AUL);
-        g.setFont(&fonts::DejaVu12);
+        const uint32_t fill = on ? (s_night ? s_icmPal.primary : 0x1A3FA8UL)
+                                 : (s_night ? uiBlendRgb(0x131920UL, s_icmPal.panel, 84U) : 0xF4F5F6UL);
+        const uint32_t bd   = on ? (s_night ? s_icmPal.bright : 0x1A3FA8UL)
+                                 : (s_night ? s_icmPal.line : 0x8A929AUL);
+        const uint32_t fg   = on ? (s_night ? s_icmPal.onPrimary : TFT_WHITE)
+                                 : (s_night ? s_icmPal.bright : 0x1A2430UL);
+        g.fillRoundRect(x + 2, y + 3, w - 4, kSubBarH - 7, 4, fill);
+        g.drawRoundRect(x + 2, y + 3, w - 4, kSubBarH - 7, 4, bd);
+        g.setFont(&fonts::Font2);
         g.setTextDatum(MC_DATUM);
-        g.setTextColor(on ? TFT_WHITE : 0x1A2430UL);
-        g.drawString(kFilterNames[i], x + w / 2, y + kSubBarH / 2);
+        g.setTextColor(fg);
+        g.drawString(kFilterNames[i], x + w / 2, y + (kSubBarH - 1) / 2);
     }
 }
 
-void drawListRow(int32_t y, const char* title, const char* sub, const char* badge, bool alt) {
+void drawListRow(int32_t y, const char* title, const char* sub, const char* badge, bool alt, bool selected = false) {
     auto& g = *s_canvas;
-    g.fillRect(0, y, kW - 6, kListRowH, alt ? P->listAlt : P->listBg);
-    g.drawFastHLine(0, y + kListRowH - 1, kW - 6, P->rowLine);
-    g.setFont(&fonts::DejaVu12);
-    g.setTextDatum(TL_DATUM);
-    g.setTextColor(P->text);
-    const int16_t tw = badge && badge[0] ? 380 : 450;
-    g.setClipRect(0, max<int32_t>(y, kBodyY), tw, kListRowH);
-    g.drawString(title, 10, y + 8);
-    g.setTextColor(P->dim);
-    g.drawString(sub, 10, y + 28);
-    g.setClipRect(0, kBodyY, kW, kH - kBodyY);
+    const int16_t rowW = kW - 12;
+    if (s_night) {
+        if (selected) {
+            g.fillRoundRect(4, y + 1, rowW, kListRowH - 2, 4, s_icmPal.primary);
+            drawWisCaretH(g, 16, y + kListRowH / 2, +1, 5, s_icmPal.onPrimary, false);
+        } else {
+            g.fillRect(0, y, kW - 10, kListRowH, P->paper);
+            g.drawFastHLine(8, y + kListRowH - 1, rowW - 8, P->rowLine);
+        }
+    } else {
+        g.fillRect(0, y, kW - 10, kListRowH, selected ? 0xD8E4F8UL : (alt ? P->listAlt : P->listBg));
+        g.drawFastHLine(0, y + kListRowH - 1, kW - 10, P->rowLine);
+    }
+
+    const int16_t tx = (s_night && selected) ? 28 : 10;
+    const int16_t rightLimit = (badge && badge[0]) ? 386 : (kW - 16);
+    const int32_t cy0 = max<int32_t>(y, kBodyY);
+    const int32_t cy1 = min<int32_t>(y + kListRowH, kH);
+    if (cy1 > cy0 && rightLimit > tx + 10) {
+        g.setClipRect(tx, cy0, rightLimit - tx, cy1 - cy0);
+        g.setFont(&fonts::Font2);
+        g.setTextDatum(TL_DATUM);
+        g.setTextColor((s_night && selected) ? s_icmPal.onPrimary : (s_night ? s_icmPal.primary : P->text));
+        g.drawString(title, tx, y + 7);
+        g.setTextColor((s_night && selected) ? uiBlendRgb(s_icmPal.onPrimary, s_icmPal.bg, 45U) : P->dim);
+        g.drawString(sub, tx, y + 27);
+        g.setClipRect(0, kBodyY, kW, kH - kBodyY);
+    }
+
     if (badge && badge[0]) {
-        g.fillRoundRect(392, y + 13, 72, 24, 6, P->badge);
+        const uint32_t bf = s_night ? (selected ? 0x0E1318UL : P->badge) : P->badge;
+        const uint32_t bb = s_night ? (selected ? 0x050709UL : s_icmPal.primary) : P->badge;
+        const uint32_t bt = s_night ? s_icmPal.primary : TFT_WHITE;
+        g.fillRoundRect(392, y + 13, 74, 23, 4, bf);
+        g.drawRoundRect(392, y + 13, 74, 23, 4, bb);
+        g.setFont(&fonts::Font2);
         g.setTextDatum(MC_DATUM);
-        g.setTextColor(s_night ? 0x0B1220UL : TFT_WHITE);
-        g.drawString(badge, 428, y + 25);
+        g.setTextColor(bt);
+        g.drawString(badge, 429, y + 24);
     }
 }
 
@@ -762,14 +885,14 @@ void drawDropdown() {
         bool sel;
         if (s_scr == SCR_DROP_MODEL) {
             snprintf(t, sizeof(t), "%s", s_models[i].name);
-            snprintf(sub, sizeof(sub), "Model %s  -  %u model years", s_models[i].code, static_cast<unsigned>(s_models[i].nYears));
+            snprintf(sub, sizeof(sub), "Model %.16s  -  %u model years", s_models[i].code, static_cast<unsigned>(s_models[i].nYears));
             sel = (i == s_model);
         } else {
             snprintf(t, sizeof(t), "Model year %s", curModel().years[i]);
             snprintf(sub, sizeof(sub), "%s", curModel().name);
             sel = strcmp(curModel().years[i], s_year) == 0;
         }
-        drawListRow(y, t, sub, sel ? "ACTIVE" : "", (i & 1) != 0);
+        drawListRow(y, t, sub, sel ? "ACTIVE" : "", (i & 1) != 0, sel);
     }
     g.clearClipRect();
     drawScrollbar(y0, h, s_dropScroll, n * kListRowH + kFooterPad);
@@ -784,11 +907,11 @@ void drawKeyboard() {
     auto& g = *s_canvas;
     const int16_t y0 = kBodyY;
     g.fillRect(0, y0, kW, kH - y0, P->paper);
-    g.fillRect(6, y0 + 3, kW - 12, 28, s_night ? 0x0C0E10UL : TFT_WHITE);
-    g.drawRect(6, y0 + 3, kW - 12, 28, 0x5A6470UL);
-    g.setFont(&fonts::DejaVu18);
+    g.fillRoundRect(6, y0 + 3, kW - 12, 28, 5, s_night ? 0x080B0EUL : TFT_WHITE);
+    g.drawRoundRect(6, y0 + 3, kW - 12, 28, 5, s_night ? s_icmPal.primary : 0x5A6470UL);
+    g.setFont(icm2UiFont24());
     g.setTextDatum(ML_DATUM);
-    g.setTextColor(P->text);
+    g.setTextColor(s_night ? s_icmPal.bright : P->text);
     char shown[48];
     snprintf(shown, sizeof(shown), "%s%s_", s_inputMode == SCR_DTC ? "DTC: " : "FIND: ", s_input);
     g.drawString(shown, 12, y0 + 17);
@@ -798,14 +921,14 @@ void drawKeyboard() {
         const int16_t kw = kW / 10;
         for (int i = 0; i < n; i++) {
             char k[2] = { row[i], 0 };
-            bevelButton(static_cast<int16_t>(i * kw + 1), static_cast<int16_t>(kKbY + r * kKeyH + 1), kw - 2, kKeyH - 2, k, false);
+            bevelButton(static_cast<int16_t>(i * kw + 2), static_cast<int16_t>(kKbY + r * kKeyH + 2), kw - 4, kKeyH - 4, k, false);
         }
     }
     const int16_t y = kKbY + 4 * kKeyH;
-    bevelButton(1, y + 1, 94, kKeyH - 2, "CLEAR", false);
-    bevelButton(97, y + 1, 190, kKeyH - 2, "SPACE", false);
-    bevelButton(289, y + 1, 94, kKeyH - 2, "DEL", false);
-    bevelButton(385, y + 1, 94, kKeyH - 2, "GO", true);
+    bevelButton(2, y + 2, 92, kKeyH - 4, "Clear", false);
+    bevelButton(98, y + 2, 188, kKeyH - 4, "Space", false);
+    bevelButton(290, y + 2, 92, kKeyH - 4, "Del", false);
+    bevelButton(386, y + 2, 92, kKeyH - 4, "Go", true);
 }
 
 // ---- READER layout ---------------------------------------------------------------------------
@@ -949,10 +1072,23 @@ void drawVlText(const VLine& v, int32_t sy) {
 }
 
 void drawReaderBar() {
-    const char* const names[6] = { "BACK", "STAR", "A-", "A+", "PG UP", "PG DN" };
-    s_canvas->fillRect(0, kBodyY, kW, kSubBarH, 0xDDE1E5UL);
+    auto& g = *s_canvas;
+    const char* const names[6] = { "Back", "Star", "A-", "A+", "", "" };
+    g.fillRect(0, kBodyY, kW, kSubBarH, 0x0C1014UL);
+    g.drawFastHLine(0, kBodyY + kSubBarH - 1, kW, s_icmPal.dim);
     for (int i = 0; i < 6; i++) {
-        bevelButton(static_cast<int16_t>(1 + i * 80), kBodyY + 2, 78, kSubBarH - 4, names[i], false);
+        const int16_t bx = static_cast<int16_t>(1 + i * 80);
+        const int16_t by = kBodyY + 2;
+        const int16_t bw = 78;
+        const int16_t bh = kSubBarH - 5;
+        bevelButton(bx, by, bw, bh, names[i], false, (i == 0));
+        if (i == 0) {
+            drawWisCaretH(g, bx + 12, by + bh / 2, -1, 4, s_icmPal.primary, false);
+        } else if (i == 4) {
+            drawWisCaretV(g, bx + bw / 2, by + bh / 2, -1, 6, s_icmPal.primary, true);
+        } else if (i == 5) {
+            drawWisCaretV(g, bx + bw / 2, by + bh / 2, +1, 6, s_icmPal.primary, true);
+        }
     }
 }
 
@@ -1050,10 +1186,10 @@ void drawReader() {
                 const uint32_t ll = v.aux < 40U ? v.aux : 40U;
                 char lab[44];
                 memcpy(lab, s_doc + v.off + v.len + 1, ll); lab[ll] = '\0';
-                snprintf(lbl, sizeof(lbl), "VIEW DIAGRAM: %s", ll ? lab : key);
-                g.fillRoundRect(8, sy, kW - 22, v.h, 6, P->btnBg);
-                g.drawRoundRect(8, sy, kW - 22, v.h, 6, 0x6F95CFUL);
-                g.setFont(&fonts::FreeSansBold9pt7b);
+                snprintf(lbl, sizeof(lbl), "View Diagram: %s", ll ? lab : key);
+                g.fillRoundRect(8, sy, kW - 22, v.h, 5, P->btnBg);
+                g.drawRoundRect(8, sy, kW - 22, v.h, 5, s_night ? s_icmPal.primary : 0x6F95CFUL);
+                g.setFont(&fonts::Font2);
                 g.setTextDatum(MC_DATUM);
                 g.setTextColor(P->btnText);
                 g.drawString(lbl, (kW - 14) / 2, sy + v.h / 2);
@@ -1233,17 +1369,18 @@ void drawViewer() {
         s_img->pushRotateZoom(&g, sx, sy, 0.0f, z, z);
     }
     if (s_vToolbar) {
-        g.fillRoundRect(4, kTop + 2, kW - 8, 26, 6, 0x0B2A5BUL);
-        g.setFont(&fonts::DejaVu12);
+        g.fillRoundRect(4, kTop + 2, kW - 8, 26, 5, uiBlendRgb(0x0B0F13UL, s_icmPal.panel, 132U));
+        g.drawRoundRect(4, kTop + 2, kW - 8, 26, 5, s_icmPal.primary);
+        g.setFont(&fonts::Font2);
         g.setTextDatum(ML_DATUM);
-        g.setTextColor(TFT_WHITE);
+        g.setTextColor(s_icmPal.bright);
         char cap[80];
         snprintf(cap, sizeof(cap), "%s   [%s]", s_figLabel, s_vzoom == 0 ? "FIT" : (s_vzoom == 1 ? "1x" : (s_vzoom == 2 ? "2x" : "3x")));
         g.drawString(cap, 12, kTop + 15);
         const char* zl = s_vzoom == 1 ? "2x" : (s_vzoom == 2 ? "3x" : "1x");
-        const char* const names[4] = { "FIT", zl, "INVERT", "BACK" };
+        const char* const names[4] = { "Fit", zl, "Invert", "Back" };
         for (int i = 0; i < 4; i++) {
-            bevelButton(static_cast<int16_t>(8 + i * 118), kVBarY, 112, 46, names[i], (i == 2 && s_vInvert));
+            bevelButton(static_cast<int16_t>(8 + i * 118), kVBarY, 112, 46, names[i], (i == 2 && s_vInvert), (i == 3));
         }
     }
 }
@@ -1320,7 +1457,7 @@ void handleToolbar(int16_t x) {
         case 1: s_inputMode = SCR_SEARCH; s_input[0] = '\0'; s_scr = SCR_SEARCH; break;
         case 2: s_inputMode = SCR_DTC; s_input[0] = '\0'; s_scr = SCR_DTC; break;
         case 3: loadBookmarks(); s_resScroll = 0; s_scr = SCR_RESULTS; break;
-        case 4: s_night = !s_night; P = s_night ? &kNight : &kDay; break;
+        case 4: s_night = !s_night; P = s_night ? &s_nightPal : &kDay; break;
         case 5: {
             if (s_vInvert) { Spi2Guard guard(false); sa::tft().invertDisplay(false); }
             sa::exitToIcm67();
@@ -1351,7 +1488,7 @@ void handleKeyboardTap(int16_t x, int16_t y) {
             } else {
                 s_listFromSearch = true;
                 s_filter = 0;
-                snprintf(s_listTitle, sizeof(s_listTitle), "SEARCH \"%s\" (max %d)", s_input, kMaxResults);
+                snprintf(s_listTitle, sizeof(s_listTitle), "SEARCH \"%.24s\" (max %d)", s_input, kMaxResults);
                 rebuildList();
                 s_scr = SCR_BROWSER;
             }
@@ -1363,11 +1500,12 @@ void handleKeyboardTap(int16_t x, int16_t y) {
 void selectModelYear(int mi, const char* year) {
     {
         Spi2Guard guard(false);
-        sa::tft().fillRect(140, 140, 200, 40, kNavy);
+        sa::tft().fillRoundRect(140, 140, 200, 40, 6, uiBlendRgb(0x10151BUL, s_icmPal.panel, 110U));
+        sa::tft().drawRoundRect(140, 140, 200, 40, 6, s_icmPal.primary);
         sa::tft().setTextDatum(MC_DATUM);
-        sa::tft().setTextColor(TFT_WHITE);
-        sa::tft().setFont(&fonts::FreeSansBold9pt7b);
-        sa::tft().drawString("LOADING...", 240, 160);
+        sa::tft().setTextColor(s_icmPal.primary);
+        sa::tft().setFont(icm2UiFont24());
+        sa::tft().drawString("Loading...", 240, 160);
     }
     loadModelYear(mi, year);
     goHome();
@@ -1555,29 +1693,36 @@ void render() {
 }
 
 void noWisDialog() {
+    syncWisIcmPalette();
     for (;;) {
         {
             Spi2Guard guard(false);
             auto& g = sa::tft();
-            g.fillScreen(0x3A6EA5UL);
-            g.fillRect(60, 70, 360, 190, kSilver);
-            g.drawRect(60, 70, 360, 190, kSilverLo);
-            g.fillRect(62, 72, 356, 28, kNavy);
-            g.setFont(&fonts::FreeSansBold9pt7b);
-            g.setTextDatum(ML_DATUM);
-            g.setTextColor(TFT_WHITE);
-            g.drawString("SAAB WIS 3.0", 72, 86);
-            g.setTextColor(0x101010UL);
+            const uint32_t cardBg = uiBlendRgb(0x10151BUL, s_icmPal.panel, 108U);
+            g.fillScreen(s_icmPal.bg);
+            g.fillRoundRect(50, 68, 380, 194, 8, cardBg);
+            g.drawRoundRect(50, 68, 380, 194, 8, s_icmPal.primary);
+            g.drawRoundRect(54, 72, 372, 186, 6, s_icmPal.line);
+            g.setFont(icm2UiFont30());
             g.setTextDatum(MC_DATUM);
-            g.drawString(sa::sdReady() ? "/wis/models.tsv not found." : "No microSD card detected.", 240, 124);
-            g.setFont(&fonts::FreeSansBold12pt7b);
-            g.drawString("COPY /wis/ TO SD CARD", 240, 156);
-            sa::drawButton(g, 130, 196, 220, 48, "EXIT TO ICM67", kNavy, TFT_WHITE);
+            g.setTextColor(s_icmPal.primary);
+            g.drawString("SAAB WIS 3.0", 240, 96);
+            g.drawFastHLine(72, 116, 336, s_icmPal.line);
+            g.setFont(&fonts::Font2);
+            g.setTextColor(uiSubtleTextCol(s_icmPal));
+            g.drawString(sa::sdReady() ? "/wis/models.tsv not found on SD card" : "No microSD card detected", 240, 138);
+            g.setFont(icm2UiFont24());
+            g.setTextColor(s_icmPal.bright);
+            g.drawString("Copy /wis/ database to SD", 240, 166);
+            sa::drawButton(g, 130, 198, 220, 46, "Exit to ICM2", s_icmPal.primary, s_icmPal.onPrimary);
+        }
+        if (g_displayHw.isRevealPending()) {
+            g_displayHw.revealAfterFirstFrame(icmHandoffTargetPwm(200U), 220U, true);
         }
         sa::waitRelease();
         int16_t x = 0, y = 0;
         for (;;) {
-            if (sa::pollTap(x, y) && sa::hit(x, y, 130, 196, 220, 48)) sa::exitToIcm67();
+            if (sa::pollTap(x, y) && sa::hit(x, y, 130, 198, 220, 46)) sa::exitToIcm67();
             delay(15);
         }
     }
@@ -1585,6 +1730,9 @@ void noWisDialog() {
 
 void wisTask(void* arg) {
     (void)arg;
+    syncWisIcmPalette();
+    s_night = true;
+    P = &s_nightPal;
     if (!sa::sdReady() || !loadModels()) noWisDialog();
 
     s_canvas = new LGFX_Sprite(&sa::tft());
@@ -1613,8 +1761,32 @@ void wisTask(void* arg) {
     if (mi < 0) mi = 0;
     if (!modelHasYear(mi, year)) copyStr(year, sizeof(year), s_models[mi].defYear);
     loadModelYear(mi, year);
-    if (jumpDoc[0]) openDoc(jumpDoc, SCR_HOME);
-    else goHome();
+    if (strncmp(jumpDoc, "DTC:", 4) == 0 && jumpDoc[4] != '\0') {
+        s_inputMode = SCR_DTC;
+        copyStr(s_input, sizeof(s_input), jumpDoc + 4);
+        runDtcSearch();
+        if (s_nRes == 1) {
+            openDoc(s_res[0].doc, SCR_RESULTS);
+        } else if (s_nRes == 0) {
+            s_listFromSearch = true;
+            s_filter = 0;
+            snprintf(s_listTitle, sizeof(s_listTitle), "DTC \"%.24s\"", s_input);
+            rebuildList();
+            if (s_nList == 1) {
+                openDoc(s_toc[s_list[0]].doc, SCR_BROWSER);
+            } else if (s_nList > 1) {
+                s_scr = SCR_BROWSER;
+                s_dirty = true;
+            } else {
+                s_scr = SCR_DTC;
+                s_dirty = true;
+            }
+        }
+    } else if (jumpDoc[0]) {
+        openDoc(jumpDoc, SCR_HOME);
+    } else {
+        goHome();
+    }
 
     sa::waitRelease();
     uint32_t lastRender = 0;
@@ -1665,6 +1837,7 @@ void wisTask(void* arg) {
 
 void wisStandaloneRun() {
     sa::initHardware(true);
+    g_displayHw.setAutoRevealOnFirstFrame(false);   // reveal via Transition-ON right when WIS renders frame 1
     sa::runInTask(wis::wisTask, "SA_Wis", 16384);
 }
 

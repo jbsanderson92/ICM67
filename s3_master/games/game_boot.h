@@ -11,24 +11,17 @@
 
 #include <Arduino.h>
 #include <LovyanGFX.hpp>
+#include "../build_profile.h"
 
-// ---- Flash-budget feature flags (keep the huge_app image safely < 95 % of 3 MB) ----------
+// ---- Flash-budget & license-gate feature flags ------------------------------------------
 #ifndef ICM_ENABLE_CUBEBOY
-#define ICM_ENABLE_CUBEBOY   1   // Priority 1 - Game Boy / Color (gnuboy core)
+#define ICM_ENABLE_CUBEBOY   ICM_ENABLE_GPL_GAMES   // Optional GPLv2 Game Boy / Color (off in prebuilt)
 #endif
 #ifndef ICM_ENABLE_DOOM
-#if defined(__has_include) && __has_include(<DoomGlue.h>)
-#define ICM_ENABLE_DOOM      1   // Priority 2 - ESP-DOOM (doomgeneric, auto-enabled if library installed)
-#else
-#define ICM_ENABLE_DOOM      0
-#endif
+#define ICM_ENABLE_DOOM      ICM_ENABLE_GPL_GAMES   // Optional GPLv2 ESP-DOOM (off in prebuilt)
 #endif
 #ifndef ICM_ENABLE_OPENLARA
-#if defined(__has_include) && __has_include(<OpenLaraPort.h>)
-#define ICM_ENABLE_OPENLARA  1   // Priority 3 - ESP-LARA (OpenLara, auto-enabled if library installed)
-#else
-#define ICM_ENABLE_OPENLARA  0
-#endif
+#define ICM_ENABLE_OPENLARA  1                      // BSD 2-Clause ESP-LARA (OpenLara software renderer)
 #endif
 
 class IcmLinkPort;
@@ -70,7 +63,7 @@ struct TouchPt {
 
 // Hardware bring-up (display + backlight + touch + optional exclusive microSD).
 // mountPoint: FAT VFS mount used for stdio (fopen) based cores, e.g. "/sdcard".
-bool initHardware(bool wantSd, const char* mountPoint = "/sdcard");
+bool initHardware(bool wantSd, const char* mountPoint = "/sdcard", uint8_t maxFiles = 5);
 bool sdReady();
 lgfx::LGFX_Device& tft();
 
@@ -100,7 +93,15 @@ int pickFromList(const char* title, const char* const* items, int count, const c
 void exitToIcm67();
 
 // Runs a standalone body in its own large-stack task (games / engines need > 8 KB).
-void runInTask(void (*fn)(void*), const char* name, uint32_t stackBytes, void* arg = nullptr);
+// Stacks are internal DRAM by default. allowPsramStack: when the largest internal block cannot
+// hold the stack PLUS kInternalHeadroom (engine small-mallocs, I2S DMA, audio task), the stack is
+// placed in PSRAM instead. That is only passed by engines whose task does SD I/O exclusively via
+// the CPU-driven Arduino SPI/FatFS path and never SPI-flash/NVS writes; exitToIcm67() is always
+// executed by the internal-stack host task. Failures report free + largest internal/PSRAM blocks.
+void runInTask(void (*fn)(void*), const char* name, uint32_t stackBytes, void* arg = nullptr,
+               bool allowPsramStack = false);
+// Logs free / largest-block internal + PSRAM heap with a tag (Serial).
+void logHeap(const char* tag);
 
 } // namespace sa
 

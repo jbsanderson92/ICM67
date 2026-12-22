@@ -15,5 +15,7 @@ void requestTech2Reboot();
 void tech2ModeSetup(IcmLinkPort* port, IcmRouter* router);
 void tech2ModeLoop();
 void tech2InjectLocalIbusRx(uint16_t canId, uint8_t dlc, const uint8_t* data);
+// Reuses the Tech 2 SAS banner/toast overlay (two lines, auto-expires after durMs)
+void tech2ShowToast(const char* line1, const char* line2, uint32_t durMs);
 
 #endif // S3_MASTER_TECH2_MODE_H

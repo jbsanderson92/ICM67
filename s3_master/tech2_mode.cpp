@@ -6,8 +6,18 @@
 #include <Preferences.h>
 #include <SD.h>
 #include <SPI.h>
+#include <esp_attr.h>
 #include <esp_heap_caps.h>
+#include <esp_system.h>
 #include <esp_timer.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
+#include <freertos/task.h>
+#if __has_include(<rom/miniz.h>)
+#include <rom/miniz.h>
+#else
+#include <miniz.h>
+#endif
 #include <math.h>
 #include <new>
 #include <stdio.h>
@@ -22,6 +32,8 @@
 #include "display_hw.h"
 #include "sas_card_helper.h"
 #include "icm2_coexist.h"
+#include "boot_handoff.h"
+#include "tech2_psos_repair.h"
 
 extern "C" {
 #include "src/musashi/m68k.h"
@@ -141,7 +153,7 @@ static constexpr uint32_t MAX_CACHE_SETS    = (MAX_CACHE_SLOTS >> 1);
 
 static constexpr uint32_t SSA_BANK_BASE     = 0x00F00000UL;
 static constexpr uint32_t SSA_BANK_END      = 0x01000000UL;
-static constexpr uint32_t SSA_SECTOR_OFFSET = 0x00FE0000UL;
+static constexpr uint32_t SSA_SECTOR_OFFSET = (15UL << 20U) | (14UL << 16U); // Upper PCMCIA 28F016S5 NVRAM erase block
 static constexpr size_t   SSA_SECTOR_SIZE   = 0x00010000UL; // Full 64 KB SSA erase sector (backward-compatible w/ 714 B saves)
 static constexpr size_t   SSA_LEGACY_SIZE   = 714U;
 
@@ -191,8 +203,13 @@ bool         g_candiLoaded  = false;
 void*        g_ctxTech2     = nullptr;
 void*        g_ctxCandi     = nullptr;
 volatile uint8_t g_activeCpu = 0U; // 0 = Tech2 (MC68332), 1 = CANdi (MC68331)
-volatile int16_t g_t2AmbientC    = -99;
-volatile bool    g_t2UseImperial = (UI_USE_IMPERIAL_MPG != 0);
+volatile int16_t  g_t2AmbientC        = -99;
+volatile bool     g_t2UseImperial     = (UI_USE_IMPERIAL_MPG != 0);
+volatile bool     g_t2TempUnitF       = true;
+volatile uint8_t  g_t2PowerMode       = ICM_PWR_SLEEP_OFF;
+volatile uint16_t g_t2Ign060Word      = 0U;
+volatile uint32_t g_t2LastIbusExtRxMs = 0U;
+uint16_t          g_t2LastIbusDiagId  = 0U;
 
 LGFX_Sprite* g_canvas       = nullptr;
 uint8_t*     g_t2Mono       = nullptr; // 240 x 40 bytes packed 1bpp SED1335 frame
@@ -202,6 +219,9 @@ bool         g_prevLinkC2Ok = false;
 bool         g_prevLinkC1Ok = false;
 uint8_t      g_prevOverlay  = 0xFFU;
 bool         g_prevQuitOpen = false;
+uint8_t      g_prevBtnScale = 0xFFU;
+uint8_t      g_prevBrtPct   = 0xFFU;
+bool         g_prevSasOpen  = false;
 uint16_t     g_mixLutBe[5]{};
 
 bool         g_bootFailed   = false;
@@ -1262,24 +1282,47 @@ struct Sja1000 {
     }
 
     bool accepts(uint16_t id, const uint8_t* data, uint8_t dlc, uint8_t btr0, uint8_t btr1) const {
-        if (regs[6] != btr0 || regs[7] != btr1) return false;
-        if (!pelican() || inReset() || (regs[0] & 0x08U) == 0U || (regs[0] & 0x14U) != 0U) return false;
-        const uint8_t key[4] = {
-            static_cast<uint8_t>(id >> 3),
-            static_cast<uint8_t>(id << 5),
-            (dlc >= 1U) ? data[0] : static_cast<uint8_t>(0U),
-            (dlc >= 2U) ? data[1] : static_cast<uint8_t>(0U)
-        };
-        const uint8_t valid[4] = {
-            0xFFU,
-            0xF0U,
-            static_cast<uint8_t>((dlc >= 1U) ? 0xFFU : 0x00U),
-            static_cast<uint8_t>((dlc >= 2U) ? 0xFFU : 0x00U)
-        };
-        for (uint8_t i = 0U; i < 4U; i++) {
-            if (((key[i] ^ filter[i]) & (~filter[i + 4U]) & valid[i]) != 0U) return false;
+        // Match prescaler + TSEG (ignore SJW bits 7..6 in BTR0); also permit 83.3k SW-CAN high-speed (0x07/0x36) on I-Bus chip
+        const uint8_t presc = regs[6] & 0x3FU;
+        const bool btrMatch = ((presc == (btr0 & 0x3FU)) && (regs[7] == btr1)) ||
+                              ((btr0 == 0xDDU) && (presc == 0x07U) && (regs[7] == 0x36U));
+        if (!btrMatch) return false;
+        if (!pelican() || inReset() || (regs[0] & 0x14U) != 0U) return false;
+
+        const uint8_t idHi = static_cast<uint8_t>(id >> 3);
+        const uint8_t idLo = static_cast<uint8_t>(id << 5); // RTR=0 in bit 4 for standard data frames
+        const uint8_t d0   = (dlc >= 1U && data) ? data[0] : 0U;
+        const uint8_t d1   = (dlc >= 2U && data) ? data[1] : 0U;
+
+        if ((regs[0] & 0x08U) != 0U) {
+            // Single-Filter Mode (AFM = 1): 11-bit ID + data[0] + data[1]
+            const uint8_t key[4]   = { idHi, idLo, d0, d1 };
+            const uint8_t valid[4] = {
+                0xFFU,
+                0xF0U,
+                static_cast<uint8_t>((dlc >= 1U) ? 0xFFU : 0x00U),
+                static_cast<uint8_t>((dlc >= 2U) ? 0xFFU : 0x00U)
+            };
+            for (uint8_t i = 0U; i < 4U; i++) {
+                if (((key[i] ^ filter[i]) & (~filter[i + 4U]) & valid[i]) != 0U) return false;
+            }
+            return true;
         }
-        return true;
+
+        // Dual-Filter Mode (AFM = 0): used by candiapp.blk (0x1420C) to receive USDT resp_can_id
+        // (CPID 0x900001BB, Filter 1) AND UUDT uudt_can_id (CPID 0x900001BA, e.g. 0x541/0x5E8, Filter 2)!
+        const uint8_t d0HiMask = (dlc >= 1U) ? 0x0FU : 0x00U;
+        const bool f1Match =
+            (((idHi ^ filter[0]) & (~filter[4])) == 0U) &&
+            (((idLo ^ filter[1]) & (~filter[5]) & 0xF0U) == 0U) &&
+            ((((d0 >> 4) ^ filter[1]) & (~filter[5]) & d0HiMask) == 0U) &&
+            ((((d0 & 0x0FU) ^ filter[3]) & (~filter[7]) & d0HiMask) == 0U);
+        if (f1Match) return true;
+
+        const bool f2Match =
+            (((idHi ^ filter[2]) & (~filter[6])) == 0U) &&
+            (((idLo ^ filter[3]) & (~filter[7]) & 0xF0U) == 0U);
+        return f2Match;
     }
 
     // Frames arrive from the C6s in bursts (COBS batches of up to 12), not at real bus pace.
@@ -1371,7 +1414,7 @@ struct SafeQueue {
 };
 
 // =============================================================================
-// SSA PCMCIA Security/SPS Flash Overlay (full 64 KB sector at 0x00FE0000)
+// SSA PCMCIA Security/SPS Flash Overlay (full 64 KB sector at UPPER_NVRAM)
 // =============================================================================
 struct SsaFlash {
     bool     hasPending = false;
@@ -1972,7 +2015,7 @@ unsigned int IRAM_ATTR m68k_read_memory_8(unsigned int address) {
         const uint32_t win_off = a - CARD_BASE;
         if (__builtin_expect((pcmcia_bank & 3U) == 0U, 0)) return t2_attr_mem[win_off & 0xFFU];
         if (__builtin_expect(cfi_status, 0)) return 0x80U;
-        return pcmcia_read_8(((pcmcia_bank >> 2) * BANK_SIZE) + win_off);
+        return pcmcia_read_8((((pcmcia_bank >> 2) & 0x1FU) * BANK_SIZE) + win_off);
     }
     if (a >= ERAM_BASE && a < ERAM_BASE + ERAM_SIZE) {
         return t2_eram[a - ERAM_BASE];
@@ -2002,7 +2045,9 @@ unsigned int IRAM_ATTR m68k_read_memory_8(unsigned int address) {
     }
     uint16_t sim_off = 0U;
     if (is_sim_addr(a, sim_off)) {
-        if (sim_off == OFF_SCSR) return 0xC0U;
+        // MC68332 QSM SCI SCSR (0x7FFC0C..0x7FFC0D): bit 8 = TDRE (0x01 in 0x0C0C), bit 7 = TC (0x80 in 0x0C0D)
+        if (sim_off == OFF_SCSR)      return 0xC1U;
+        if (sim_off == OFF_SCSR + 1U) return static_cast<uint8_t>((t2_sim[OFF_SCSR + 1U] & 0x3FU) | 0x80U);
         if (sim_off == OFF_SPSR) {
             if (qspi_pending) { qspi_pending = false; t2_sim[OFF_SPSR] |= 0x80U; }
             return t2_sim[OFF_SPSR];
@@ -2046,12 +2091,17 @@ unsigned int IRAM_ATTR m68k_read_memory_16(unsigned int address) {
     }
     if (a >= CARD_BASE && a <= CARD_BASE + CARD_WIN - 2U) {
         if (__builtin_expect((pcmcia_bank & 3U) != 0U && !cfi_status, 1)) {
-            const uint32_t off = ((pcmcia_bank >> 2) * BANK_SIZE) + (a - CARD_BASE);
+            const uint32_t off = (((pcmcia_bank >> 2) & 0x1FU) * BANK_SIZE) + (a - CARD_BASE);
             if (__builtin_expect(off + 2U <= g_cardLen && (off & PAGE_MASK) <= PAGE_SIZE - 2U &&
                                  !(off >= SSA_BANK_BASE && off < SSA_BANK_END && (g_io->ssa.statusValid || g_io->ssa.idMode || (off + 2U > SSA_SECTOR_OFFSET && off < SSA_SECTOR_OFFSET + SSA_SECTOR_SIZE))), 1)) {
                 const uint8_t* p = pcmcia_get_ptr(off);
                 return (static_cast<unsigned int>(p[0]) << 8) | p[1];
             }
+        }
+    } else if (a >= 0x007C0000UL && a <= 0x007FF000UL - 2U) {
+        if (__builtin_expect(a + 2U <= g_cardLen && (a & PAGE_MASK) <= PAGE_SIZE - 2U, 1)) {
+            const uint8_t* p = pcmcia_get_ptr(a);
+            return (static_cast<unsigned int>(p[0]) << 8) | p[1];
         }
     } else if (a >= ERAM_BASE && a <= ERAM_BASE + ERAM_SIZE - 2U) {
         const uint8_t* p = t2_eram + (a - ERAM_BASE);
@@ -2095,13 +2145,19 @@ unsigned int IRAM_ATTR m68k_read_memory_32(unsigned int address) {
     }
     if (a >= CARD_BASE && a <= CARD_BASE + CARD_WIN - 4U) {
         if (__builtin_expect((pcmcia_bank & 3U) != 0U && !cfi_status, 1)) {
-            const uint32_t off = ((pcmcia_bank >> 2) * BANK_SIZE) + (a - CARD_BASE);
+            const uint32_t off = (((pcmcia_bank >> 2) & 0x1FU) * BANK_SIZE) + (a - CARD_BASE);
             if (__builtin_expect(off + 4U <= g_cardLen && (off & PAGE_MASK) <= PAGE_SIZE - 4U &&
                                  !(off >= SSA_BANK_BASE && off < SSA_BANK_END && (g_io->ssa.statusValid || g_io->ssa.idMode || (off + 4U > SSA_SECTOR_OFFSET && off < SSA_SECTOR_OFFSET + SSA_SECTOR_SIZE))), 1)) {
                 const uint8_t* p = pcmcia_get_ptr(off);
                 return (static_cast<unsigned int>(p[0]) << 24) | (static_cast<unsigned int>(p[1]) << 16) |
                        (static_cast<unsigned int>(p[2]) << 8)  | p[3];
             }
+        }
+    } else if (a >= 0x007C0000UL && a <= 0x007FF000UL - 4U) {
+        if (__builtin_expect(a + 4U <= g_cardLen && (a & PAGE_MASK) <= PAGE_SIZE - 4U, 1)) {
+            const uint8_t* p = pcmcia_get_ptr(a);
+            return (static_cast<unsigned int>(p[0]) << 24) | (static_cast<unsigned int>(p[1]) << 16) |
+                   (static_cast<unsigned int>(p[2]) << 8)  | p[3];
         }
     } else if (a >= ERAM_BASE && a <= ERAM_BASE + ERAM_SIZE - 4U) {
         const uint8_t* p = t2_eram + (a - ERAM_BASE);
@@ -2193,7 +2249,7 @@ void IRAM_ATTR m68k_write_memory_8(unsigned int address, unsigned int value) {
     }
     if (a >= CARD_BASE && a < CARD_BASE + CARD_WIN) {
         if ((pcmcia_bank & 3U) != 0U) {
-            const uint32_t cardOff = ((pcmcia_bank >> 2) * BANK_SIZE) + (a - CARD_BASE);
+            const uint32_t cardOff = (((pcmcia_bank >> 2) & 0x1FU) * BANK_SIZE) + (a - CARD_BASE);
             if (ssa_nvram && cardOff >= SSA_BANK_BASE && cardOff < SSA_BANK_END) {
                 g_io->ssa.writeByte(cardOff, v);
                 return;
@@ -2303,7 +2359,7 @@ void IRAM_ATTR m68k_write_memory_16(unsigned int address, unsigned int value) {
         return;
     }
     if (a >= CARD_BASE && a <= CARD_BASE + CARD_WIN - 2U && (a & 1U) == 0U && (pcmcia_bank & 3U) != 0U) {
-        const uint32_t cardOff = ((pcmcia_bank >> 2) * BANK_SIZE) + (a - CARD_BASE);
+        const uint32_t cardOff = (((pcmcia_bank >> 2) & 0x1FU) * BANK_SIZE) + (a - CARD_BASE);
         if (ssa_nvram && cardOff >= SSA_BANK_BASE && cardOff <= SSA_BANK_END - 2U) {
             g_io->ssa.hasPending = false;
             g_io->ssa.writeWord(cardOff, static_cast<uint16_t>(value & 0xFFFFU));
@@ -2657,10 +2713,9 @@ enum OverlayMode : uint8_t {
 };
 
 enum Tech2ViewMode : uint8_t {
-    T2_VMODE_NORMAL      = 0U,
-    T2_VMODE_TINY_TECH2  = 1U,
-    T2_VMODE_BIG_BUTTONS = 2U,
-    T2_VMODE_COUNT       = 3U
+    T2_VMODE_NORMAL     = 0U,
+    T2_VMODE_TINY_TECH2 = 1U,
+    T2_VMODE_COUNT      = 2U
 };
 
 static constexpr uint8_t KEY_V_TOGGLE    = 0xFFU;
@@ -2668,6 +2723,12 @@ static constexpr uint8_t KEY_V_SMART_ENT = 0xFEU;
 static constexpr uint8_t KEY_V_EXIT_ICM2 = 0xFDU;
 static constexpr uint8_t KEY_V_SAS_AUTH  = 0xFCU;
 static constexpr uint8_t KEY_V_SETTINGS  = 0xFBU;
+
+static constexpr uint8_t T2_BTN_SCALE_MIN_PCT = 80U;
+static constexpr uint8_t T2_BTN_SCALE_DEF_PCT = 100U;
+static constexpr uint8_t T2_BTN_SCALE_MAX_PCT = 135U;
+static constexpr uint8_t T2_BRT_MIN_PCT       = 5U;
+static constexpr uint8_t T2_BRT_MAX_PCT       = 100U;
 
 struct TouchButton {
     int16_t     x, y, w, h;
@@ -2677,20 +2738,14 @@ struct TouchButton {
     bool        repeatable;
 };
 
-// Persistent bottom SF1-SF4 bar (~58-62 px tall) shared across EVERY overlay page
+// Persistent bottom SF1-SF4 bar (38 px tall = 20 px shorter, anchored flush to bottom = 320 / local y+h = 305)
 #define T2_BOTTOM_SF_BAR_NORM \
-    {   5, 243, 113, 58, "SF1", 0x0AU, false, false }, \
-    { 124, 243, 113, 58, "SF2", 0x06U, false, false }, \
-    { 243, 243, 113, 58, "SF3", 0x07U, false, false }, \
-    { 362, 243, 113, 58, "SF4", 0x08U, false, false }
+    {   5, 267, 113, 38, "SF1", 0x0AU, false, false }, \
+    { 124, 267, 113, 38, "SF2", 0x06U, false, false }, \
+    { 243, 267, 113, 38, "SF3", 0x07U, false, false }, \
+    { 362, 267, 113, 38, "SF4", 0x08U, false, false }
 
-#define T2_BOTTOM_SF_BAR_BIG \
-    {   4, 239, 115, 62, "SF1", 0x0AU, false, false }, \
-    { 123, 239, 115, 62, "SF2", 0x06U, false, false }, \
-    { 242, 239, 115, 62, "SF3", 0x07U, false, false }, \
-    { 361, 239, 115, 62, "SF4", 0x08U, false, false }
-
-// Page 1 (NAV): compact arrow pad (-40 px height) + left action column + persistent bottom SF1-SF4
+// Page 1 (NAV): compact arrow pad + left action column + persistent bottom SF1-SF4
 static const TouchButton kNavBtns[] = {
     {   5,   4,  56, 54, "YES",   0x0EU,           false, false },
     {   5,  63,  56, 54, "NO",    0x14U,           false, false },
@@ -2705,10 +2760,11 @@ static const TouchButton kNavBtns[] = {
     T2_BOTTOM_SF_BAR_NORM
 };
 
-// Page 2 (OTHER): top-left SETTINGS + compact 3x4 keypad above bottom SF1-SF4 bar
+// Page 2 (OTHER): left column SETTINGS + SAS AUTH + single EXIT; right HIDE + 3x4 keypad above bottom SF1-SF4 bar
 static const TouchButton kOtherBtns[] = {
     {   5,   4,  78, 36, "SETTINGS", KEY_V_SETTINGS,  false, false },
     {   5,  46,  56, 44, "SAS AUTH", KEY_V_SAS_AUTH,  true,  false },
+    {   5,  96,  56, 48, "EXIT",     KEY_V_EXIT_ICM2, true,  false },
     { 306,  20,  39, 48, "1",        0x04U,           false, false },
     { 347,  20,  39, 48, "2",        0x13U,           false, false },
     { 388,  20,  39, 48, "3",        0x17U,           false, false },
@@ -2718,11 +2774,9 @@ static const TouchButton kOtherBtns[] = {
     { 306, 124,  39, 48, "7",        0x02U,           false, false },
     { 347, 124,  39, 48, "8",        0x11U,           false, false },
     { 388, 124,  39, 48, "9",        0x15U,           false, false },
-    { 306, 176,  39, 48, "EXIT",     0x01U,           true,  false },
-    { 347, 176,  39, 48, "0",        0x18U,           false, false },
+    { 306, 176,  80, 48, "0",        0x18U,           false, false },
     { 388, 176,  39, 48, "ENT",      KEY_V_SMART_ENT, false, false },
     { 429,   4,  46, 36, "HIDE",     KEY_V_TOGGLE,    false, false },
-    { 429, 176,  46, 48, "ICM2",     KEY_V_EXIT_ICM2, true,  false },
     T2_BOTTOM_SF_BAR_NORM
 };
 
@@ -2732,56 +2786,22 @@ static const TouchButton kHideBtns[] = {
     T2_BOTTOM_SF_BAR_NORM
 };
 
-// BIG BUTTONS viewing mode layouts (enlarged targets while preserving bottom SF1-SF4 bar)
-static const TouchButton kNavBtnsBig[] = {
-    {   4,   4,  82, 55, "YES",   0x0EU,           false, false },
-    {   4,  62,  82, 55, "NO",    0x14U,           false, false },
-    {   4, 120,  82, 55, "EXIT",  0x01U,           true,  false },
-    {   4, 178,  82, 55, "HELP",  0x19U,           false, false },
-    { 396,   4,  80, 38, "OTHER", KEY_V_TOGGLE,    false, false },
-    { 330,  46,  72, 60, "^",     0x09U,           false, true  },
-    { 255, 109,  72, 60, "<",     0x0BU,           false, false },
-    { 330, 109,  72, 60, "ENT",   KEY_V_SMART_ENT, false, false },
-    { 405, 109,  71, 60, ">",     0x0DU,           false, false },
-    { 330, 172,  72, 60, "v",     0x0CU,           false, true  },
-    T2_BOTTOM_SF_BAR_BIG
-};
-
-static const TouchButton kOtherBtnsBig[] = {
-    {   4,   4, 102, 46, "SETTINGS", KEY_V_SETTINGS,  false, false },
-    {   4,  56,  82, 52, "SAS AUTH", KEY_V_SAS_AUTH,  true,  false },
-    {   4, 178,  82, 54, "ICM2",     KEY_V_EXIT_ICM2, true,  false },
-    { 228,  12,  55, 52, "1",        0x04U,           false, false },
-    { 286,  12,  55, 52, "2",        0x13U,           false, false },
-    { 344,  12,  55, 52, "3",        0x17U,           false, false },
-    { 228,  67,  55, 52, "4",        0x03U,           false, false },
-    { 286,  67,  55, 52, "5",        0x12U,           false, false },
-    { 344,  67,  55, 52, "6",        0x16U,           false, false },
-    { 228, 122,  55, 52, "7",        0x02U,           false, false },
-    { 286, 122,  55, 52, "8",        0x11U,           false, false },
-    { 344, 122,  55, 52, "9",        0x15U,           false, false },
-    { 228, 177,  55, 52, "EXIT",     0x01U,           true,  false },
-    { 286, 177,  55, 52, "0",        0x18U,           false, false },
-    { 344, 177,  55, 52, "ENT",      KEY_V_SMART_ENT, false, false },
-    { 404,   4,  72, 46, "HIDE",     KEY_V_TOGGLE,    false, false },
-    T2_BOTTOM_SF_BAR_BIG
-};
-
-static const TouchButton kHideBtnsBig[] = {
-    { 396,   4,  80, 46, "NAV",      KEY_V_TOGGLE,    false, false },
-    T2_BOTTOM_SF_BAR_BIG
-};
-
 OverlayMode   overlay_mode         = MODE_NAV;
 Tech2ViewMode g_viewMode           = T2_VMODE_NORMAL;
-uint8_t       g_overlayAlphaPct    = 50U; // 10..95% persisted overlay opacity
+uint8_t       g_overlayAlphaPct    = 50U;  // 10..95% persisted overlay opacity
+uint8_t       g_overlayBtnScalePct = T2_BTN_SCALE_DEF_PCT; // 80..135% dynamic NORMAL button scale
+uint8_t       g_overlayBrtPct      = 85U;  // 5..100% perceptual gamma backlight brightness
 uint8_t       g_prevAlphaPct       = 0xFFU;
 uint8_t       g_prevViewMode       = 0xFFU;
 bool          g_prevSettingsOpen   = false;
 bool          g_settingsModalOpen  = false;
 bool          g_settingsWaitRel    = false;
-bool          g_settingsSliderDrag = false;
+uint8_t       g_settingsSliderDrag = 0U;   // 0=none, 1=btnSize, 2=opacity, 3=brightness
 bool          g_settingsNvsDirty   = false;
+bool          g_sasSubMenuOpen     = false;
+uint32_t      g_sasVirginArmUntilMs= 0U;
+SasCardInfo   g_sasPanelInfo{};
+char          g_sasStatusMsg[56]   = "";
 int           held_btn_idx         = -1;
 int           flash_btn_idx        = -1;
 uint32_t      flash_until_ms       = 0U;
@@ -2792,22 +2812,69 @@ bool          g_quitModalWaitRel   = false;
 int8_t        g_quitHeldBtn        = -1;
 uint32_t      g_exitHoldMs         = 0U; // Active EXIT touch hold duration for progress bar
 
+static uint8_t tech2PwmToBrtPct(uint8_t pwm) {
+    if (pwm <= 2U) return T2_BRT_MIN_PCT;
+    if (pwm >= 254U) return T2_BRT_MAX_PCT;
+    const float lin = powf(static_cast<float>(pwm) / 255.0f, 1.0f / 2.2f);
+    const int pct   = static_cast<int>(lroundf(lin * 100.0f));
+    return static_cast<uint8_t>(constrain(pct, static_cast<int>(T2_BRT_MIN_PCT), static_cast<int>(T2_BRT_MAX_PCT)));
+}
+
+static uint8_t tech2BrtPctToPwm(uint8_t pct) {
+    const int clamped = constrain(static_cast<int>(pct), static_cast<int>(T2_BRT_MIN_PCT), static_cast<int>(T2_BRT_MAX_PCT));
+    const float norm  = static_cast<float>(clamped) / 100.0f;
+    return max<uint8_t>(2U, icmGammaRampUp(255U, norm));
+}
+
+static void applyTech2BrightnessLive(uint8_t pct) {
+    g_displayHw.setBacklight(tech2BrtPctToPwm(pct));
+}
+
 static void loadTech2OverlayPrefsNvs() {
+    const uint8_t fallbackBrt = tech2PwmToBrtPct(icmHandoffTargetPwm(200U));
+    g_overlayBrtPct = fallbackBrt;
+
     Preferences p;
+    bool migrateLegacyBig = false;
     if (p.begin("icm2_t2ui", true)) {
-        const uint8_t a = p.getUChar("alpha", 50U);
-        const uint8_t m = p.getUChar("vmode", static_cast<uint8_t>(T2_VMODE_NORMAL));
+        const uint8_t a   = p.getUChar("alpha", 50U);
+        const uint8_t m   = p.getUChar("vmode", static_cast<uint8_t>(T2_VMODE_NORMAL));
+        const uint8_t bsz = p.getUChar("btn_sz", T2_BTN_SCALE_DEF_PCT);
+        const uint8_t brt = p.getUChar("brt_pct", 0U);
         p.end();
+
         g_overlayAlphaPct = static_cast<uint8_t>(constrain(static_cast<int>(a), 10, 95));
-        g_viewMode        = (m < T2_VMODE_COUNT) ? static_cast<Tech2ViewMode>(m) : T2_VMODE_NORMAL;
+        if (m == 2U) {
+            // Gracefully migrate legacy saved BIG BUTTONS enum (2) to NORMAL at max button size (135%)
+            g_viewMode           = T2_VMODE_NORMAL;
+            g_overlayBtnScalePct = T2_BTN_SCALE_MAX_PCT;
+            migrateLegacyBig     = true;
+        } else {
+            g_viewMode           = (m == static_cast<uint8_t>(T2_VMODE_TINY_TECH2)) ? T2_VMODE_TINY_TECH2 : T2_VMODE_NORMAL;
+            g_overlayBtnScalePct = static_cast<uint8_t>(constrain(static_cast<int>(bsz),
+                                                                  static_cast<int>(T2_BTN_SCALE_MIN_PCT),
+                                                                  static_cast<int>(T2_BTN_SCALE_MAX_PCT)));
+        }
+        g_overlayBrtPct = (brt >= T2_BRT_MIN_PCT && brt <= T2_BRT_MAX_PCT) ? brt : fallbackBrt;
+    }
+
+    if (migrateLegacyBig) {
+        Preferences wp;
+        if (wp.begin("icm2_t2ui", false)) {
+            wp.putUChar("vmode", static_cast<uint8_t>(T2_VMODE_NORMAL));
+            wp.putUChar("btn_sz", g_overlayBtnScalePct);
+            wp.end();
+        }
     }
 }
 
 static void saveTech2OverlayPrefsNvs() {
     Preferences p;
     if (p.begin("icm2_t2ui", false)) {
-        p.putUChar("alpha", g_overlayAlphaPct);
-        p.putUChar("vmode", static_cast<uint8_t>(g_viewMode));
+        p.putUChar("alpha",   g_overlayAlphaPct);
+        p.putUChar("vmode",   static_cast<uint8_t>(g_viewMode));
+        p.putUChar("btn_sz",  g_overlayBtnScalePct);
+        p.putUChar("brt_pct", g_overlayBrtPct);
         p.end();
     }
     g_settingsNvsDirty = false;
@@ -2815,24 +2882,155 @@ static void saveTech2OverlayPrefsNvs() {
 
 static const TouchButton kQuitBtns[2] = {
     {  64, 176, 164, 52, "CANCEL", 0x00U, false, false },
-    { 252, 176, 164, 52, "QUIT",   0x01U, true,  false }
+    { 252, 176, 164, 52, "EXIT",   0x01U, true,  false }
 };
 
+static TouchButton g_scaledBtns[22]{};
+static int         g_scaledBtnCount  = 0;
+static uint8_t     g_scaledCacheMode = 0xFFU;
+static uint8_t     g_scaledCacheScale= 0xFFU;
+
+static void buildScaledNormalButtons(OverlayMode mode, uint8_t scalePct) {
+    const int s = constrain(static_cast<int>(scalePct),
+                            static_cast<int>(T2_BTN_SCALE_MIN_PCT),
+                            static_cast<int>(T2_BTN_SCALE_MAX_PCT));
+    auto scaleDim = [&](int base, int lo, int hi) -> int16_t {
+        return static_cast<int16_t>(constrain((base * s + 50) / 100, lo, hi));
+    };
+
+    const int16_t lEdge = (s >= 120) ? 4 : 5;
+    const int16_t rEdge = (s >= 120) ? 476 : 475;
+
+    // Bottom SF1..SF4 bar: anchored flush to screen bottom = 320 (local y + h = T2_VIEW_H = 305), 20 px shorter
+    const int16_t sfW = scaleDim(113, 88, 115);
+    const int16_t sfH = static_cast<int16_t>(scaleDim(58, 45, 63) - 20);
+    const int16_t sfY = static_cast<int16_t>(T2_VIEW_H - sfH);
+    static constexpr int16_t kSfColBase[4] = { 5, 124, 243, 362 };
+    auto appendSfBar = [&](int idx) -> int {
+        static const char* const kSfLbl[4]  = { "SF1", "SF2", "SF3", "SF4" };
+        static constexpr uint8_t kSfCode[4] = { 0x0AU, 0x06U, 0x07U, 0x08U };
+        for (int i = 0; i < 4; i++) {
+            const int16_t bx = static_cast<int16_t>(kSfColBase[i] + (113 - sfW) / 2);
+            g_scaledBtns[idx++] = { bx, sfY, sfW, sfH, kSfLbl[i], kSfCode[i], false, false };
+        }
+        return idx;
+    };
+
+    int n = 0;
+    if (mode == MODE_NAV) {
+        // Left 4-row column (YES, NO, EXIT, HELP) clamped strictly above sfY - 3
+        const int16_t lGap  = (s >= 115) ? 3 : 5;
+        const int16_t lhMax = static_cast<int16_t>(max(38, ((sfY - 3) - 4 - 3 * lGap) / 4));
+        const int16_t lw    = scaleDim(56, 45, 82);
+        const int16_t lh    = scaleDim(54, 42, lhMax);
+        static const char* const kLeftLbl[4]  = { "YES", "NO", "EXIT", "HELP" };
+        static constexpr uint8_t kLeftCode[4] = { 0x0EU, 0x14U, 0x01U, 0x19U };
+        for (int i = 0; i < 4; i++) {
+            const int16_t by = static_cast<int16_t>(4 + i * (lh + lGap));
+            g_scaledBtns[n++] = { lEdge, by, lw, lh, kLeftLbl[i], kLeftCode[i], (i == 2), false };
+        }
+
+        // Top-right OTHER toggle + 3x3 cross arrow pad clamped strictly above sfY - 3
+        const int16_t otherW = scaleDim(52, 46, 78);
+        const int16_t otherH = scaleDim(34, 28, 38);
+        g_scaledBtns[n++] = { static_cast<int16_t>(rEdge - otherW), 4, otherW, otherH, "OTHER", KEY_V_TOGGLE, false, false };
+
+        const int16_t aGap   = (s >= 115) ? 3 : 5;
+        const int16_t ay0    = static_cast<int16_t>(4 + otherH + ((s >= 115) ? 3 : 4));
+        const int16_t ahMax  = static_cast<int16_t>(max(40, ((sfY - 3) - ay0 - 2 * aGap) / 3));
+        const int16_t aw     = scaleDim(52, 42, 71);
+        const int16_t ah     = scaleDim(54, 42, min<int16_t>(60, ahMax));
+        const int16_t ax2    = static_cast<int16_t>(rEdge - aw);
+        const int16_t ax1    = static_cast<int16_t>(ax2 - aGap - aw);
+        const int16_t ax0    = static_cast<int16_t>(ax1 - aGap - aw);
+        const int16_t ay1    = static_cast<int16_t>(ay0 + ah + aGap);
+        const int16_t ay2    = static_cast<int16_t>(ay1 + ah + aGap);
+
+        g_scaledBtns[n++] = { ax1, ay0, aw, ah, "^",   0x09U,           false, true  };
+        g_scaledBtns[n++] = { ax0, ay1, aw, ah, "<",   0x0BU,           false, false };
+        g_scaledBtns[n++] = { ax1, ay1, aw, ah, "ENT", KEY_V_SMART_ENT, false, false };
+        g_scaledBtns[n++] = { ax2, ay1, aw, ah, ">",   0x0DU,           false, false };
+        g_scaledBtns[n++] = { ax1, ay2, aw, ah, "v",   0x0CU,           false, true  };
+        n = appendSfBar(n);
+    } else if (mode == MODE_OTHER) {
+        // Left column: SETTINGS + SAS AUTH + single EXIT positioned on the left
+        const int16_t setW  = scaleDim(78, 68, 104);
+        const int16_t setH  = scaleDim(36, 30,  48);
+        const int16_t sasW  = scaleDim(56, 48,  80);
+        const int16_t sasH  = scaleDim(44, 38,  56);
+        const int16_t exitY = static_cast<int16_t>(4 + setH + 6 + sasH + 6);
+        const int16_t exitH = static_cast<int16_t>(min<int>(scaleDim(48, 38, 60), max(34, (sfY - 4) - exitY)));
+        g_scaledBtns[n++] = { lEdge, 4, setW, setH, "SETTINGS", KEY_V_SETTINGS, false, false };
+        g_scaledBtns[n++] = { lEdge, static_cast<int16_t>(4 + setH + 6), sasW, sasH, "SAS AUTH", KEY_V_SAS_AUTH, true, false };
+        g_scaledBtns[n++] = { lEdge, exitY, sasW, exitH, "EXIT", KEY_V_EXIT_ICM2, true, false };
+
+        // Rightmost utility column (HIDE top only) + 3x4 numeric keypad immediately left of it (zero duplicate EXIT)
+        const int16_t utilW = scaleDim(46, 40, 62);
+        const int16_t utilX = static_cast<int16_t>(rEdge - utilW);
+        const int16_t hideH = scaleDim(36, 30, 46);
+
+        const int16_t kGapX = (s >= 115) ? 3 : 2;
+        const int16_t kGapY = (s >= 115) ? 3 : 4;
+        const int16_t ky0   = static_cast<int16_t>((s <= 100) ? 20 : max(8, 20 - ((s - 100) * 12) / 35));
+        const int16_t khMax = static_cast<int16_t>(max(36, ((sfY - 4) - ky0 - 3 * kGapY) / 4));
+        const int16_t kw    = scaleDim(39, 32, 53);
+        const int16_t kh    = scaleDim(48, 38, khMax);
+        const int16_t kx2   = static_cast<int16_t>(utilX - kGapX - kw);
+        const int16_t kx1   = static_cast<int16_t>(kx2 - kGapX - kw);
+        const int16_t kx0   = static_cast<int16_t>(kx1 - kGapX - kw);
+        const int16_t kx[3] = { kx0, kx1, kx2 };
+
+        static const char* const kPadLbl[9] = {
+            "1", "2", "3", "4", "5", "6", "7", "8", "9"
+        };
+        static constexpr uint8_t kPadCode[9] = {
+            0x04U, 0x13U, 0x17U, 0x03U, 0x12U, 0x16U, 0x02U, 0x11U, 0x15U
+        };
+        for (int r = 0; r < 3; r++) {
+            const int16_t by = static_cast<int16_t>(ky0 + r * (kh + kGapY));
+            for (int c = 0; c < 3; c++) {
+                const int k = r * 3 + c;
+                g_scaledBtns[n++] = { kx[c], by, kw, kh, kPadLbl[k], kPadCode[k], false, false };
+            }
+        }
+        const int16_t ky3   = static_cast<int16_t>(ky0 + 3 * (kh + kGapY));
+        const int16_t zeroW = static_cast<int16_t>(kw * 2 + kGapX);
+        g_scaledBtns[n++] = { kx[0], ky3, zeroW, kh, "0",    0x18U,           false, false };
+        g_scaledBtns[n++] = { kx[2], ky3, kw,    kh, "ENT",  KEY_V_SMART_ENT, false, false };
+        g_scaledBtns[n++] = { utilX, 4,   utilW, hideH, "HIDE", KEY_V_TOGGLE, false, false };
+        n = appendSfBar(n);
+    } else {
+        const int16_t navW = scaleDim(52, 44, 76);
+        const int16_t navH = scaleDim(38, 30, 50);
+        g_scaledBtns[n++] = { static_cast<int16_t>(rEdge - navW), 4, navW, navH, "NAV", KEY_V_TOGGLE, false, false };
+        n = appendSfBar(n);
+    }
+
+    g_scaledBtnCount   = n;
+    g_scaledCacheMode  = static_cast<uint8_t>(mode);
+    g_scaledCacheScale = scalePct;
+}
+
 static const TouchButton* activeButtons(int& count) {
-    const bool big = (g_viewMode == T2_VMODE_BIG_BUTTONS);
-    if (overlay_mode == MODE_NAV) {
-        count = static_cast<int>(big ? (sizeof(kNavBtnsBig) / sizeof(kNavBtnsBig[0]))
-                                     : (sizeof(kNavBtns)    / sizeof(kNavBtns[0])));
-        return big ? kNavBtnsBig : kNavBtns;
+    if (g_viewMode == T2_VMODE_TINY_TECH2) {
+        if (overlay_mode == MODE_NAV) {
+            count = static_cast<int>(sizeof(kNavBtns) / sizeof(kNavBtns[0]));
+            return kNavBtns;
+        }
+        if (overlay_mode == MODE_OTHER) {
+            count = static_cast<int>(sizeof(kOtherBtns) / sizeof(kOtherBtns[0]));
+            return kOtherBtns;
+        }
+        count = static_cast<int>(sizeof(kHideBtns) / sizeof(kHideBtns[0]));
+        return kHideBtns;
     }
-    if (overlay_mode == MODE_OTHER) {
-        count = static_cast<int>(big ? (sizeof(kOtherBtnsBig) / sizeof(kOtherBtnsBig[0]))
-                                     : (sizeof(kOtherBtns)    / sizeof(kOtherBtns[0])));
-        return big ? kOtherBtnsBig : kOtherBtns;
+
+    if (g_scaledCacheMode != static_cast<uint8_t>(overlay_mode) ||
+        g_scaledCacheScale != g_overlayBtnScalePct) {
+        buildScaledNormalButtons(overlay_mode, g_overlayBtnScalePct);
     }
-    count = static_cast<int>(big ? (sizeof(kHideBtnsBig) / sizeof(kHideBtnsBig[0]))
-                                 : (sizeof(kHideBtns)    / sizeof(kHideBtns[0])));
-    return big ? kHideBtnsBig : kHideBtns;
+    count = g_scaledBtnCount;
+    return g_scaledBtns;
 }
 
 static bool isOnWelcomeSplash() {
@@ -2951,7 +3149,8 @@ static void drawTransparentButton(const TouchButton& b, bool pressed, bool opaqu
     if (strcmp(b.label, "SAS AUTH") == 0) {
         g_canvas->drawString("SAS",  b.x + b.w / 2, b.y + b.h / 2 - 8, &fonts::Font2);
         g_canvas->drawString("AUTH", b.x + b.w / 2, b.y + b.h / 2 + 8, &fonts::Font2);
-    } else if (g_viewMode == T2_VMODE_BIG_BUTTONS && b.label[0] != '\0' && b.label[1] == '\0') {
+    } else if (g_viewMode == T2_VMODE_NORMAL && g_overlayBtnScalePct >= 120U &&
+               b.label[0] != '\0' && b.label[1] == '\0') {
         g_canvas->drawString(b.label, b.x + b.w / 2, b.y + b.h / 2, &fonts::Font4);
     } else {
         g_canvas->drawString(b.label, b.x + b.w / 2, b.y + b.h / 2, &fonts::Font2);
@@ -3061,7 +3260,7 @@ static void renderScaledLcdToCanvas(bool monoAlreadyRendered = false) {
         g_canvas->fillRoundRect(110, 224, 260, 52, 8, 0x18E3U);
         g_canvas->drawRoundRect(110, 224, 260, 52, 8, 0xFD20U);
         g_canvas->setTextColor(0xFFFFU);
-        g_canvas->drawString("RETURN TO SAAB ICM2", T2_VIEW_W / 2, 250, &fonts::Font2);
+        g_canvas->drawString("EXIT TECH 2", T2_VIEW_W / 2, 250, &fonts::Font2);
         return;
     }
 
@@ -3206,73 +3405,416 @@ static void renderScaledLcdToCanvas(bool monoAlreadyRendered = false) {
     }
 }
 
+static bool pauseTech2CpuForModal() {
+    cpu_running = false;
+    if (g_inCpuExecute && m68k_cycles_remaining() > 0) {
+        m68k_end_timeslice();
+    }
+    for (int w = 0; w < 80 && !g_cpuPausedAck; w++) {
+        delay(2);
+    }
+    return (!cpu_running && g_cpuPausedAck && !g_inCpuExecute);
+}
+
+static void closeTech2SettingsModalAndResume() {
+    if (g_settingsNvsDirty) {
+        saveTech2OverlayPrefsNvs();
+    }
+    g_settingsModalOpen   = false;
+    g_sasSubMenuOpen      = false;
+    g_sasVirginArmUntilMs = 0U;
+    g_settingsWaitRel     = false;
+    g_settingsSliderDrag  = 0U;
+    if (g_io) {
+        // Re-anchor wall-clock TPU timer so paused modal duration introduces zero timer jump
+        g_io->tpuCountdown.hasWall = false;
+    }
+    if (!g_bootFailed) {
+        cpu_running = true;
+    }
+    ui_dirty = true;
+}
+
+static bool tech2IsFlashAndBusIdle() {
+    if (cpu_running || !g_cpuPausedAck || g_inCpuExecute) return false;
+    if (cfi_status || cfi_erase_armed) return false;
+    if (!g_io) return false;
+    // Emulated PCMCIA 28F016 flash must be idle in READ_ARRAY (0xFF) mode (not mid-erase/program/status/ID)
+    if (g_io->ssa.hasPending || g_io->ssa.hasProg || g_io->ssa.eraseArmed ||
+        g_io->ssa.statusValid || g_io->ssa.idMode) {
+        return false;
+    }
+    // No CANdi host UART / CAN TX multi-frame transfer mid-flight
+    if (!g_io->t2Uart.receiveIdle()) return false;
+    if (!g_io->candiPeriph.serial.input.empty() ||
+        !g_io->candiPeriph.serial.events.empty() ||
+        g_io->candiPeriph.serial.txBusy ||
+        g_io->candiPeriph.serial.pendingBrk) {
+        return false;
+    }
+    if (g_io->candiCan[0].hasPending || g_io->candiCan[2].hasPending) return false;
+    bool txQueuesIdle = false;
+    taskENTER_CRITICAL(&g_canMux);
+    txQueuesIdle = (g_io->candiTxQ.count == 0U) && (g_io->candiAckQ.count == 0U);
+    taskEXIT_CRITICAL(&g_canMux);
+    return txQueuesIdle;
+}
+
+// Reloads 64 KB ssa_nvram from SD and invalidates every demand-paged PSRAM cache block
+// overlapping physical UPPER_NVRAM..UPPER_NVRAM_END (1 MB Bank 15 / 0x0F, offset 0x0E0000..0x0EFFFF).
+// Caller MUST hold Spi2Guard(true).
+static void reloadAndInvalidateSsaPsramCacheNoLock() {
+    const uint32_t pStart = SSA_SECTOR_OFFSET >> PAGE_SHIFT;
+    const uint32_t pEnd   = (SSA_SECTOR_OFFSET + SSA_SECTOR_SIZE - 1UL) >> PAGE_SHIFT;
+    g_mruCardPage = 0xFFFFFFFFUL;
+    g_mruCardPtr  = nullptr;
+    if (page_tags) {
+        for (uint32_t s = 0U; s < MAX_CACHE_SLOTS; s++) {
+            if (page_tags[s] >= pStart && page_tags[s] <= pEnd) {
+                page_tags[s] = 0xFFFFU;
+            }
+        }
+    }
+    if (g_io) {
+        g_io->ssa.hasPending  = false;
+        g_io->ssa.hasProg     = false;
+        g_io->ssa.eraseArmed  = false;
+        g_io->ssa.statusValid = false;
+        g_io->ssa.idMode      = false;
+        g_io->ssa.status      = 0x80U;
+        g_io->ssa.dirty       = false;
+    }
+    if (ssa_nvram && g_cardFile && g_cardLen >= (SSA_SECTOR_OFFSET + SSA_LEGACY_SIZE)) {
+        const size_t readLen = min<size_t>(SSA_SECTOR_SIZE, static_cast<size_t>(g_cardLen - SSA_SECTOR_OFFSET));
+        if (g_cardFile.seek(SSA_SECTOR_OFFSET)) {
+            const size_t got = g_cardFile.read(ssa_nvram, readLen);
+            if (got < SSA_SECTOR_SIZE) {
+                memset(ssa_nvram + got, 0xFF, SSA_SECTOR_SIZE - got);
+            }
+        }
+        g_cardFilePos = 0xFFFFFFFFUL;
+    }
+}
+
+static void tech2RefreshSasPanelInfo(bool clearMsg = true) {
+    if (clearMsg) {
+        g_sasStatusMsg[0] = '\0';
+    }
+    // Commit any freshly written F6 seed from PSRAM ssa_nvram to SD before inspecting UPPER_NVRAM
+    if (g_io && g_io->ssa.dirty && tech2IsFlashAndBusIdle()) {
+        flushDirtyCardCache();
+    }
+
+    g_sasPanelInfo = SasCardInfo{};
+    if (g_cardPath[0] == '\0') {
+        snprintf(g_sasStatusMsg, sizeof(g_sasStatusMsg), "NO MOUNTED .BIN CARD");
+        return;
+    }
+
+    snprintf(g_sasPanelInfo.cardPath, sizeof(g_sasPanelInfo.cardPath), "%s", g_cardPath);
+    const char* slash = strrchr(g_cardPath, '/');
+    snprintf(g_sasPanelInfo.cardName, sizeof(g_sasPanelInfo.cardName), "%.31s", slash ? (slash + 1) : g_cardPath);
+    g_sasPanelInfo.fileSize = g_cardLen;
+
+    sasInspectCardNoLock(g_sasPanelInfo, g_cardPath);
+}
+
+static void openTech2SettingsModal(bool openSasSubMenu) {
+    pauseTech2CpuForModal();
+    g_settingsModalOpen   = true;
+    g_sasSubMenuOpen      = openSasSubMenu;
+    g_sasVirginArmUntilMs = 0U;
+    g_settingsWaitRel     = true;
+    g_settingsSliderDrag  = 0U;
+    held_btn_idx          = -1;
+    flash_btn_idx         = -1;
+    tech2RefreshSasPanelInfo(true);
+    ui_dirty = true;
+}
+
+static void tech2ExecuteLiveSasHotPatch(bool virginize) {
+    g_sasVirginArmUntilMs = 0U;
+
+    // a) Preconditions: 68k paused, PCMCIA 28F016 in READ_ARRAY (0xFF), no CANdi transfer mid-flight
+    if (!tech2IsFlashAndBusIdle()) {
+        snprintf(g_sasStatusMsg, sizeof(g_sasStatusMsg), "WAIT: FLASH/BUS BUSY");
+        ui_dirty = true;
+        return;
+    }
+    if (g_cardPath[0] == '\0') {
+        snprintf(g_sasStatusMsg, sizeof(g_sasStatusMsg), "NO MOUNTED .BIN CARD");
+        ui_dirty = true;
+        return;
+    }
+
+    // b) Flush any dirty PSRAM PCMCIA / ssa_nvram pages overlapping UPPER_NVRAM..UPPER_NVRAM_END FIRST
+    flushDirtyCardCache();
+
+    // c) Under Spi2Guard, preserve File seek offset, sync external /SECURITY/sec_vault.bin status
+        SasCardInfo updatedInfo{};
+    char opMsg[56] = "";
+    bool opOk = false;
+    {
+        Spi2Guard guard(true);
+        const uint32_t savedPos = g_cardFile ? static_cast<uint32_t>(g_cardFile.position()) : 0xFFFFFFFFUL;
+        if (g_cardFile) {
+            g_cardFile.flush();
+            g_cardFile.close();
+        }
+
+        if (!virginize) {
+            sasInspectCardNoLock(updatedInfo, g_cardPath);
+            SecVaultStatus vst{};
+            opOk = secVaultSyncFromTech2NoLock(vst, g_cardPath);
+            snprintf(opMsg, sizeof(opMsg), "%s", vst.bannerTitle[0] ? vst.bannerTitle : "AUTHORIZE VIA TIS FIRST");
+        } else {
+            opOk = sasRemoveAccessNoLock(updatedInfo, opMsg, sizeof(opMsg), g_cardPath);
+        }
+
+        g_cardFile = SD.open(g_cardPath, "r+");
+        if (g_cardFile) {
+            g_cardLen = static_cast<uint32_t>(g_cardFile.size());
+        }
+
+        // d) CRITICAL PSRAM CACHE INVALIDATION: reload ssa_nvram + evict all UPPER_NVRAM..UPPER_NVRAM_END pages
+        reloadAndInvalidateSsaPsramCacheNoLock();
+
+        // Cleanly restore g_cardFile seek offset after cache sync
+        if (g_cardFile && savedPos != 0xFFFFFFFFUL && savedPos < g_cardLen && g_cardFile.seek(savedPos)) {
+            g_cardFilePos = savedPos;
+        } else {
+            g_cardFilePos = 0xFFFFFFFFUL;
+        }
+    }
+
+    g_sasPanelInfo = updatedInfo;
+    snprintf(g_sasStatusMsg, sizeof(g_sasStatusMsg), "%s", opMsg[0] ? opMsg : (opOk ? "SAS UPDATED" : "SAS PATCH FAILED"));
+
+    if (!virginize && opOk && updatedInfo.status == SasCardStatus::POST_AUTH && updatedInfo.seedsPending == 0U) {
+        char toast2[48];
+        snprintf(toast2, sizeof(toast2), "VIN %s  SEEDS:%u",
+                 updatedInfo.vin, static_cast<unsigned>(updatedInfo.seedsSolved));
+        tech2ShowToast("SECURITY ACCESS: ACTIVE", toast2, 4500UL);
+        Serial.printf("[T2 SAS] LIVE HOT-PATCH -> SECURITY ACCESS: ACTIVE | VIN=%s CODES=%s/%s SEEDS=%u\n",
+                      updatedInfo.vin, updatedInfo.code1, updatedInfo.code2,
+                      static_cast<unsigned>(updatedInfo.seedsSolved));
+    } else if (virginize && opOk) {
+        tech2ShowToast("SECURITY ACCESS: NONE", "SEC_VAULT.BIN CLEARED", 3500UL);
+        Serial.println("[T2 SAS] LIVE HOT-PATCH -> CLEARED SEC_VAULT.BIN");
+    } else {
+        Serial.printf("[T2 SAS] LIVE HOT-PATCH RESULT: ok=%d msg=%s\n", opOk ? 1 : 0, g_sasStatusMsg);
+    }
+    ui_dirty = true;
+}
+
 static void drawSettingsModal() {
     if (!g_canvas) return;
     uint16_t* fb = static_cast<uint16_t*>(g_canvas->getBuffer());
-    constexpr int kMx = 70;
-    constexpr int kMy = 18;
-    constexpr int kMw = 340;
-    constexpr int kMh = 212; // Ends at y=230, keeping bottom SF1-SF4 bar (y=239..301) live-visible!
+    constexpr int kMx = 62;
+    constexpr int kMy = 6;
+    constexpr int kMw = 356;
+    constexpr int kMh = 228; // Ends at y=234, keeping bottom SF1-SF4 bar (y>=237) live-visible!
     if (fb) {
         for (int y = kMy; y < kMy + kMh; y++) {
             uint16_t* row = fb + y * T2_VIEW_W;
             for (int x = kMx; x < kMx + kMw; x++) {
-                row[x] = bswap16(blend565(bswap16(row[x]), 0x0841U, 220U));
+                row[x] = bswap16(blend565(bswap16(row[x]), 0x0841U, 228U));
             }
         }
     }
     g_canvas->drawRoundRect(kMx, kMy, kMw, kMh, 8, BTN_BD_IDLE_565);
     g_canvas->drawRoundRect(kMx + 1, kMy + 1, kMw - 2, kMh - 2, 7, BTN_BD_IDLE_565);
     g_canvas->setTextDatum(MC_DATUM);
-    g_canvas->setTextColor(0xFFFFU);
-    g_canvas->drawString("OVERLAY SETTINGS", kMx + kMw / 2, kMy + 18, &fonts::Font2);
 
-    // 1. Live Transparency / Opacity control (10% .. 95%)
-    char aTxt[40];
-    snprintf(aTxt, sizeof(aTxt), "BUTTON OPACITY: %u%% (LIVE)", static_cast<unsigned>(g_overlayAlphaPct));
-    g_canvas->setTextColor(0xAD55U);
-    g_canvas->drawString(aTxt, kMx + kMw / 2, kMy + 42, &fonts::Font2);
+    if (g_sasSubMenuOpen) {
+        // ---- In-Overlay Live SAS AUTH Panel (Zero Reboot) ----
+        g_canvas->fillRoundRect(72, 12, 78, 26, 5, 0x10A2U);
+        g_canvas->drawRoundRect(72, 12, 78, 26, 5, BTN_BD_IDLE_565);
+        g_canvas->setTextColor(0xFFFFU);
+        g_canvas->drawString("< BACK", 111, 25, &fonts::Font2);
 
-    // [-] (84, 72, 42, 34), Slider (134, 72, 212, 34), [+] (354, 72, 42, 34)
-    g_canvas->fillRoundRect(84,  72, 42, 34, 6, 0x10A2U);
-    g_canvas->drawRoundRect(84,  72, 42, 34, 6, BTN_BD_IDLE_565);
-    g_canvas->setTextColor(0xFFFFU);
-    g_canvas->drawString("-", 105, 89, &fonts::Font4);
+        g_canvas->setTextColor(0xFFFFU);
+        g_canvas->drawString("SECURITY VAULT STATUS", 282, 25, &fonts::Font2);
 
-    g_canvas->fillRoundRect(134, 77, 212, 24, 6, 0x0000U);
-    g_canvas->drawRoundRect(134, 77, 212, 24, 6, 0x4A69U);
-    const int fillW = ((static_cast<int>(g_overlayAlphaPct) - 10) * 204) / 85;
-    if (fillW > 0) {
-        g_canvas->fillRoundRect(138, 81, fillW, 16, 4, BTN_BD_IDLE_565);
+        // Mounted .bin filename & 32 MB validation badge
+        g_canvas->fillRoundRect(72, 43, 336, 28, 5, 0x0861U);
+        g_canvas->drawRoundRect(72, 43, 336, 28, 5, 0x39E7U);
+        char nameDisp[24];
+        snprintf(nameDisp, sizeof(nameDisp), "%.21s", g_sasPanelInfo.cardName[0] ? g_sasPanelInfo.cardName : "NO CARD");
+        g_canvas->setTextDatum(ML_DATUM);
+        g_canvas->setTextColor(0xE7FFU);
+        g_canvas->drawString(nameDisp, 80, 57, &fonts::Font2);
+        g_canvas->setTextDatum(MC_DATUM);
+
+        const bool size32Ok = sasCardSizeOk(g_sasPanelInfo);
+        const uint16_t szCol = (g_sasPanelInfo.fileSize == 0U) ? 0xF800U : (size32Ok ? 0x07E0U : 0xFD20U);
+        char szTxt[16];
+        if (g_sasPanelInfo.fileSize == 0U) {
+            snprintf(szTxt, sizeof(szTxt), "NO .BIN");
+        } else if (size32Ok) {
+            snprintf(szTxt, sizeof(szTxt), "32 MB OK");
+        } else {
+            snprintf(szTxt, sizeof(szTxt), "%luMB CHK",
+                     static_cast<unsigned long>(g_sasPanelInfo.fileSize / (1024UL * 1024UL)));
+        }
+        g_canvas->fillRoundRect(308, 47, 94, 20, 4, 0x0841U);
+        g_canvas->drawRoundRect(308, 47, 94, 20, 4, szCol);
+        g_canvas->setTextColor(szCol);
+        g_canvas->drawString(szTxt, 355, 57, &fonts::Font2);
+
+        // Live UPPER_NVRAM Status + Captured VIN Card
+        const bool isHollow      = g_sasPanelInfo.hollowNoSeeds;
+        const bool isSeedPending = !isHollow && (g_sasPanelInfo.seedsTotal > 0U) &&
+                                   ((g_sasPanelInfo.status == SasCardStatus::PRE_AUTH) ||
+                                    (g_sasPanelInfo.seedsPending > 0U));
+        const bool isSasActive   = !isHollow && !isSeedPending &&
+                                   (g_sasPanelInfo.status == SasCardStatus::POST_AUTH) &&
+                                   (g_sasPanelInfo.seedsTotal > 0U);
+        const char* stLine = isSasActive   ? "SECURITY ACCESS: ACTIVE"
+                           : isSeedPending ? "PRE_AUTH: SEEDS READY"
+                           : isHollow      ? "AUTHORIZE VIA TIS"
+                                           : "INIT_AUTH: RUN TECH2 ON CAR";
+        const uint16_t stCol = isSasActive ? 0x07E0U : (isSeedPending ? 0xFD20U : (isHollow ? 0xF800U : 0xCE79U));
+
+        g_canvas->fillRoundRect(72, 76, 336, 80, 6, 0x0000U);
+        g_canvas->drawRoundRect(72, 76, 336, 80, 6, stCol);
+        g_canvas->setTextColor(stCol);
+        g_canvas->drawString(stLine, 240, 93, &fonts::Font2);
+
+        char vinLine[36];
+        const bool hasVin = g_sasPanelInfo.vin[0] != '\0' && strcmp(g_sasPanelInfo.vin, "NONE") != 0;
+        if (hasVin) {
+            snprintf(vinLine, sizeof(vinLine), "VIN: %s", g_sasPanelInfo.vin);
+        } else {
+            snprintf(vinLine, sizeof(vinLine), "VIN: -- (NONE CAPTURED)");
+        }
+        g_canvas->setTextColor(hasVin ? 0xFFFFU : 0x9CF3U);
+        g_canvas->drawString(vinLine, 240, 117, &fonts::Font2);
+
+        char subLine[58];
+        if (g_sasStatusMsg[0] != '\0') {
+            snprintf(subLine, sizeof(subLine), "%s", g_sasStatusMsg);
+        } else {
+            snprintf(subLine, sizeof(subLine), "SHOTS:%u/16  CODES:%s/%s  SEEDS:%u/%u",
+                     static_cast<unsigned>(g_sasPanelInfo.freeShotsLeft),
+                     g_sasPanelInfo.code1, g_sasPanelInfo.code2,
+                     static_cast<unsigned>(g_sasPanelInfo.seedsSolved),
+                     static_cast<unsigned>(g_sasPanelInfo.seedsTotal));
+        }
+        g_canvas->setTextColor(0xAD55U);
+        g_canvas->drawString(subLine, 240, 141, &fonts::Font0);
+
+        // [ APPLY SAS ] (enabled when PRE_AUTH/POST_AUTH seeds exist; dimmed on INIT_AUTH / 0-seed card) and 2-tap [ VIRGINIZE ]
+        g_canvas->fillRoundRect(72, 162, 162, 34, 6, isSasActive ? 0x0A24U : 0x18E3U);
+        g_canvas->drawRoundRect(72, 162, 162, 34, 6, isSasActive ? 0x07E0U : 0x52AAU);
+        g_canvas->setTextColor(isSasActive ? 0xFFFFU : 0x9CF3U);
+        g_canvas->drawString(isSasActive ? "SYNC VAULT" : "TIS AUTH REQ", 153, 179, &fonts::Font2);
+
+        const bool virginArmed = (g_sasVirginArmUntilMs != 0U) &&
+                                 (static_cast<int32_t>(g_sasVirginArmUntilMs - millis()) > 0);
+        g_canvas->fillRoundRect(246, 162, 162, 34, 6, virginArmed ? 0x4800U : 0x18E3U);
+        g_canvas->drawRoundRect(246, 162, 162, 34, 6, virginArmed ? 0xF800U : BTN_BD_ALT_565);
+        g_canvas->setTextColor(virginArmed ? 0xFFE0U : 0xFFFFU);
+        g_canvas->drawString(virginArmed ? "CONFIRM VIRGIN" : "VIRGINIZE", 327, 179, &fonts::Font2);
+
+        // Quick 1-tap close & resume Tech 2 button
+        g_canvas->fillRoundRect(72, 201, 336, 27, 6, 0x10A2U);
+        g_canvas->drawRoundRect(72, 201, 336, 27, 6, BTN_BD_IDLE_565);
+        g_canvas->setTextColor(0xFFFFU);
+        g_canvas->drawString("DONE (RESUME TECH 2)", 240, 214, &fonts::Font2);
+        return;
     }
 
-    g_canvas->fillRoundRect(354, 72, 42, 34, 6, 0x10A2U);
-    g_canvas->drawRoundRect(354, 72, 42, 34, 6, BTN_BD_IDLE_565);
+    // ---- Main OVERLAY SETTINGS Modal ----
     g_canvas->setTextColor(0xFFFFU);
-    g_canvas->drawString("+", 375, 89, &fonts::Font4);
+    g_canvas->drawString("OVERLAY SETTINGS", 240, 17, &fonts::Font2);
 
-    // 2. Viewing Mode buttons: NORMAL | TINY TECH2 | BIG BUTTONS
-    g_canvas->setTextColor(0xAD55U);
-    g_canvas->drawString("VIEWING MODE", kMx + kMw / 2, 122, &fonts::Font2);
-
-    static const char* const kModeNames[3] = { "NORMAL", "TINY TECH2", "BIG BUTTONS" };
-    for (int i = 0; i < 3; i++) {
-        const int bx = 80 + i * 108;
-        const int by = 136;
-        const int bw = 104;
-        const int bh = 40;
+    // 1. Layout Mode: strictly NORMAL vs TINY TECH2
+    static const char* const kModeNames[2] = { "NORMAL", "TINY TECH2" };
+    for (int i = 0; i < 2; i++) {
+        const int bx   = (i == 0) ? 76 : 246;
+        const int by   = 30;
+        const int bw   = 158;
+        const int bh   = 24;
         const bool sel = (static_cast<int>(g_viewMode) == i);
-        g_canvas->fillRoundRect(bx, by, bw, bh, 6, sel ? 0x1485U : 0x10A2U);
-        g_canvas->drawRoundRect(bx, by, bw, bh, 6, sel ? 0xFFFFU : BTN_BD_IDLE_565);
+        g_canvas->fillRoundRect(bx, by, bw, bh, 5, sel ? 0x1485U : 0x10A2U);
+        g_canvas->drawRoundRect(bx, by, bw, bh, 5, sel ? 0xFFFFU : BTN_BD_IDLE_565);
         g_canvas->setTextColor(sel ? 0xFFFFU : 0xCE79U);
         g_canvas->drawString(kModeNames[i], bx + bw / 2, by + bh / 2, &fonts::Font2);
     }
 
-    // 3. DONE button
-    g_canvas->fillRoundRect(175, 186, 130, 36, 6, 0x18E3U);
-    g_canvas->drawRoundRect(175, 186, 130, 36, 6, BTN_BD_ALT_565);
+    auto drawSliderRow = [&](int yCap, int yCtrl, const char* capTxt, int val, int lo, int hi,
+                             uint16_t fillCol, bool enabled) {
+        g_canvas->setTextColor(enabled ? 0xCE79U : 0x52AAU);
+        g_canvas->drawString(capTxt, 240, yCap, &fonts::Font0);
+
+        const uint16_t btnBg = enabled ? 0x10A2U : 0x0841U;
+        const uint16_t btnBd = enabled ? BTN_BD_IDLE_565 : 0x3186U;
+        const uint16_t txtCl = enabled ? 0xFFFFU : 0x4A69U;
+
+        g_canvas->fillRoundRect(76,  yCtrl, 38, 24, 5, btnBg);
+        g_canvas->drawRoundRect(76,  yCtrl, 38, 24, 5, btnBd);
+        g_canvas->setTextColor(txtCl);
+        g_canvas->drawString("-", 95, yCtrl + 12, &fonts::Font2);
+
+        g_canvas->fillRoundRect(122, yCtrl + 2, 236, 20, 5, 0x0000U);
+        g_canvas->drawRoundRect(122, yCtrl + 2, 236, 20, 5, enabled ? 0x4A69U : 0x2945U);
+        const int span  = max(1, hi - lo);
+        const int fillW = ((constrain(val, lo, hi) - lo) * 230) / span;
+        if (fillW > 0) {
+            g_canvas->fillRoundRect(125, yCtrl + 5, fillW, 14, 3, enabled ? fillCol : 0x3186U);
+        }
+
+        g_canvas->fillRoundRect(366, yCtrl, 38, 24, 5, btnBg);
+        g_canvas->drawRoundRect(366, yCtrl, 38, 24, 5, btnBd);
+        g_canvas->setTextColor(txtCl);
+        g_canvas->drawString("+", 385, yCtrl + 12, &fonts::Font2);
+    };
+
+    // 2. BUTTON SIZE slider (80% .. 135% in NORMAL; visually dimmed & disabled in TINY TECH2)
+    const bool sizeEnabled = (g_viewMode == T2_VMODE_NORMAL);
+    char szCap[48];
+    if (sizeEnabled) {
+        const char* szTag = (g_overlayBtnScalePct <= 88U) ? "SMALL"
+                          : (g_overlayBtnScalePct >= 120U) ? "LARGE" : "MEDIUM";
+        snprintf(szCap, sizeof(szCap), "BUTTON SIZE: %s (%u%%)",
+                 szTag, static_cast<unsigned>(g_overlayBtnScalePct));
+    } else {
+        snprintf(szCap, sizeof(szCap), "BUTTON SIZE: DISABLED IN TINY TECH2");
+    }
+    drawSliderRow(63, 71, szCap,
+                  static_cast<int>(g_overlayBtnScalePct),
+                  static_cast<int>(T2_BTN_SCALE_MIN_PCT),
+                  static_cast<int>(T2_BTN_SCALE_MAX_PCT),
+                  BTN_BD_IDLE_565, sizeEnabled);
+
+    // 3. Live TRANSPARENCY / OPACITY slider (10% .. 95%)
+    char opCap[48];
+    snprintf(opCap, sizeof(opCap), "TRANSPARENCY / OPACITY: %u%% (LIVE)",
+             static_cast<unsigned>(g_overlayAlphaPct));
+    drawSliderRow(106, 114, opCap, static_cast<int>(g_overlayAlphaPct), 10, 95, BTN_BD_IDLE_565, true);
+
+    // 4. Live BRIGHTNESS slider (5% .. 100%, perceptual gamma LEDC PWM)
+    char brCap[48];
+    snprintf(brCap, sizeof(brCap), "BRIGHTNESS: %u%% (LIVE)",
+             static_cast<unsigned>(g_overlayBrtPct));
+    drawSliderRow(149, 157, brCap,
+                  static_cast<int>(g_overlayBrtPct),
+                  static_cast<int>(T2_BRT_MIN_PCT),
+                  static_cast<int>(T2_BRT_MAX_PCT),
+                  0xFD20U, true);
+
+    // 5. Bottom action buttons: [ SAS AUTH ] + [ DONE ]
+    const bool sasAct = (g_sasPanelInfo.status == SasCardStatus::POST_AUTH) && (g_sasPanelInfo.seedsPending == 0U);
+    g_canvas->fillRoundRect(76, 192, 158, 34, 6, sasAct ? 0x09E3U : 0x18E3U);
+    g_canvas->drawRoundRect(76, 192, 158, 34, 6, sasAct ? 0x07E0U : BTN_BD_ALT_565);
     g_canvas->setTextColor(0xFFFFU);
-    g_canvas->drawString("DONE", 240, 204, &fonts::Font2);
+    g_canvas->drawString("SAS AUTH", 155, 209, &fonts::Font2);
+
+    g_canvas->fillRoundRect(246, 192, 158, 34, 6, 0x18E3U);
+    g_canvas->drawRoundRect(246, 192, 158, 34, 6, BTN_BD_IDLE_565);
+    g_canvas->setTextColor(0xFFFFU);
+    g_canvas->drawString("DONE", 325, 209, &fonts::Font2);
 }
 
 static void drawQuitModal() {
@@ -3291,9 +3833,7 @@ static void drawQuitModal() {
     g_canvas->drawRoundRect(37, 53, T2_VIEW_W - 74, 194,  9, BTN_BD_ALT_565);
     g_canvas->setTextDatum(MC_DATUM);
     g_canvas->setTextColor(0xFFFFU);
-    g_canvas->drawString("QUIT TECH 2 MODE?", T2_VIEW_W / 2, 92, &fonts::Font4);
-    g_canvas->setTextColor(0xAD55U);
-    g_canvas->drawString("Save SSA NVRAM & reboot to Saab ICM2", T2_VIEW_W / 2, 134, &fonts::Font2);
+    g_canvas->drawString("Are you sure you want to exit?", T2_VIEW_W / 2, 100, &fonts::Font4);
     for (int i = 0; i < 2; i++) {
         drawTransparentButton(kQuitBtns[i], (g_quitHeldBtn == i), true);
     }
@@ -3381,8 +3921,9 @@ static void checkSplashAndDumpLcd() {
 }
 
 uint32_t g_sasBannerUntilMs = 0U;
-char     g_sasBannerLine1[48] = "";
-char     g_sasBannerLine2[48] = "";
+uint16_t g_sasBannerColor   = 0x07E0U;
+char     g_sasBannerLine1[64] = "";
+char     g_sasBannerLine2[64] = "";
 
 static void renderFrame(bool monoAlreadyRendered = false) {
     if (!g_canvas) return;
@@ -3428,16 +3969,25 @@ static void renderFrame(bool monoAlreadyRendered = false) {
                 }
                 g_canvas->setTextDatum(MC_DATUM);
                 g_canvas->setTextColor(0xFFFFU);
-                g_canvas->drawString("HOLD EXIT -> ICM2", barX + barW / 2, barY + barH / 2, &fonts::Font2);
+                g_canvas->drawString("HOLD TO EXIT", barX + barW / 2, barY + barH / 2, &fonts::Font2);
             }
             if (g_sasBannerUntilMs != 0U && static_cast<int32_t>(g_sasBannerUntilMs - millis()) > 0) {
-                g_canvas->fillRoundRect(66, 8, 240, 42, 6, 0x0841U);
-                g_canvas->drawRoundRect(66, 8, 240, 42, 6, 0x07E0U);
+                const int w1    = g_canvas->textWidth(g_sasBannerLine1, &fonts::Font2);
+                const int w2    = g_canvas->textWidth(g_sasBannerLine2, &fonts::Font2);
+                const int needW = max(w1, w2) + 24;
+                const int boxW  = (needW > 240) ? min(T2_VIEW_W - 12, needW) : 240;
+                const int boxX  = (needW > 240) ? ((T2_VIEW_W - boxW) / 2) : 66;
+                const int midX  = boxX + (boxW / 2);
+                g_canvas->fillRoundRect(boxX, 8, boxW, 44, 6, 0x0841U);
+                g_canvas->drawRoundRect(boxX, 8, boxW, 44, 6, g_sasBannerColor);
+                if (needW > 240) {
+                    g_canvas->drawRoundRect(boxX + 1, 9, boxW - 2, 42, 5, g_sasBannerColor);
+                }
                 g_canvas->setTextDatum(MC_DATUM);
-                g_canvas->setTextColor(0x07E0U);
-                g_canvas->drawString(g_sasBannerLine1, 186, 20, &fonts::Font2);
+                g_canvas->setTextColor(g_sasBannerColor);
+                g_canvas->drawString(g_sasBannerLine1, midX, 20, &fonts::Font2);
                 g_canvas->setTextColor(0xFFFFU);
-                g_canvas->drawString(g_sasBannerLine2, 186, 38, &fonts::Font2);
+                g_canvas->drawString(g_sasBannerLine2, midX, 39, &fonts::Font2);
             } else if (g_sasBannerUntilMs != 0U) {
                 g_sasBannerUntilMs = 0U;
             }
@@ -3455,7 +4005,10 @@ static void renderFrame(bool monoAlreadyRendered = false) {
     g_prevOverlay      = static_cast<uint8_t>(overlay_mode);
     g_prevQuitOpen     = g_quitModalOpen;
     g_prevSettingsOpen = g_settingsModalOpen;
+    g_prevSasOpen      = g_sasSubMenuOpen;
     g_prevAlphaPct     = g_overlayAlphaPct;
+    g_prevBtnScale     = g_overlayBtnScalePct;
+    g_prevBrtPct       = g_overlayBrtPct;
     g_prevViewMode     = static_cast<uint8_t>(g_viewMode);
     g_displayHw.pushSwappedRows(static_cast<const lgfx::swap565_t*>(g_canvas->getBuffer()),
                                 TOP_CROP_PIXELS, T2_VIEW_H);
@@ -3472,27 +4025,388 @@ static void sendTech2ModemHeartbeat(uint32_t nowMs, bool active) {
 }
 
 static void exitTech2ToIcm2() {
-    if (g_canvas) {
-        g_canvas->fillScreen(0x0000U);
-        g_canvas->drawRoundRect(24, 72, T2_VIEW_W - 48, 160, 8, 0xFD20U);
-        g_canvas->setTextDatum(MC_DATUM);
-        g_canvas->setTextColor(0xFFFFU);
-        g_canvas->drawString("RETURNING TO SAAB ICM2...", T2_VIEW_W / 2, 138, &fonts::Font4);
-        g_canvas->setTextColor(0xAD55U);
-        g_canvas->drawString("Saving SSA security & restarting S3", T2_VIEW_W / 2, 174, &fonts::Font2);
-        g_displayHw.pushSwappedRows(static_cast<const lgfx::swap565_t*>(g_canvas->getBuffer()),
-                                    TOP_CROP_PIXELS, T2_VIEW_H);
+    if (g_settingsNvsDirty) {
+        saveTech2OverlayPrefsNvs();
     }
+    // 1. Dismiss the confirmation dialog cleanly (no status text): redraw the plain Tech 2 view.
+    g_quitModalOpen     = false;
+    g_settingsModalOpen = false;
+    g_sasSubMenuOpen    = false;
+    if (g_canvas) {
+        renderFrame(false);
+    }
+    // 2. Save SSA NVRAM / card cache with the screen untouched, then silent transition + reboot.
     cpu_running = false;
     for (int w = 0; w < 40 && !g_cpuPausedAck; w++) delay(2);
     sendTech2ModemHeartbeat(millis(), false);
     flushDirtyCardCache();
     {
-        Spi2Guard guard(false);
+        Spi2Guard guard(true);
         if (g_cardFile) g_cardFile.close();
     }
+    icmHandoffPrepareVisual(icmHandoffTransitionStyle(),
+                            tech2BrtPctToPwm(g_overlayBrtPct),
+                            icmHandoffAccentRgb());
     delay(450);
-    ESP.restart();
+    const uint32_t nowExit = millis();
+    const bool liveIbusRecent = (g_t2LastIbusExtRxMs != 0U) && (icm_elapsed_ms(nowExit, g_t2LastIbusExtRxMs) <= 8000UL);
+    const bool liveCarAwake   = (g_t2PowerMode != ICM_PWR_SLEEP_OFF) || (g_t2Ign060Word != 0U) || liveIbusRecent;
+    icmExitToIcm67WithPower(liveCarAwake, g_t2PowerMode);
+}
+
+// =============================================================================
+// Tech2Win Stripped KC_PSOSCODE Auto-Detect, In-Place Repair & Post-Reboot Toast
+// =============================================================================
+static constexpr uint32_t TECH2_PSOS_RTC_MAGIC = 0x54325053UL; // 'T2PS'
+static constexpr uint32_t TECH2_PSOS_RTC_SALT  = 0x9E3779B9UL;
+
+// Trivial POD in RTC Slow SRAM (zero static internal DRAM; no C++ init wipe on esp_restart)
+struct Tech2PsosRtcState {
+    uint32_t magic;
+    uint32_t loopGuard;
+    uint32_t postToast;
+    uint32_t xorChecksum;
+};
+static RTC_NOINIT_ATTR Tech2PsosRtcState g_t2PsosRtc;
+
+static inline bool psosRtcIsValid() {
+    if (esp_reset_reason() != ESP_RST_SW) return false;
+    if (g_t2PsosRtc.magic != TECH2_PSOS_RTC_MAGIC) return false;
+    const uint32_t expected = g_t2PsosRtc.magic ^ g_t2PsosRtc.loopGuard ^
+                              g_t2PsosRtc.postToast ^ TECH2_PSOS_RTC_SALT;
+    return (g_t2PsosRtc.xorChecksum == expected);
+}
+
+static inline void psosRtcWrite(uint32_t loopGuard, uint32_t postToast) {
+    g_t2PsosRtc.magic       = TECH2_PSOS_RTC_MAGIC;
+    g_t2PsosRtc.loopGuard   = loopGuard;
+    g_t2PsosRtc.postToast   = postToast;
+    g_t2PsosRtc.xorChecksum = TECH2_PSOS_RTC_MAGIC ^ loopGuard ^ postToast ^ TECH2_PSOS_RTC_SALT;
+}
+
+static uint32_t psosCrc32Update(uint32_t crcIn, const uint8_t* data, size_t len) {
+    uint32_t crc = ~crcIn;
+    for (size_t i = 0U; i < len; i++) {
+        crc ^= data[i];
+        for (uint8_t b = 0U; b < 8U; b++) {
+            crc = (crc >> 1) ^ (0xEDB88320UL & (0UL - (crc & 1UL)));
+        }
+    }
+    return ~crc;
+}
+
+static void drawPsosStatusCard(const char* title, const char* subtitle, uint16_t accent565) {
+    if (!g_canvas) return;
+    g_canvas->fillScreen(0x0841U);
+    g_canvas->fillRoundRect(12, 82, T2_VIEW_W - 24, 140, 10, 0x0000U);
+    g_canvas->drawRoundRect(12, 82, T2_VIEW_W - 24, 140, 10, accent565);
+    g_canvas->drawRoundRect(13, 83, T2_VIEW_W - 26, 138,  9, accent565);
+    g_canvas->setTextDatum(MC_DATUM);
+    g_canvas->setTextColor(accent565);
+    g_canvas->drawString(title ? title : "", T2_VIEW_W / 2, 132, &fonts::Font2);
+    g_canvas->setTextColor(0xFFFFU);
+    g_canvas->drawString(subtitle ? subtitle : "", T2_VIEW_W / 2, 172, &fonts::Font2);
+    g_displayHw.pushSwappedRows(static_cast<const lgfx::swap565_t*>(g_canvas->getBuffer()),
+                                TOP_CROP_PIXELS, T2_VIEW_H);
+}
+
+struct PsosInflateTaskCtx {
+    uint8_t*          dst;
+    size_t            dstCap;
+    volatile size_t   outBytes;
+    SemaphoreHandle_t doneSem;
+};
+
+static void psosInflateWorkerTask(void* arg) {
+    PsosInflateTaskCtx* ctx = static_cast<PsosInflateTaskCtx*>(arg);
+    ctx->outBytes = tinfl_decompress_mem_to_mem(
+        ctx->dst,
+        ctx->dstCap,
+        kTech2PsosZlib,
+        TECH2_PSOS_ZLIB_LEN,
+        TINFL_FLAG_PARSE_ZLIB_HEADER);
+    xSemaphoreGive(ctx->doneSem);
+    vTaskDelete(nullptr);
+}
+
+static bool decompressPsosPayloadToPsram(uint8_t* dstBuf, size_t dstLen) {
+    SemaphoreHandle_t sem = xSemaphoreCreateBinary();
+    if (!sem) return false;
+    PsosInflateTaskCtx ctx{ dstBuf, dstLen, TINFL_DECOMPRESS_MEM_TO_MEM_FAILED, sem };
+    // Run ROM tinfl_decompress_mem_to_mem (~11 KB tinfl_decompressor stack frame) on a 24 KB worker stack
+    BaseType_t spawned = xTaskCreatePinnedToCore(
+        psosInflateWorkerTask, "t2_psos_inf", 24576, &ctx, 3, nullptr, 1);
+    if (spawned != pdPASS) {
+        vSemaphoreDelete(sem);
+        return false;
+    }
+    const BaseType_t finished = xSemaphoreTake(sem, pdMS_TO_TICKS(5000));
+    vTaskDelay(pdMS_TO_TICKS(10));
+    vSemaphoreDelete(sem);
+    if (finished != pdTRUE || ctx.outBytes != dstLen) {
+        return false;
+    }
+    return (psosCrc32Update(0UL, dstBuf, dstLen) == TECH2_PSOS_CRC32);
+}
+
+enum class PsosCheckOutcome : uint8_t {
+    NO_ACTION          = 0,
+    POST_REPAIR_TOAST  = 1,
+    REPAIR_FAILED      = 2
+};
+
+static bool openFirstExisting(File& out, const char* const* paths, size_t n);
+
+static PsosCheckOutcome checkAndRepairTech2WinPsos(char* outFailReason, size_t failCap) {
+    if (outFailReason && failCap > 0U) outFailReason[0] = '\0';
+
+    bool     triedPrevBoot = false;
+    uint32_t pendingToast  = 0U;
+    if (psosRtcIsValid()) {
+        triedPrevBoot = (g_t2PsosRtc.loopGuard != 0U);
+        pendingToast  = g_t2PsosRtc.postToast;
+    }
+    // Consume & clear RTC flags up front so neither toast nor loop guard can stick permanently
+    psosRtcWrite(0U, 0U);
+
+    char targetPath[64] = "";
+    {
+        Spi2Guard guard(false);
+        if (SD.exists("/tech2/Saab 148.bin")) {
+            snprintf(targetPath, sizeof(targetPath), "/tech2/Saab 148.bin");
+        } else if (SD.exists("/tech2/SAAB 148.BIN")) {
+            snprintf(targetPath, sizeof(targetPath), "/tech2/SAAB 148.BIN");
+        } else {
+            sasFindTech2CardPathNoLock(targetPath, sizeof(targetPath));
+        }
+    }
+    if (targetPath[0] == '\0') {
+        return (pendingToast == 1U) ? PsosCheckOutcome::POST_REPAIR_TOAST : PsosCheckOutcome::NO_ACTION;
+    }
+
+    static constexpr size_t kIoChunk = 4096U;
+    uint8_t* chunkBuf = static_cast<uint8_t*>(ps_malloc(kIoChunk));
+    if (!chunkBuf) {
+        return (pendingToast == 1U) ? PsosCheckOutcome::POST_REPAIR_TOAST : PsosCheckOutcome::NO_ACTION;
+    }
+
+    bool     isSaab148    = false;
+    bool     hdrMismatch  = false;
+    bool     psosStarts00 = false;
+    uint32_t psosCrc      = 0UL;
+    bool     ioReadOk     = false;
+
+    {
+        Spi2Guard guard(false);
+        File rf = SD.open(targetPath, FILE_READ);
+        if (rf && rf.size() == TECH2_SAAB148_CARD_SIZE) {
+            uint8_t hdr16[TECH2_MASTER_HDR_LEN]{};
+            uint8_t ancPre[TECH2_ANCHOR_LEN]{};
+            uint8_t ancPost[TECH2_ANCHOR_LEN]{};
+            if (rf.seek(TECH2_MASTER_HDR_OFFSET) &&
+                rf.read(hdr16, sizeof(hdr16)) == sizeof(hdr16) &&
+                rf.seek(TECH2_ANCHOR_PRE_OFFSET) &&
+                rf.read(ancPre, sizeof(ancPre)) == sizeof(ancPre) &&
+                rf.seek(TECH2_ANCHOR_POST_OFFSET) &&
+                rf.read(ancPost, sizeof(ancPost)) == sizeof(ancPost)) {
+                const bool preOk  = (memcmp_P(ancPre, kTech2AnchorPre32, TECH2_ANCHOR_LEN) == 0) &&
+                                    (psosCrc32Update(0UL, ancPre, TECH2_ANCHOR_LEN) == TECH2_ANCHOR_PRE_CRC32);
+                const bool postOk = (memcmp_P(ancPost, kTech2AnchorPost32, TECH2_ANCHOR_LEN) == 0) &&
+                                    (psosCrc32Update(0UL, ancPost, TECH2_ANCHOR_LEN) == TECH2_ANCHOR_POST_CRC32);
+                if (preOk && postOk) {
+                    isSaab148 = true;
+                    hdrMismatch = (memcmp_P(&hdr16[TECH2_HDR_PATCH_OFFSET], kTech2MasterHdrPatch7, TECH2_HDR_PATCH_LEN) != 0) ||
+                                  (psosCrc32Update(0UL, &hdr16[TECH2_HDR_PATCH_OFFSET], TECH2_HDR_PATCH_LEN) != TECH2_HDR_PATCH_CRC32);
+                    if (rf.seek(TECH2_PSOS_OFFSET)) {
+                        size_t rem = TECH2_PSOS_LEN;
+                        bool firstChunk = true;
+                        ioReadOk = true;
+                        while (rem > 0U) {
+                            const size_t want = (rem < kIoChunk) ? rem : kIoChunk;
+                            if (rf.read(chunkBuf, want) != want) {
+                                ioReadOk = false;
+                                break;
+                            }
+                            if (firstChunk) {
+                                psosStarts00 = (chunkBuf[0] == 0U && chunkBuf[1] == 0U &&
+                                                chunkBuf[2] == 0U && chunkBuf[3] == 0U);
+                                firstChunk = false;
+                            }
+                            psosCrc = psosCrc32Update(psosCrc, chunkBuf, want);
+                            rem -= want;
+                        }
+                    }
+                }
+            }
+        }
+        if (rf) rf.close();
+    }
+
+    if (!isSaab148 || !ioReadOk) {
+        free(chunkBuf);
+        return (pendingToast == 1U) ? PsosCheckOutcome::POST_REPAIR_TOAST : PsosCheckOutcome::NO_ACTION;
+    }
+
+    const bool psosCrcBad  = (psosCrc != TECH2_PSOS_CRC32);
+    const bool needsRepair = hdrMismatch || psosStarts00 || psosCrcBad;
+    if (!needsRepair) {
+        free(chunkBuf);
+        return (pendingToast == 1U) ? PsosCheckOutcome::POST_REPAIR_TOAST : PsosCheckOutcome::NO_ACTION;
+    }
+
+    Serial.printf("[T2 PSOS] Tech2Win stripped Saab 148 detected (%s): hdrBad=%d zeroStart=%d crc=0x%08lX exp=0x%08lX\n",
+                  targetPath, hdrMismatch ? 1 : 0, psosStarts00 ? 1 : 0,
+                  static_cast<unsigned long>(psosCrc), static_cast<unsigned long>(TECH2_PSOS_CRC32));
+
+    if (triedPrevBoot) {
+        free(chunkBuf);
+        Serial.println("[T2 PSOS] One-shot loop guard tripped -> skipping repeat repair/reboot");
+        if (outFailReason && failCap > 0U) {
+            snprintf(outFailReason, failCap, "ONE-SHOT GUARD: SD WRITE DID NOT PERSIST");
+        }
+        return PsosCheckOutcome::REPAIR_FAILED;
+    }
+
+    // Arm one-shot loop guard before touching SD so an interrupted boot never loops
+    psosRtcWrite(1U, 0U);
+    drawPsosStatusCard("TECH2WIN BIN DETECTED - REPAIRING PSOS TABLE...",
+                       "Patching 0x00000004..0A & 0x007CAA2E..7E425B (SAS intact)",
+                       0xFD20U);
+
+    uint8_t* psosBuf = static_cast<uint8_t*>(ps_malloc(TECH2_PSOS_LEN));
+    if (!psosBuf) {
+        free(chunkBuf);
+        psosRtcWrite(0U, 0U);
+        if (outFailReason && failCap > 0U) {
+            snprintf(outFailReason, failCap, "PSRAM ALLOC FAILED FOR PSOS PAYLOAD");
+        }
+        return PsosCheckOutcome::REPAIR_FAILED;
+    }
+
+    if (!decompressPsosPayloadToPsram(psosBuf, TECH2_PSOS_LEN)) {
+        free(psosBuf);
+        free(chunkBuf);
+        psosRtcWrite(0U, 0U);
+        if (outFailReason && failCap > 0U) {
+            snprintf(outFailReason, failCap, "ROM TINFL DECOMPRESS / CRC32 FAILED");
+        }
+        return PsosCheckOutcome::REPAIR_FAILED;
+    }
+
+    // Patch ONLY 0x00000004..0x0000000A and 0x007CAA2E..0x007E425B via "r+" (NEVER touch UPPER_NVRAM SAS sector)
+    bool patchWriteOk = false;
+    {
+        uint8_t hdrPatch7[TECH2_HDR_PATCH_LEN];
+        memcpy_P(hdrPatch7, kTech2MasterHdrPatch7, TECH2_HDR_PATCH_LEN);
+        Spi2Guard guard(false);
+        File wf = SD.open(targetPath, "r+");
+        if (wf && wf.size() == TECH2_SAAB148_CARD_SIZE) {
+            if (wf.seek(TECH2_HDR_PATCH_OFFSET) &&
+                wf.write(hdrPatch7, TECH2_HDR_PATCH_LEN) == TECH2_HDR_PATCH_LEN &&
+                wf.seek(TECH2_PSOS_OFFSET)) {
+                size_t written = 0U;
+                patchWriteOk = true;
+                while (written < TECH2_PSOS_LEN) {
+                    const size_t step = min<size_t>(16384U, TECH2_PSOS_LEN - written);
+                    if (wf.write(psosBuf + written, step) != step) {
+                        patchWriteOk = false;
+                        break;
+                    }
+                    written += step;
+                }
+                wf.flush();
+            }
+        }
+        if (wf) wf.close();
+    }
+
+    // Immediately release PSRAM payload buffer before fresh read-only verification
+    free(psosBuf);
+    psosBuf = nullptr;
+
+    bool verifyOk = false;
+    if (patchWriteOk) {
+        Spi2Guard guard(false);
+        File vf = SD.open(targetPath, FILE_READ);
+        if (vf && vf.size() == TECH2_SAAB148_CARD_SIZE) {
+            uint8_t vHdr7[TECH2_HDR_PATCH_LEN]{};
+            uint8_t vPre[TECH2_ANCHOR_LEN]{};
+            uint8_t vPost[TECH2_ANCHOR_LEN]{};
+            if (vf.seek(TECH2_HDR_PATCH_OFFSET) &&
+                vf.read(vHdr7, sizeof(vHdr7)) == sizeof(vHdr7) &&
+                memcmp_P(vHdr7, kTech2MasterHdrPatch7, TECH2_HDR_PATCH_LEN) == 0 &&
+                psosCrc32Update(0UL, vHdr7, sizeof(vHdr7)) == TECH2_HDR_PATCH_CRC32 &&
+                vf.seek(TECH2_ANCHOR_PRE_OFFSET) &&
+                vf.read(vPre, sizeof(vPre)) == sizeof(vPre) &&
+                memcmp_P(vPre, kTech2AnchorPre32, TECH2_ANCHOR_LEN) == 0 &&
+                vf.seek(TECH2_ANCHOR_POST_OFFSET) &&
+                vf.read(vPost, sizeof(vPost)) == sizeof(vPost) &&
+                memcmp_P(vPost, kTech2AnchorPost32, TECH2_ANCHOR_LEN) == 0 &&
+                vf.seek(TECH2_PSOS_OFFSET)) {
+                uint32_t vCrc = 0UL;
+                size_t rem = TECH2_PSOS_LEN;
+                bool rdOk = true;
+                while (rem > 0U) {
+                    const size_t want = (rem < kIoChunk) ? rem : kIoChunk;
+                    if (vf.read(chunkBuf, want) != want) {
+                        rdOk = false;
+                        break;
+                    }
+                    vCrc = psosCrc32Update(vCrc, chunkBuf, want);
+                    rem -= want;
+                }
+                verifyOk = rdOk && (vCrc == TECH2_PSOS_CRC32);
+            }
+        }
+        if (vf) vf.close();
+    }
+    free(chunkBuf);
+    chunkBuf = nullptr;
+
+    if (!patchWriteOk || !verifyOk) {
+        psosRtcWrite(0U, 0U);
+        Serial.printf("[T2 PSOS] Repair FAILED (writeOk=%d verifyOk=%d) -> continuing without reboot\n",
+                      patchWriteOk ? 1 : 0, verifyOk ? 1 : 0);
+        if (outFailReason && failCap > 0U) {
+            snprintf(outFailReason, failCap, "%s",
+                     !patchWriteOk ? "SD R+ WRITE FAILED - CHECK LOCK / FAT32"
+                                   : "READ-BACK CRC32 VERIFICATION FAILED");
+        }
+        return PsosCheckOutcome::REPAIR_FAILED;
+    }
+
+    Serial.printf("[T2 PSOS] Repaired %s OK (CRC32=0x%08lX) -> soft-rebooting into TECH 2\n",
+                  targetPath, static_cast<unsigned long>(TECH2_PSOS_CRC32));
+    sendTech2ModemHeartbeat(millis(), true);
+    delay(450);
+
+    // Arm post-repair toast + one-shot loop guard across esp_restart()
+    psosRtcWrite(1U, 1U);
+
+    {
+        Spi2Guard guard(true);
+        SD.end();
+    }
+
+    // Re-arm Tech 2 boot target + preserve return-to-ICM67 handoff & visual state
+    const IcmBootHandoff& curHo = icmHandoffCurrent();
+    if (curHo.returnMenuValid != 0U) {
+        icmHandoffPrepareReturnMenu(curHo.returnMenuScreen, curHo.returnMenuScroll, curHo.returnMenuSel);
+    }
+    icmHandoffPrepareVisual(icmHandoffTransitionStyle(),
+                            tech2BrtPctToPwm(g_overlayBrtPct),
+                            icmHandoffAccentRgb());
+    icmHandoffUpdateLivePower(curHo.savedWasCarAwake != 0U, curHo.savedPowerMode);
+    icmHandoffPreserveForTech2Boot();
+
+    Preferences prefs;
+    if (prefs.begin("icm2_boot", false)) {
+        prefs.putUChar("t2_mode", 1U);
+        prefs.end();
+    }
+    icmPrepareUart1ForAppRestart();
+    esp_restart();
+    return PsosCheckOutcome::NO_ACTION;
 }
 
 // =============================================================================
@@ -3696,6 +4610,13 @@ static void onTech2UartPacket(const IcmPacketHeader& hdr, const uint8_t* payload
         g_c1LastRxMs = now;
     }
 
+    if (hdr.msg_type == ICM_MSG_RTC_STATUS && hdr.payload_len == sizeof(IcmRtcStatusPayload)) {
+        IcmRtcStatusPayload r{};
+        memcpy(&r, payload, sizeof(r));
+        icmClockApplyRtc(r.year, r.month, r.day, r.hour, r.minute, r.second, r.rtc_stat);   // SD dates
+        return;
+    }
+
     if (hdr.msg_type == ICM_MSG_HEARTBEAT && hdr.payload_len >= 5U) {
         IcmHeartbeatPayload hb{};
         memcpy(&hb, payload, min<size_t>(hdr.payload_len, sizeof(hb)));
@@ -3704,10 +4625,22 @@ static void onTech2UartPacket(const IcmPacketHeader& hdr, const uint8_t* payload
         return;
     }
 
+    if (hdr.msg_type == ICM_MSG_POWER_STATE && hdr.payload_len == sizeof(IcmPowerStatePayload)) {
+        IcmPowerStatePayload ps{};
+        memcpy(&ps, payload, sizeof(ps));
+        g_t2PowerMode  = ps.power_mode;
+        g_t2Ign060Word = static_cast<uint16_t>((static_cast<uint16_t>(ps.key_060[0]) << 8) | ps.key_060[1]);
+        return;
+    }
+
     if (hdr.msg_type == ICM_MSG_TELEM_FULL && hdr.payload_len >= 44U) {
         IcmTelemFullPayload tf{};
         memcpy(&tf, payload, min<size_t>(hdr.payload_len, sizeof(tf)));
         g_t2AmbientC    = tf.ambient_c;
+        g_t2Ign060Word  = tf.ign_060_word;
+        if (tf.ibus_ok != 0U) {
+            g_t2LastIbusExtRxMs = (now == 0U) ? 1U : now;
+        }
         g_t2UseImperial = ((tf.dash_fb_flags & ICM_DFB_UNIT_IMPERIAL) != 0U) || (UI_USE_IMPERIAL_MPG != 0);
         return;
     }
@@ -3732,6 +4665,9 @@ static void onTech2UartPacket(const IcmPacketHeader& hdr, const uint8_t* payload
         memcpy(&f, payload, sizeof(f));
         if ((f.frame_flags & ICM_CAN_FLAG_SELF_TX) != 0U) return;
         if (f.bus_id == ICM_BUS_PBUS || f.bus_id == ICM_BUS_IBUS) {
+            if (f.bus_id == ICM_BUS_IBUS) {
+                g_t2LastIbusExtRxMs = (now == 0U) ? 1U : now;
+            }
             const uint8_t ctrl = (f.bus_id == ICM_BUS_IBUS) ? 2U : 0U;
             if (ctrl == 0U && !pbusFrameForCandi(f.can_id)) return; // P-Bus diag gate
             CanRxEvt ev{};
@@ -3755,6 +4691,9 @@ static void onTech2UartPacket(const IcmPacketHeader& hdr, const uint8_t* payload
         IcmCanLogBatchPayload b{};
         memcpy(&b, payload, min<size_t>(hdr.payload_len, sizeof(b)));
         if (b.bus_id == ICM_BUS_PBUS || b.bus_id == ICM_BUS_IBUS) {
+            if (b.bus_id == ICM_BUS_IBUS && b.count > 0U) {
+                g_t2LastIbusExtRxMs = (now == 0U) ? 1U : now;
+            }
             const uint8_t cnt  = min<uint8_t>(b.count, ICM_CAN_BATCH_MAX_RECORDS);
             const uint8_t ctrl = (b.bus_id == ICM_BUS_IBUS) ? 2U : 0U;
             taskENTER_CRITICAL(&g_canMux);
@@ -3789,10 +4728,10 @@ static void serviceTech2SidOverride(uint32_t nowMs) {
     }
 
     const int16_t ambC = g_t2AmbientC;
-    const bool    imp  = g_t2UseImperial;
+    const bool    useF = g_t2TempUnitF;
     const int16_t dispTemp = (ambC <= -60)
                                  ? -999
-                                 : static_cast<int16_t>(imp ? ((ambC * 9 + (ambC >= 0 ? 2 : -2)) / 5 + 32) : ambC);
+                                 : static_cast<int16_t>(useF ? ((ambC * 9 + (ambC >= 0 ? 2 : -2)) / 5 + 32) : ambC);
 
     const bool c1Edge      = c1Now && !s_prevC1Ok;
     const bool tempChanged = (dispTemp != s_lastTempSent) && (s_lastSidTxMs == 0U || (nowMs - s_lastSidTxMs) >= 5000UL);
@@ -3800,7 +4739,8 @@ static void serviceTech2SidOverride(uint32_t nowMs) {
 
     if (!s_sentOnce || c1Edge || tempChanged) {
         IcmSidCtrlPayload ctrl{};
-        ctrl.mode_flags  = ICM_SID_CTRL_TOOL_HOLD | ((!s_sentOnce || c1Edge) ? ICM_SID_CTRL_FORCE_REINIT : 0U);
+        ctrl.mode_flags  = static_cast<uint8_t>(ICM_SID_CTRL_TOOL_HOLD) |
+                           ((!s_sentOnce || c1Edge) ? static_cast<uint8_t>(ICM_SID_CTRL_FORCE_REINIT) : 0U);
         ctrl.green_brt   = SID_HPD_BRT_GREEN_MAX;
         ctrl.orange_brt  = 0U;
         ctrl.icon_id     = SID_ICON_NONE;
@@ -3835,9 +4775,9 @@ static void serviceTech2SidOverride(uint32_t nowMs) {
         c1.commit_draw = 1U;
         if (dispTemp > -900) {
             snprintf(c1.text, sizeof(c1.text), "OUT %d%c%c",
-                     static_cast<int>(dispTemp), '\xB0', imp ? 'F' : 'C');
+                     static_cast<int>(dispTemp), '\xB0', useF ? 'F' : 'C');
         } else {
-            snprintf(c1.text, sizeof(c1.text), "OUT --%c%c", '\xB0', imp ? 'F' : 'C');
+            snprintf(c1.text, sizeof(c1.text), "OUT --%c%c", '\xB0', useF ? 'F' : 'C');
         }
         g_t2Router->send(ICM_NODE_C6_PBUS_HPD, ICM_MSG_SID_CELL, ICM_FLAG_NONE, &c1, sizeof(c1));
         g_t2Router->serviceTx();
@@ -3849,15 +4789,14 @@ static void serviceTech2SidOverride(uint32_t nowMs) {
 }
 
 static int findTouchedButton(int16_t tx, int16_t ty) {
-    const int hitSlop = (g_viewMode == T2_VMODE_BIG_BUTTONS) ? 4 : 0;
     int count = 0;
     const TouchButton* list = activeButtons(count);
     int bestIdx  = -1;
     int bestDist = 0x7FFFFFFF;
     for (int i = 0; i < count; i++) {
         const TouchButton& b = list[i];
-        if (tx >= (b.x - hitSlop) && tx < (b.x + b.w + hitSlop) &&
-            ty >= (b.y - hitSlop) && ty < (b.y + b.h + hitSlop)) {
+        if (tx >= b.x && tx < (b.x + b.w) &&
+            ty >= b.y && ty < (b.y + b.h)) {
             const int cx = b.x + (b.w >> 1);
             const int cy = b.y + (b.h >> 1);
             const int dx = tx - cx;
@@ -3873,6 +4812,15 @@ static int findTouchedButton(int16_t tx, int16_t ty) {
 }
 
 } // namespace
+
+void tech2ShowToast(const char* line1, const char* line2, uint32_t durMs) {
+    g_sasBannerColor = 0x07E0U;
+    snprintf(g_sasBannerLine1, sizeof(g_sasBannerLine1), "%s", line1 ? line1 : "");
+    snprintf(g_sasBannerLine2, sizeof(g_sasBannerLine2), "%s", line2 ? line2 : "");
+    g_sasBannerUntilMs = (millis() + durMs) | 1UL;   // set last so the renderer never sees half a toast
+    ui_dirty = true;
+    Serial.printf("[T2 TOAST] %s | %s\n", g_sasBannerLine1, g_sasBannerLine2);
+}
 
 void tech2InjectLocalIbusRx(uint16_t canId, uint8_t dlc, const uint8_t* data) {
     if (!g_io) return;
@@ -3891,11 +4839,23 @@ void tech2InjectLocalIbusRx(uint16_t canId, uint8_t dlc, const uint8_t* data) {
 }
 
 void tech2ModeSetup(IcmLinkPort* port, IcmRouter* router) {
-    g_t2Port   = port;
-    g_t2Router = router;
+    g_t2Port      = port;
+    g_t2Router    = router;
+    g_t2TempUnitF = icmLoadGlobalTempUnitF();
     loadTech2OverlayPrefsNvs();
+    g_displayHw.configureRevealVisual(icmHandoffTransitionStyle(),
+                                      tech2BrtPctToPwm(g_overlayBrtPct),
+                                      icmHandoffAccentRgb());
 
     Serial.println("\n=== ESP32-S3 Tech 2 Mode (480x320 + Embedded CANdi + Dual-C6 Modems) ===");
+    g_t2LastIbusDiagId = 0U;
+    if (g_t2Router) {
+        IcmSysSleepPayload wakePkt{};
+        wakePkt.action      = ICM_SYS_WAKE;
+        wakePkt.wake_source = ICM_BUS_NONE;
+        wakePkt.flags       = 0U;
+        g_t2Router->send(ICM_NODE_BROADCAST, ICM_MSG_SYS_SLEEP, ICM_FLAG_HIGH_PRIO, &wakePkt, sizeof(wakePkt));
+    }
     sendTech2ModemHeartbeat(millis(), true);
     pinMode(PIN_BTN_LEFT,  INPUT_PULLUP);
     pinMode(PIN_BTN_RIGHT, INPUT_PULLUP);
@@ -4044,6 +5004,9 @@ void tech2ModeSetup(IcmLinkPort* port, IcmRouter* router) {
         return;
     }
 
+    char psosFailDetail[64] = "";
+    const PsosCheckOutcome psosOutcome = checkAndRepairTech2WinPsos(psosFailDetail, sizeof(psosFailDetail));
+
     bool cardOk = false;
     {
         Spi2Guard guard(false);
@@ -4054,25 +5017,17 @@ void tech2ModeSetup(IcmLinkPort* port, IcmRouter* router) {
             SasCardInfo preInfo{};
             if (sasInspectCardNoLock(preInfo, g_cardPath)) {
                 const bool skipSeed = sasGetSkipAutoSeed();
-                SaabOfflineSas::AuthSummary sum{};
-                if (preInfo.status == SasCardStatus::PRE_AUTH || preInfo.seedsPending > 0U) {
-                    const bool ok = SaabOfflineSas::authorizeBinFile(g_cardPath, sum, 0U, SAS_SHARD_DIR);
-                    sasSetSkipAutoSeed(false);
-                    Serial.printf("[T2 SAS] Pre-launch PRE_AUTH -> %s (VIN=%s CODES=%s/%s seeds=%u)\n",
-                                  ok ? "POST_AUTH" : "FAIL",
-                                  sum.firstVin[0] ? sum.firstVin : preInfo.vin,
-                                  sum.firstImmo[0] ? sum.firstImmo : "----",
-                                  sum.firstInfo[0] ? sum.firstInfo : "----",
-                                  static_cast<unsigned>(sum.seedsSolved));
-                } else if ((preInfo.status == SasCardStatus::VIRGIN || preInfo.freeShotsLeft == 0U) && !skipSeed) {
-                    char msg[48] = "";
-                    const bool ok = sasGrantAccessNoLock(nullptr, preInfo, sum, msg, sizeof(msg), g_cardPath);
-                    Serial.printf("[T2 SAS] Pre-launch AUTO-SEED -> %s (%s | VIN=%s CODES=%s/%s)\n",
-                                  ok ? "POST_AUTH" : "SEEDED", msg, preInfo.vin, preInfo.code1, preInfo.code2);
+                if (preInfo.hollowNoSeeds) {
+                    Serial.printf("[T2 SAS] Pre-launch WARN: Vault empty (VIN=%s) - VIRGINIZE & run Obtain Security Access on car\n",
+                                  preInfo.vin);
                 } else {
-                    Serial.printf("[T2 SAS] Pre-launch OK: status=%u VIN=%s shots=%u/16 skip=%d\n",
+                    // INIT_AUTH (0xFF) cards MUST stay untouched so Tech 2 can run "Obtain Security Access" on the car.
+                    Serial.printf("[T2 SAS] Pre-launch OK: status=%u VIN=%s shots=%u/16 seeds=%u/%u skip=%d\n",
                                   static_cast<unsigned>(preInfo.status), preInfo.vin,
-                                  static_cast<unsigned>(preInfo.freeShotsLeft), skipSeed ? 1 : 0);
+                                  static_cast<unsigned>(preInfo.freeShotsLeft),
+                                  static_cast<unsigned>(preInfo.seedsSolved),
+                                  static_cast<unsigned>(preInfo.seedsTotal),
+                                  skipSeed ? 1 : 0);
                 }
             }
         }
@@ -4083,6 +5038,50 @@ void tech2ModeSetup(IcmLinkPort* port, IcmRouter* router) {
     }
     if (cardOk) {
         invalidateCardCache();
+        // Startup toast: card diagnostic authorization state from the UPPER_NVRAM SSA flash sector
+        SasCardInfo bootInfo{};
+        {
+            Spi2Guard guard(false);
+            sasInspectCardNoLock(bootInfo, g_cardPath);
+        }
+        const SasSectorBadge badge = sasSectorBadge(bootInfo);
+        const char* line1 = (badge == SasSectorBadge::ACTIVE) ? "SECURITY ACCESS: ACTIVE" : "SECURITY ACCESS: NONE";
+        char line2[48];
+        if (badge == SasSectorBadge::ACTIVE) {
+            snprintf(line2, sizeof(line2), "VIN %s  SEEDS %u  SHOTS %u/16",
+                     bootInfo.vin,
+                     static_cast<unsigned>(bootInfo.seedsSolved),
+                     static_cast<unsigned>(bootInfo.freeShotsLeft));
+        } else if (bootInfo.hollowNoSeeds) {
+            snprintf(line2, sizeof(line2), "AUTHORIZE VIA TIS");
+        } else {
+            snprintf(line2, sizeof(line2), "CARD %s", sasCardBadgeDetailText(bootInfo));
+        }
+        tech2ShowToast(line1, line2, 4500UL);
+        Serial.printf("[T2 SAS] Card @UPPER_NVRAM: %s | %s\n", g_sasBannerLine1, g_sasBannerLine2);
+    }
+    if (psosOutcome == PsosCheckOutcome::POST_REPAIR_TOAST) {
+        drawPsosStatusCard("TECH2WIN BIN REPAIRED - PSOS RESTORED & REBOOTED",
+                           "KC_PSOSCODE CRC32 VERIFIED  |  SAS UPPER_NVRAM UNTOUCHED",
+                           0x07E0U);
+        tech2ShowToast("TECH2WIN BIN REPAIRED - PSOS RESTORED & REBOOTED",
+                       "0x007CAA2E..0x007E425B & HEADER RESTORED",
+                       6500UL);
+        for (int w = 0; w < 5; w++) {
+            sendTech2ModemHeartbeat(millis(), true);
+            delay(400);
+        }
+        g_sasBannerUntilMs = (millis() + 6500UL) | 1UL;
+    } else if (psosOutcome == PsosCheckOutcome::REPAIR_FAILED) {
+        const char* sub = psosFailDetail[0] ? psosFailDetail : "VERIFY SD WRITE LOCK / FAT32 CARD";
+        drawPsosStatusCard("TECH2 BIN REPAIR FAILED - CHECK SD", sub, 0xF800U);
+        tech2ShowToast("TECH2 BIN REPAIR FAILED - CHECK SD", sub, 8000UL);
+        g_sasBannerColor = 0xF800U;
+        for (int w = 0; w < 6; w++) {
+            sendTech2ModemHeartbeat(millis(), true);
+            delay(400);
+        }
+        g_sasBannerUntilMs = (millis() + 8000UL) | 1UL;
     }
     if (!cardOk) {
         g_bootFailed = true;
@@ -4161,145 +5160,6 @@ void tech2ModeSetup(IcmLinkPort* port, IcmRouter* router) {
 
     renderFrame();
     ui_dirty = false;
-}
-
-static void runMidSessionSasAuth() {
-    cpu_running = false;
-    if (g_inCpuExecute && m68k_cycles_remaining() > 0) {
-        m68k_end_timeslice();
-    }
-    for (int w = 0; w < 50 && !g_cpuPausedAck; w++) {
-        delay(2);
-    }
-
-    flushDirtyCardCache();
-    {
-        Spi2Guard guard(false);
-        if (g_cardFile) {
-            g_cardFile.flush();
-            g_cardFile.close();
-        }
-    }
-
-    SaabOfflineSas::AuthSummary sum{};
-    SasCardInfo info{};
-    bool authOk = false;
-    {
-        Spi2Guard guard(false);
-        authOk = SaabOfflineSas::authorizeBinFile(g_cardPath, sum, 0U, SAS_SHARD_DIR);
-        sasInspectCardNoLock(info, g_cardPath);
-    }
-    sasSetSkipAutoSeed(false);
-
-    const char* dispVin  = sum.firstVin[0]  ? sum.firstVin  : info.vin;
-    const char* dispImmo = sum.firstImmo[0] ? sum.firstImmo : info.code1;
-    const char* dispInfo = sum.firstInfo[0] ? sum.firstInfo : info.code2;
-    snprintf(g_sasBannerLine1, sizeof(g_sasBannerLine1), "SAS %s: %s",
-             authOk ? "POST_AUTH" : "NO SEED/SHARD", dispVin);
-    snprintf(g_sasBannerLine2, sizeof(g_sasBannerLine2), "CODES %s/%s  SEEDS:%u",
-             dispImmo, dispInfo, static_cast<unsigned>(sum.seedsSolved));
-    g_sasBannerUntilMs = millis() + 4000UL;
-
-    Serial.printf("[T2 SAS] Mid-session SAS AUTH -> %s | VIN=%s CODES=%s/%s seedsSolved=%u\n",
-                  authOk ? "OK" : "NO_CHANGE", dispVin, dispImmo, dispInfo,
-                  static_cast<unsigned>(sum.seedsSolved));
-
-    renderFrame(false);
-
-    {
-        Spi2Guard guard(false);
-        g_cardFile = SD.open(g_cardPath, "r+");
-        if (g_cardFile) {
-            g_cardLen = static_cast<uint32_t>(g_cardFile.size());
-        }
-    }
-    invalidateCardCache();
-
-    // Cleanly reset all emulated Tech 2 + CANdi RAM/peripherals & pulse 68k reset
-    const unsigned int ctxSz = m68k_context_size();
-    if (t2_ram)    memset(t2_ram, 0, RAM_SIZE);
-    if (t2_eram)   memset(t2_eram, 0, ERAM_SIZE);
-    if (t2_cs6)    memset(t2_cs6, 0, CS6_BUF_SIZE);
-    if (t2_iram)   memset(t2_iram, 0, KEY_SIZE);
-    if (candi_ram) memset(candi_ram, 0, CANDI_RAM_SIZE);
-    {
-        uint8_t* vramKeep = sed.vram;
-        sed = decltype(sed){};
-        sed.vram = vramKeep;
-        if (sed.vram) memset(sed.vram, 0, VRAM_SIZE);
-    }
-    pcmcia_bank           = 0U;
-    cfi_status            = false;
-    cfi_erase_armed       = false;
-    eprom_cfi_status      = false;
-    eprom_cfi_erase_armed = false;
-    eprom_cfi_prog_armed  = false;
-    eprom_pending_valid   = false;
-    qspi_pending          = false;
-    pit_pending           = false;
-    taskENTER_CRITICAL(&g_keyMux);
-    kq_head = kq_tail = 0;
-    key_active        = false;
-    key_reg_val       = 0x00U;
-    key_hold_count    = 0U;
-    key_irq           = false;
-    taskEXIT_CRITICAL(&g_keyMux);
-    if (g_io) {
-        g_io->t2Uart       = Uart16550{};
-        g_io->tpuCountdown = TpuCountdown{};
-        taskENTER_CRITICAL(&g_canMux);
-        g_io->candiTxQ.head  = g_io->candiTxQ.tail  = g_io->candiTxQ.count  = 0U;
-        g_io->candiAckQ.head = g_io->candiAckQ.tail = g_io->candiAckQ.count = 0U;
-        for (int c = 0; c < 3; c++) {
-            g_io->candiRxQ[c].head = g_io->candiRxQ[c].tail = g_io->candiRxQ[c].count = 0U;
-        }
-        taskEXIT_CRITICAL(&g_canMux);
-    }
-    g_bootSplashReached = false;
-    g_candiActive       = false;
-    total_cycles        = 0ULL;
-    initTech2Hardware();
-
-    if (g_candiLoaded && g_io) {
-        for (int c = 0; c < 3; c++) g_io->candiCan[c].reset();
-        g_io->candiPeriph.reset();
-        g_activeCpu = 1U;
-        memset(g_ctxCandi, 0, ctxSz);
-        m68k_set_context(g_ctxCandi);
-        m68k_init();
-        m68k_set_int_ack_callback(t2_int_ack_callback);
-        m68k_set_cpu_type(M68K_CPU_TYPE_68EC020);
-        m68k_pulse_reset();
-        m68k_set_reg(M68K_REG_SP, 0x0013FFFCUL);
-        m68k_set_reg(M68K_REG_PC, CANDI_ENTRY_PC);
-        m68k_set_reg(M68K_REG_SR, 0x2700U);
-        m68k_set_reg(M68K_REG_VBR, 0x00000000UL);
-        uint64_t initCyc = 0ULL;
-        for (int i = 0; i < 200; i++) {
-            g_io->candiPeriph.advance(initCyc);
-            m68k_set_irq(candi_compute_irq());
-            initCyc += static_cast<uint64_t>(max(1, m68k_execute(4000)));
-        }
-        g_io->candiPeriph.advance(initCyc);
-        g_candiInitCycles = initCyc;
-        m68k_get_context(g_ctxCandi);
-    }
-
-    g_activeCpu = 0U;
-    memset(g_ctxTech2, 0, ctxSz);
-    m68k_set_context(g_ctxTech2);
-    m68k_init();
-    m68k_set_int_ack_callback(t2_int_ack_callback);
-    m68k_set_cpu_type(M68K_CPU_TYPE_68EC020);
-    m68k_pulse_reset();
-    dbg_sp = m68k_get_reg(nullptr, M68K_REG_SP);
-    dbg_pc = m68k_get_reg(nullptr, M68K_REG_PC);
-    dbg_sr = m68k_get_reg(nullptr, M68K_REG_SR) & 0xFFFFU;
-    m68k_get_context(g_ctxTech2);
-
-    g_cpuResetCounters = true;
-    cpu_running        = true;
-    ui_dirty           = true;
 }
 
 void tech2ModeLoop() {
@@ -4400,7 +5260,9 @@ void tech2ModeLoop() {
             f.ts_ms       = req.ticket;
             f.dlc         = req.dlc;
             memcpy(f.data, req.data, 8);
-            const bool isLocalIcm2 = (req.controller == 2U && req.canId == 0x247U);
+            // Local S3 loopback ONLY while the S3 Icm2Emulator owns the ICM2 role (Active). In OFF /
+            // Passive the request goes to the physical I-Bus so a fitted factory ICM2 answers.
+            const bool isLocalIcm2 = (req.controller == 2U && req.canId == 0x247U && icm2S3ResponderActive());
             const bool isFunc101   = (req.controller == 2U && req.canId == 0x101U);
             if (isLocalIcm2) {
                 // Immediate local TX ACK + local S3 loopback to Icm2Emulator (no duplicate 0x247 on physical bus)
@@ -4421,9 +5283,34 @@ void tech2ModeLoop() {
                     taskEXIT_CRITICAL(&g_canMux);
                 }
             }
-            f.frame_flags = ICM_CAN_FLAG_SLCAN_INJ | ((isFunc101 && !c2_link_ok) ? 0U : ICM_CAN_FLAG_TX_ACK_REQ);
-            if (req.controller == 2U && req.hvWake && req.canId == 0x100U && req.dlc == 0U) {
-                f.frame_flags |= ICM_CAN_FLAG_HV_WAKE;
+            // Strict bus-tagged COBS routing (zero CAN-ID guessing: controller 2 -> I-Bus, controller 0 -> P-Bus)
+            if (req.controller == 2U) {
+                const bool ibusIdle = (g_t2LastIbusExtRxMs == 0U) ||
+                                      (icm_elapsed_ms(now, g_t2LastIbusExtRxMs) > 500UL);
+                const bool newIbusChannel = (req.canId >= 0x240U && req.canId <= 0x25FU && req.canId != g_t2LastIbusDiagId);
+                if (req.canId >= 0x240U && req.canId <= 0x25FU) {
+                    g_t2LastIbusDiagId = req.canId;
+                }
+                if (req.hvWake) {
+                    // Explicit CANdi 12V HVWU request (e.g. 0x100, 0x141 CIM, 0x162 MIU)
+                    f.frame_flags = static_cast<uint8_t>(ICM_CAN_FLAG_SLCAN_INJ | ICM_CAN_FLAG_HV_WAKE |
+                                                         ICM_CAN_FLAG_HV_SKIP_IF_AWAKE | ICM_CAN_FLAG_TX_ACK_REQ);
+                } else if (ibusIdle && newIbusChannel && c2_link_ok) {
+                    // On-demand TH8056 12V HVWU whenever ESP32_Tech2 opens an I-Bus channel while I-Bus is asleep
+                    IcmCanFramePayload wakeF{};
+                    wakeF.bus_id      = ICM_BUS_IBUS;
+                    wakeF.frame_flags = static_cast<uint8_t>(ICM_CAN_FLAG_SLCAN_INJ | ICM_CAN_FLAG_HV_WAKE |
+                                                             ICM_CAN_FLAG_HV_SKIP_IF_AWAKE);
+                    wakeF.can_id      = (req.canId == 0x241U) ? 0x141U
+                                      : ((req.canId == 0x246U) ? 0x162U : 0x100U);
+                    wakeF.ts_ms       = now;
+                    wakeF.dlc         = 8U;
+                    g_t2Router->send(ICM_NODE_C6_IBUS_RTC, ICM_MSG_CAN_FRAME, ICM_FLAG_HIGH_PRIO, &wakeF, sizeof(wakeF));
+                }
+            }
+            if ((f.frame_flags & ICM_CAN_FLAG_HV_WAKE) == 0U) {
+                f.frame_flags = static_cast<uint8_t>(ICM_CAN_FLAG_SLCAN_INJ) |
+                                ((isFunc101 && !c2_link_ok) ? 0U : static_cast<uint8_t>(ICM_CAN_FLAG_TX_ACK_REQ));
             }
             f.bus_id = (req.controller == 2U) ? ICM_BUS_IBUS : ICM_BUS_PBUS;
             const uint8_t dst = (req.controller == 2U) ? ICM_NODE_C6_IBUS_RTC : ICM_NODE_C6_PBUS_HPD;
@@ -4431,7 +5318,9 @@ void tech2ModeLoop() {
             can_tx_cnt = can_tx_cnt + 1U;
         }
 
-        icm2CoexistTick(true, false);
+        // Key-OFF sleep compliance: never hold the VNMF/0x627 awake just because the Tech 2 UI runs;
+        // only real 0x247/0x101 diagnostic traffic refreshes the emulator's 8 s bus-activity timer.
+        icm2CoexistTick(false, false);
 
         if (c2_link_ok && g_c2LastRxMs != 0U && icm_elapsed_ms(now, g_c2LastRxMs) > 2500UL) {
             c2_link_ok = false;
@@ -4449,7 +5338,7 @@ void tech2ModeLoop() {
         serviceTech2SidOverride(now);
     }
 
-    // 2. Persist SSA security access / SPS NVRAM writes directly to .bin @ 0x00FE0000 ("r+")
+    // 2. Persist SSA security access / SPS NVRAM writes directly to .bin @ UPPER_NVRAM ("r+")
     if (!g_bootFailed && g_io && g_io->ssa.dirty &&
         !g_io->ssa.hasProg && !g_io->ssa.hasPending && ssa_nvram &&
         (now - g_io->ssa.lastWriteMs) >= 350UL) {
@@ -4577,68 +5466,210 @@ void tech2ModeLoop() {
         s_prevBtnLeft  = btnLeft;
         s_prevBtnRight = btnRight;
     } else if (g_settingsModalOpen) {
-        if (g_settingsWaitRel) {
-            if (!anyFinger && !btnLeft && !btnRight) {
-                g_settingsWaitRel    = false;
-                g_settingsSliderDrag = false;
-                s_lastRelMs          = now;
-            }
-        } else if (touched && localY >= 0 && localY < T2_VIEW_H) {
-            if (g_settingsSliderDrag || (rawX >= 130 && rawX <= 350 && localY >= 68 && localY <= 110)) {
-                g_settingsSliderDrag = true;
-                const int pct = 10 + ((constrain(static_cast<int>(rawX), 138, 342) - 138) * 85) / 204;
-                const uint8_t newAlpha = static_cast<uint8_t>(constrain(pct, 10, 95));
+        if (cpu_running) {
+            pauseTech2CpuForModal();
+        }
+        if (g_sasVirginArmUntilMs != 0U && static_cast<int32_t>(now - g_sasVirginArmUntilMs) >= 0) {
+            g_sasVirginArmUntilMs = 0U;
+            g_sasStatusMsg[0]     = '\0';
+            ui_dirty              = true;
+        }
+
+        auto applyDraggedSlider = [&](uint8_t which, int16_t touchX) {
+            const int trackPos = constrain(static_cast<int>(touchX), 125, 355) - 125;
+            if (which == 1U && g_viewMode == T2_VMODE_NORMAL) {
+                const int span = static_cast<int>(T2_BTN_SCALE_MAX_PCT) - static_cast<int>(T2_BTN_SCALE_MIN_PCT);
+                const uint8_t newSz = static_cast<uint8_t>(constrain(
+                    static_cast<int>(T2_BTN_SCALE_MIN_PCT) + (trackPos * span + 115) / 230,
+                    static_cast<int>(T2_BTN_SCALE_MIN_PCT),
+                    static_cast<int>(T2_BTN_SCALE_MAX_PCT)));
+                if (newSz != g_overlayBtnScalePct) {
+                    g_overlayBtnScalePct = newSz;
+                    g_settingsNvsDirty   = true;
+                    ui_dirty             = true;
+                }
+            } else if (which == 2U) {
+                const uint8_t newAlpha = static_cast<uint8_t>(constrain(10 + (trackPos * 85 + 115) / 230, 10, 95));
                 if (newAlpha != g_overlayAlphaPct) {
                     g_overlayAlphaPct  = newAlpha;
                     g_settingsNvsDirty = true;
                     ui_dirty           = true;
                 }
-            } else if ((now - s_lastRelMs) >= 130UL) {
-                if (rawX >= 80 && rawX <= 130 && localY >= 68 && localY <= 110) {
-                    g_overlayAlphaPct = static_cast<uint8_t>(max(10, static_cast<int>(g_overlayAlphaPct) - 10));
-                    saveTech2OverlayPrefsNvs();
-                    g_settingsWaitRel = true;
-                    ui_dirty          = true;
-                } else if (rawX >= 350 && rawX <= 402 && localY >= 68 && localY <= 110) {
-                    g_overlayAlphaPct = static_cast<uint8_t>(min(95, static_cast<int>(g_overlayAlphaPct) + 10));
-                    saveTech2OverlayPrefsNvs();
-                    g_settingsWaitRel = true;
-                    ui_dirty          = true;
-                } else if (localY >= 132 && localY <= 180) {
-                    for (int i = 0; i < 3; i++) {
-                        const int bx = 80 + i * 108;
-                        if (rawX >= bx && rawX <= (bx + 104)) {
-                            g_viewMode        = static_cast<Tech2ViewMode>(i);
-                            held_btn_idx      = -1;
-                            flash_btn_idx     = -1;
-                            saveTech2OverlayPrefsNvs();
-                            g_settingsWaitRel = true;
-                            ui_dirty          = true;
-                            break;
+            } else if (which == 3U) {
+                const int span = static_cast<int>(T2_BRT_MAX_PCT) - static_cast<int>(T2_BRT_MIN_PCT);
+                const uint8_t newBrt = static_cast<uint8_t>(constrain(
+                    static_cast<int>(T2_BRT_MIN_PCT) + (trackPos * span + 115) / 230,
+                    static_cast<int>(T2_BRT_MIN_PCT),
+                    static_cast<int>(T2_BRT_MAX_PCT)));
+                if (newBrt != g_overlayBrtPct) {
+                    g_overlayBrtPct    = newBrt;
+                    g_settingsNvsDirty = true;
+                    applyTech2BrightnessLive(g_overlayBrtPct);
+                    ui_dirty           = true;
+                }
+            }
+        };
+
+        if (g_settingsWaitRel) {
+            if (!anyFinger && !btnLeft && !btnRight) {
+                g_settingsWaitRel    = false;
+                g_settingsSliderDrag = 0U;
+                s_lastRelMs          = now;
+            }
+        } else if (touched && localY >= 0 && localY < T2_VIEW_H) {
+            if (g_sasSubMenuOpen) {
+                if ((now - s_lastRelMs) >= 130UL) {
+                    if (rawX >= 68 && rawX <= 156 && localY >= 10 && localY <= 40) {
+                        // < BACK to OVERLAY SETTINGS
+                        g_sasSubMenuOpen      = false;
+                        g_sasVirginArmUntilMs = 0U;
+                        g_settingsWaitRel     = true;
+                        ui_dirty              = true;
+                    } else if (rawX >= 70 && rawX <= 236 && localY >= 160 && localY <= 198) {
+                        // [ APPLY SAS ] live hot-patch
+                        tech2ExecuteLiveSasHotPatch(false);
+                        g_settingsWaitRel = true;
+                    } else if (rawX >= 244 && rawX <= 410 && localY >= 160 && localY <= 198) {
+                        // 2-tap confirmed [ VIRGINIZE ]
+                        const bool armed = (g_sasVirginArmUntilMs != 0U) &&
+                                           (static_cast<int32_t>(g_sasVirginArmUntilMs - now) > 0);
+                        if (!armed) {
+                            g_sasVirginArmUntilMs = (now + 3500UL) | 1UL;
+                            snprintf(g_sasStatusMsg, sizeof(g_sasStatusMsg),
+                                     "TAP CONFIRM WITHIN 3S TO CLEAR SEC_VAULT.BIN");
+                            ui_dirty = true;
+                        } else {
+                            tech2ExecuteLiveSasHotPatch(true);
                         }
+                        g_settingsWaitRel = true;
+                    } else if (rawX >= 70 && rawX <= 410 && localY >= 200 && localY <= 231) {
+                        // [ DONE (RESUME TECH 2) ] -> commit dirty NVS once & unpause 68k CPU
+                        closeTech2SettingsModalAndResume();
+                        g_quitModalWaitRel = true;
+                        s_quitMissPolls    = 0U;
                     }
-                } else if (rawX >= 170 && rawX <= 310 && localY >= 182 && localY <= 228) {
-                    if (g_settingsNvsDirty) saveTech2OverlayPrefsNvs();
-                    g_settingsModalOpen  = false;
-                    g_settingsWaitRel    = false;
-                    g_settingsSliderDrag = false;
-                    g_quitModalWaitRel   = true;
-                    s_quitMissPolls      = 0U;
-                    ui_dirty             = true;
+                }
+            } else if (g_settingsSliderDrag != 0U) {
+                applyDraggedSlider(g_settingsSliderDrag, rawX);
+            } else if (rawX >= 118 && rawX <= 362 && localY >= 67 && localY <= 98 &&
+                       g_viewMode == T2_VMODE_NORMAL) {
+                g_settingsSliderDrag = 1U;
+                applyDraggedSlider(1U, rawX);
+            } else if (rawX >= 118 && rawX <= 362 && localY >= 110 && localY <= 141) {
+                g_settingsSliderDrag = 2U;
+                applyDraggedSlider(2U, rawX);
+            } else if (rawX >= 118 && rawX <= 362 && localY >= 153 && localY <= 184) {
+                g_settingsSliderDrag = 3U;
+                applyDraggedSlider(3U, rawX);
+            } else if ((now - s_lastRelMs) >= 130UL) {
+                if (localY >= 28 && localY <= 56) {
+                    // Layout Mode: strictly NORMAL vs TINY TECH2 (dirty in RAM only; NVS committed once on close)
+                    if (rawX >= 74 && rawX <= 236 && g_viewMode != T2_VMODE_NORMAL) {
+                        g_viewMode         = T2_VMODE_NORMAL;
+                        held_btn_idx       = -1;
+                        flash_btn_idx      = -1;
+                        g_settingsNvsDirty = true;
+                        g_settingsWaitRel  = true;
+                        ui_dirty           = true;
+                    } else if (rawX >= 244 && rawX <= 406 && g_viewMode != T2_VMODE_TINY_TECH2) {
+                        g_viewMode         = T2_VMODE_TINY_TECH2;
+                        held_btn_idx       = -1;
+                        flash_btn_idx      = -1;
+                        g_settingsNvsDirty = true;
+                        g_settingsWaitRel  = true;
+                        ui_dirty           = true;
+                    }
+                } else if (localY >= 67 && localY <= 98 && g_viewMode == T2_VMODE_NORMAL) {
+                    // BUTTON SIZE [-] / [+]
+                    if (rawX >= 72 && rawX <= 116) {
+                        const uint8_t nextSz = static_cast<uint8_t>(max<int>(T2_BTN_SCALE_MIN_PCT, static_cast<int>(g_overlayBtnScalePct) - 5));
+                        if (nextSz != g_overlayBtnScalePct) {
+                            g_overlayBtnScalePct = nextSz;
+                            g_settingsNvsDirty   = true;
+                        }
+                        g_settingsWaitRel = true;
+                        ui_dirty          = true;
+                    } else if (rawX >= 364 && rawX <= 408) {
+                        const uint8_t nextSz = static_cast<uint8_t>(min<int>(T2_BTN_SCALE_MAX_PCT, static_cast<int>(g_overlayBtnScalePct) + 5));
+                        if (nextSz != g_overlayBtnScalePct) {
+                            g_overlayBtnScalePct = nextSz;
+                            g_settingsNvsDirty   = true;
+                        }
+                        g_settingsWaitRel = true;
+                        ui_dirty          = true;
+                    }
+                } else if (localY >= 110 && localY <= 141) {
+                    // TRANSPARENCY / OPACITY [-] / [+]
+                    if (rawX >= 72 && rawX <= 116) {
+                        const uint8_t nextA = static_cast<uint8_t>(max(10, static_cast<int>(g_overlayAlphaPct) - 5));
+                        if (nextA != g_overlayAlphaPct) {
+                            g_overlayAlphaPct  = nextA;
+                            g_settingsNvsDirty = true;
+                        }
+                        g_settingsWaitRel = true;
+                        ui_dirty          = true;
+                    } else if (rawX >= 364 && rawX <= 408) {
+                        const uint8_t nextA = static_cast<uint8_t>(min(95, static_cast<int>(g_overlayAlphaPct) + 5));
+                        if (nextA != g_overlayAlphaPct) {
+                            g_overlayAlphaPct  = nextA;
+                            g_settingsNvsDirty = true;
+                        }
+                        g_settingsWaitRel = true;
+                        ui_dirty          = true;
+                    }
+                } else if (localY >= 153 && localY <= 184) {
+                    // BRIGHTNESS [-] / [+]
+                    if (rawX >= 72 && rawX <= 116) {
+                        const uint8_t nextB = static_cast<uint8_t>(max<int>(T2_BRT_MIN_PCT, static_cast<int>(g_overlayBrtPct) - 5));
+                        if (nextB != g_overlayBrtPct) {
+                            g_overlayBrtPct    = nextB;
+                            g_settingsNvsDirty = true;
+                            applyTech2BrightnessLive(g_overlayBrtPct);
+                        }
+                        g_settingsWaitRel = true;
+                        ui_dirty          = true;
+                    } else if (rawX >= 364 && rawX <= 408) {
+                        const uint8_t nextB = static_cast<uint8_t>(min<int>(T2_BRT_MAX_PCT, static_cast<int>(g_overlayBrtPct) + 5));
+                        if (nextB != g_overlayBrtPct) {
+                            g_overlayBrtPct    = nextB;
+                            g_settingsNvsDirty = true;
+                            applyTech2BrightnessLive(g_overlayBrtPct);
+                        }
+                        g_settingsWaitRel = true;
+                        ui_dirty          = true;
+                    }
+                } else if (localY >= 189 && localY <= 229) {
+                    if (rawX >= 74 && rawX <= 236) {
+                        // Open in-overlay SAS AUTH sub-menu
+                        g_sasSubMenuOpen      = true;
+                        g_sasVirginArmUntilMs = 0U;
+                        tech2RefreshSasPanelInfo(true);
+                        g_settingsWaitRel     = true;
+                        ui_dirty              = true;
+                    } else if (rawX >= 244 && rawX <= 406) {
+                        // [ DONE ] -> commit dirty overlay settings to NVS ONCE & resume 68k CPU
+                        closeTech2SettingsModalAndResume();
+                        g_quitModalWaitRel = true;
+                        s_quitMissPolls    = 0U;
+                    }
                 }
             }
         } else {
-            if (g_settingsSliderDrag) {
-                g_settingsSliderDrag = false;
-                if (g_settingsNvsDirty) saveTech2OverlayPrefsNvs();
-                s_lastRelMs = now;
+            if (g_settingsSliderDrag != 0U) {
+                // Do NOT write NVS on slider release; defer until OVERLAY SETTINGS closes
+                g_settingsSliderDrag = 0U;
+                s_lastRelMs          = now;
             }
             if ((btnLeft && !s_prevBtnLeft) || (btnRight && !s_prevBtnRight)) {
-                if (g_settingsNvsDirty) saveTech2OverlayPrefsNvs();
-                g_settingsModalOpen = false;
-                g_quitModalWaitRel  = true;
-                s_quitMissPolls     = 0U;
-                ui_dirty            = true;
+                if (g_sasSubMenuOpen && btnLeft && !s_prevBtnLeft) {
+                    g_sasSubMenuOpen      = false;
+                    g_sasVirginArmUntilMs = 0U;
+                    ui_dirty              = true;
+                } else {
+                    closeTech2SettingsModalAndResume();
+                    g_quitModalWaitRel = true;
+                    s_quitMissPolls    = 0U;
+                }
             }
         }
         s_prevBtnLeft  = btnLeft;
@@ -4723,15 +5754,9 @@ void tech2ModeLoop() {
                         held_btn_idx       = -1;
                         flash_btn_idx      = -1;
                     } else if (b.t2Code == KEY_V_SETTINGS) {
-                        g_settingsModalOpen  = true;
-                        g_settingsWaitRel    = true;
-                        g_settingsSliderDrag = false;
-                        held_btn_idx         = -1;
-                        flash_btn_idx        = -1;
+                        openTech2SettingsModal(false);
                     } else if (b.t2Code == KEY_V_SAS_AUTH) {
-                        held_btn_idx       = -1;
-                        flash_btn_idx      = -1;
-                        runMidSessionSasAuth();
+                        openTech2SettingsModal(true);
                     } else {
                         const uint8_t code = resolveTech2Key(b.t2Code);
                         const bool locked  = !b.repeatable && (code == s_lastSentCode) &&
@@ -4813,7 +5838,9 @@ void tech2ModeLoop() {
             c2_link_ok == g_prevLinkC2Ok && c1_link_ok == g_prevLinkC1Ok &&
             static_cast<uint8_t>(overlay_mode) == g_prevOverlay &&
             g_prevQuitOpen == g_quitModalOpen && g_prevSettingsOpen == g_settingsModalOpen &&
-            g_prevAlphaPct == g_overlayAlphaPct && g_prevViewMode == static_cast<uint8_t>(g_viewMode)) {
+            g_prevSasOpen == g_sasSubMenuOpen && g_prevAlphaPct == g_overlayAlphaPct &&
+            g_prevBtnScale == g_overlayBtnScalePct && g_prevBrtPct == g_overlayBrtPct &&
+            g_prevViewMode == static_cast<uint8_t>(g_viewMode)) {
             renderSed1335ToMono();
             if (memcmp(g_t2Mono, g_prevMono, 240U * 40U) == 0) {
                 s_lastFrameMs = now;

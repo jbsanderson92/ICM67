@@ -7,11 +7,16 @@
 #include <SPI.h>
 #include <esp_heap_caps.h>
 #include <new>
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "freertos/idf_additions.h"
 
 #include "../user_config.h"
 #include "../shared_state.h"
 #include "../display_hw.h"
 #include "../boot_handoff.h"
+#include "../ui_theme.h"
+#include "../icm2_ui.h"
 #include "game_audio.h"
 #include "game_overlay.h"
 
@@ -51,9 +56,11 @@ int16_t  s_tapY      = 0;
 int16_t  s_tapLastX  = 0;
 int16_t  s_tapLastY  = 0;
 uint32_t s_tapDownMs = 0;
+TaskHandle_t  s_hostTask   = nullptr;   // internal-stack task that owns exitToIcm67()
+volatile bool s_exitToHost = false;
 } // namespace
 
-bool initHardware(bool wantSd, const char* mountPoint) {
+bool initHardware(bool wantSd, const char* mountPoint, uint8_t maxFiles) {
     if (!s_hwReady) {
         setCpuFrequencyMhz(240);   // full-speed standalone: no ICM67 CAN/UART/SID/logger overhead
         initSharedState();
@@ -63,7 +70,9 @@ bool initHardware(bool wantSd, const char* mountPoint) {
         digitalWrite(PIN_SD_CS, HIGH);
         SPI.begin(PIN_SPI_SCK, PIN_SPI_MISO, PIN_SPI_MOSI, PIN_SD_CS);
         g_displayHw.init();
-        g_displayHw.setBacklight(200);
+        g_displayHw.configureRevealVisual(icmHandoffTransitionStyle(),
+                                          icmHandoffTargetPwm(200U),
+                                          icmHandoffAccentRgb());
         {
             Spi2Guard guard(false);
             tft().fillScreen(TFT_BLACK);
@@ -72,9 +81,9 @@ bool initHardware(bool wantSd, const char* mountPoint) {
     }
     if (wantSd && !s_sdReady) {
         Spi2Guard guard(true);
-        s_sdReady = SD.begin(PIN_SD_CS, SPI, ICM_SD_SPI_HZ, mountPoint);
+        s_sdReady = SD.begin(PIN_SD_CS, SPI, ICM_SD_SPI_HZ, mountPoint, maxFiles);
         if (!s_sdReady) {
-            s_sdReady = SD.begin(PIN_SD_CS, SPI, ICM_SD_FALLBACK_HZ, mountPoint);
+            s_sdReady = SD.begin(PIN_SD_CS, SPI, ICM_SD_FALLBACK_HZ, mountPoint, maxFiles);
         }
     }
     return s_hwReady;
@@ -133,41 +142,88 @@ void waitRelease(uint32_t timeoutMs) {
     s_tapDown = false;
 }
 
+void loadBootTheme(UiThemePalette& out) {
+    UiThemeConfig cfg = makeStockSaabTheme();
+    loadThemeNvs(cfg);
+    computeThemePalette(cfg, out);
+}
+
+void drawBootCaretV(lgfx::LovyanGFX& g, int cx, int cy, int dir, int halfW, uint32_t col) {
+    const int spanY = (halfW * 7) / 10 + 2;
+    const int s     = (dir < 0) ? -1 : 1;
+    const int tipY  = cy + s * (spanY / 2 + 1);
+    const int tailY = tipY - s * spanY;
+    g.drawWedgeLine(cx, tipY, cx - halfW, tailY, 2.0f, 1.1f, col);
+    g.drawWedgeLine(cx, tipY, cx + halfW, tailY, 2.0f, 1.1f, col);
+    const int inHalfW = (halfW * 52) / 100;
+    const int inTipY  = tipY - s * ((spanY * 58) / 100 + 2);
+    const int inTailY = inTipY - s * ((spanY * 65) / 100);
+    g.drawWedgeLine(cx, inTipY, cx - inHalfW, inTailY, 1.15f, 0.7f, col);
+    g.drawWedgeLine(cx, inTipY, cx + inHalfW, inTailY, 1.15f, 0.7f, col);
+}
+
+void drawBootCaretH(lgfx::LovyanGFX& g, int cx, int cy, int dir, int halfH, uint32_t col) {
+    const int s     = (dir < 0) ? -1 : 1;
+    const int spanX = (halfH * 7) / 10 + 2;
+    const int tipX  = cx + s * (spanX / 2);
+    const int tailX = tipX - s * spanX;
+    g.drawWedgeLine(tipX, cy, tailX, cy - halfH, 1.9f, 1.1f, col);
+    g.drawWedgeLine(tipX, cy, tailX, cy + halfH, 1.9f, 1.1f, col);
+}
+
 void drawButton(lgfx::LovyanGFX& g, int16_t x, int16_t y, int16_t w, int16_t h,
                 const char* label, uint32_t bg, uint32_t fg, bool pressed) {
-    g.fillRoundRect(x, y, w, h, 8, pressed ? fg : bg);
-    g.drawRoundRect(x, y, w, h, 8, pressed ? bg : 0x6A7782UL);
+    const uint32_t fill = pressed ? fg : bg;
+    const uint32_t txt  = pressed ? bg : fg;
+    g.fillRoundRect(x, y, w, h, 6, fill);
+    if (!pressed && w > 12 && h > 10) {
+        g.drawFastHLine(x + 4, y + 1, w - 8, uiBlendRgb(fill, 0xFFFFFFUL, 20U));
+    }
+    g.drawRoundRect(x, y, w, h, 6, pressed ? bg : uiBlendRgb(fill, fg, 110U));
     g.setTextDatum(MC_DATUM);
-    g.setTextColor(pressed ? bg : fg);
-    g.setFont(&fonts::FreeSansBold9pt7b);
+    g.setTextColor(txt);
+    g.setFont(icm2UiFont24());
     g.drawString(label, x + w / 2, y + h / 2);
 }
 
 void drawHeader(lgfx::LovyanGFX& g, const char* title, uint32_t bg) {
-    g.fillRect(0, 0, kW, TOP_CROP_PIXELS + 30, bg);
+    UiThemePalette p{};
+    loadBootTheme(p);
+    const uint32_t hdrBg = (bg == kColRed) ? 0x260A0CUL : uiBlendRgb(0x0B0F13UL, p.panel, 132U);
+    const uint32_t rule  = (bg == kColRed) ? 0xE04448UL : p.primary;
+    g.fillRect(0, 0, kW, TOP_CROP_PIXELS + 32, hdrBg);
+    g.drawFastHLine(0, TOP_CROP_PIXELS + 31, kW, rule);
     g.setTextDatum(ML_DATUM);
-    g.setTextColor(TFT_WHITE);
-    g.setFont(&fonts::FreeSansBold12pt7b);
-    g.drawString(title, 10, TOP_CROP_PIXELS + 15);
+    g.setTextColor((bg == kColRed) ? 0xFF7070UL : p.primary);
+    g.setFont(icm2UiFont24());
+    g.drawString(title, 12, TOP_CROP_PIXELS + 16);
 }
 
 void fatalMessage(const char* title, const char* line1, const char* line2) {
+    UiThemePalette p{};
+    loadBootTheme(p);
     for (;;) {
         {
             Spi2Guard guard(false);
             auto& g = tft();
-            g.fillScreen(kColBg);
+            const uint32_t cardBg = uiBlendRgb(0x10151BUL, p.panel, 108U);
+            g.fillScreen(p.bg);
             drawHeader(g, title, kColRed);
+            g.fillRoundRect(28, 76, kW - 56, 114, 7, cardBg);
+            g.drawRoundRect(28, 76, kW - 56, 114, 7, p.line);
             g.setTextDatum(MC_DATUM);
-            g.setTextColor(kColText);
-            g.setFont(&fonts::FreeSans12pt7b);
-            if (line1) g.drawString(line1, kW / 2, 130);
+            g.setTextColor(p.bright);
+            g.setFont(icm2UiFont24());
+            if (line1) g.drawString(line1, kW / 2, 116);
             if (line2) {
-                g.setFont(&fonts::FreeSans9pt7b);
-                g.setTextColor(kColDim);
-                g.drawString(line2, kW / 2, 170);
+                g.setFont(&fonts::Font2);
+                g.setTextColor(uiSubtleTextCol(p));
+                g.drawString(line2, kW / 2, 154);
             }
-            drawButton(g, 120, 205, 240, 56, "EXIT TO ICM67", kColAccent, TFT_WHITE);
+            drawButton(g, 120, 205, 240, 52, "Exit to ICM2", p.primary, p.onPrimary);
+        }
+        if (g_displayHw.isRevealPending()) {
+            g_displayHw.revealAfterFirstFrame(icmHandoffTargetPwm(200U), 220U, true);
         }
         waitRelease();
         int16_t x = 0;
@@ -188,30 +244,67 @@ int pickFromList(const char* title, const char* const* items, int count, const c
     const int visRows     = (kBot - kTop) / kRowH;
     int first             = 0;
     bool redraw           = true;
+    UiThemePalette p{};
+    loadBootTheme(p);
     waitRelease();
     for (;;) {
         if (redraw) {
             redraw = false;
             Spi2Guard guard(false);
             auto& g = tft();
-            g.fillScreen(kColBg);
+            g.fillScreen(p.bg);
             drawHeader(g, title);
-            g.setFont(&fonts::FreeSans12pt7b);
+
+            // OEM Saab ICM2 flat matte rows + 1px hairline dividers + right rectangular scrollbar
+            g.setFont(icm2UiFont24());
+            const int rowW = kW - 22;
             for (int r = 0; r < visRows && (first + r) < count; r++) {
                 const int y = kTop + r * kRowH;
-                g.fillRoundRect(8, y + 2, kW - 16, kRowH - 4, 6, kColPanel);
+                g.drawFastHLine(10, y + kRowH - 1, rowW - 4, p.dim);
+                drawBootCaretH(g, 18, y + kRowH / 2, +1, 5, p.primary);
+                g.setClipRect(30, y + 2, rowW - 26, kRowH - 4);
                 g.setTextDatum(ML_DATUM);
-                g.setTextColor(kColText);
-                g.drawString(items[first + r], 20, y + kRowH / 2);
+                g.setTextColor(p.primary);
+                g.drawString(items[first + r], 30, y + kRowH / 2);
+                g.clearClipRect();
             }
             if (count == 0) {
                 g.setTextDatum(MC_DATUM);
-                g.setTextColor(kColDim);
-                g.drawString("(empty)", kW / 2, 140);
+                g.setTextColor(uiSubtleTextCol(p));
+                g.drawString("No files found on SD card", kW / 2, 140);
+            } else {
+                const int sbX = kW - 10;
+                const int sbY = kTop + 2;
+                const int sbH = visRows * kRowH - 4;
+                g.drawRect(sbX, sbY, 6, sbH, p.dim);
+                if (count > visRows) {
+                    const int trkH = sbH - 4;
+                    int thmH = (visRows * trkH) / count;
+                    if (thmH < 16) thmH = 16;
+                    const int thmY = sbY + 2 + ((trkH - thmH) * first) / max(1, count - visRows);
+                    g.fillRoundRect(sbX + 1, thmY, 4, thmH, 1, p.primary);
+                } else {
+                    g.fillRoundRect(sbX + 1, sbY + 2, 4, sbH - 4, 1, p.dim);
+                }
             }
-            drawButton(g, 8, kH - 58, 110, 50, "UP", kColPanel, kColText);
-            drawButton(g, 126, kH - 58, 110, 50, "DOWN", kColPanel, kColText);
-            drawButton(g, 244, kH - 58, 228, 50, exitLabel, kColRed, TFT_WHITE);
+
+            // Matte Saab vector '^' / 'v' page caret buttons + Exit button (exact hitboxes preserved)
+            const uint32_t matteBtn = uiBlendRgb(0x131920UL, p.panel, 88U);
+            const bool canUp = (first > 0);
+            const bool canDn = ((first + visRows) < count);
+
+            g.fillRoundRect(8, kH - 58, 110, 50, 6, canUp ? matteBtn : uiBlendRgb(0x0B0F13UL, p.panel, 64U));
+            g.drawRoundRect(8, kH - 58, 110, 50, 6, canUp ? uiBlendRgb(p.line, p.primary, 96U) : p.dim);
+            drawBootCaretV(g, 8 + 55, kH - 33, -1, 8, canUp ? p.primary : p.dim);
+
+            g.fillRoundRect(126, kH - 58, 110, 50, 6, canDn ? matteBtn : uiBlendRgb(0x0B0F13UL, p.panel, 64U));
+            g.drawRoundRect(126, kH - 58, 110, 50, 6, canDn ? uiBlendRgb(p.line, p.primary, 96U) : p.dim);
+            drawBootCaretV(g, 126 + 55, kH - 33, +1, 8, canDn ? p.primary : p.dim);
+
+            drawButton(g, 244, kH - 58, 228, 50, exitLabel, uiBlendRgb(0x1A1012UL, p.panel, 64U), p.primary);
+        }
+        if (g_displayHw.isRevealPending()) {
+            g_displayHw.revealAfterFirstFrame(icmHandoffTargetPwm(200U), 220U, true);
         }
         int16_t x = 0;
         int16_t y = 0;
@@ -231,16 +324,16 @@ int pickFromList(const char* title, const char* const* items, int count, const c
 }
 
 void exitToIcm67() {
+    if (s_hostTask && xTaskGetCurrentTaskHandle() != s_hostTask) {
+        // Engine task (possibly on a PSRAM stack): the internal-stack host task performs the
+        // presenter/audio stop, SD unmount and esp_restart() handoff.
+        s_exitToHost = true;
+        for (;;) vTaskDelay(portMAX_DELAY);
+    }
     ov::end();      // stop the core-0 presenter (no LCD DMA in flight)
     gaudio::end();  // stop I2S DMA + zero/mute the output before the reboot (no pop)
-    {
-        Spi2Guard guard(false);
-        tft().fillScreen(TFT_BLACK);
-        tft().setTextDatum(MC_DATUM);
-        tft().setTextColor(TFT_WHITE);
-        tft().setFont(&fonts::FreeSans12pt7b);
-        tft().drawString("RETURNING TO ICM67...", kW / 2, kH / 2);
-    }
+    // Silent return: no "RETURNING TO ..." banner. icmExitStandaloneToIcm67() plays the THEME
+    // transition from the current frame, clears GRAM to 0x0000 and drives PWM to 0 first.
     {
         Spi2Guard guard(true);
         SD.end();
@@ -248,13 +341,49 @@ void exitToIcm67() {
     icmExitStandaloneToIcm67();
 }
 
-void runInTask(void (*fn)(void*), const char* name, uint32_t stackBytes, void* arg) {
+void logHeap(const char* tag) {
+    Serial.printf("[SA HEAP] %s | INT free=%u largest=%u | PSRAM free=%u largest=%u\n",
+                  tag ? tag : "",
+                  static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+                  static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+                  static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)),
+                  static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM)));
+}
+
+void runInTask(void (*fn)(void*), const char* name, uint32_t stackBytes, void* arg, bool allowPsramStack) {
+    // Internal DRAM that must stay free after the stack: ESP-IDF keeps every malloc <= 4 KB in
+    // internal RAM (engine small objects), plus the I2S DMA ring and the 8 KB engine audio task.
+    constexpr uint32_t kInternalHeadroom = 48UL * 1024UL;
+    s_hostTask = xTaskGetCurrentTaskHandle();
     TaskHandle_t h = nullptr;
-    if (xTaskCreatePinnedToCore(fn, name, stackBytes, arg, 5, &h, 1) != pdPASS) {
-        fatalMessage("OUT OF MEMORY", "Could not start the standalone task", name);
+    const uint32_t intLargest =
+        static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+    const bool internalFits = intLargest >= (stackBytes + (allowPsramStack ? kInternalHeadroom : 0U));
+    if (internalFits && xTaskCreatePinnedToCore(fn, name, stackBytes, arg, 5, &h, 1) != pdPASS) {
+        h = nullptr;
+    }
+    if (!h && allowPsramStack) {
+        if (xTaskCreatePinnedToCoreWithCaps(fn, name, stackBytes, arg, 5, &h, 1,
+                                            MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
+            h = nullptr;
+        }
+        Serial.printf("[SA] %s: %lu B stack in PSRAM (internal largest %lu B) -> %s\n", name,
+                      static_cast<unsigned long>(stackBytes), static_cast<unsigned long>(intLargest),
+                      h ? "OK" : "FAIL");
+    }
+    logHeap(h ? "task started" : "task create FAILED");
+    if (!h) {
+        char info[64];
+        snprintf(info, sizeof(info), "%s %luKB | INT max %uKB | PSRAM max %uKB",
+                 name, static_cast<unsigned long>(stackBytes / 1024UL),
+                 static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) / 1024U),
+                 static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) / 1024U));
+        s_hostTask = nullptr;   // fatalMessage runs on this host task itself
+        fatalMessage("OUT OF MEMORY", "Could not start the standalone task", info);
     }
     for (;;) {
-        vTaskDelay(pdMS_TO_TICKS(1000));
+        if (s_exitToHost) exitToIcm67();   // engine-task exit requests run on this internal stack
+        vTaskDelay(pdMS_TO_TICKS(20));
     }
 }
 
@@ -265,13 +394,13 @@ namespace {
 struct GameEntry { const char* name; uint8_t target; };
 const GameEntry kGames[] = {
 #if ICM_ENABLE_CUBEBOY
-    { "CUBE BOY (GB/GBC)", ICM_BOOT_GAME_CUBEBOY },
+    { "CUBE-BOY", ICM_BOOT_GAME_CUBEBOY },
 #endif
 #if ICM_ENABLE_DOOM
-    { "DOOM", ICM_BOOT_GAME_DOOM },
+    { "ESP-DOOM", ICM_BOOT_GAME_DOOM },
 #endif
 #if ICM_ENABLE_OPENLARA
-    { "TOMB RAIDER", ICM_BOOT_GAME_OPENLARA },
+    { "OPENLARA", ICM_BOOT_GAME_OPENLARA },
 #endif
     { nullptr, 0U }
 };
@@ -284,7 +413,7 @@ const char* gamesEnabledName(int idx) {
     return (idx >= 0 && idx < gamesEnabledCount()) ? kGames[idx].name : "";
 }
 uint8_t gamesEnabledTarget(int idx) {
-    return (idx >= 0 && idx < gamesEnabledCount()) ? kGames[idx].target : ICM_BOOT_NORMAL;
+    return (idx >= 0 && idx < gamesEnabledCount()) ? kGames[idx].target : static_cast<uint8_t>(ICM_BOOT_NORMAL);
 }
 
 bool gamesLaunchAllowed(const VehicleStateSnapshot& st, const char*& reason) {

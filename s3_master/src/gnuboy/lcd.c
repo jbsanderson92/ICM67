@@ -1,3 +1,5 @@
+#include "../../build_profile.h"
+#if ICM_ENABLE_GPL_GAMES
 #include <string.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -823,3 +825,5 @@ void gb_lcd_emulate(int cycles)
 		}
 	}
 }
+
+#endif

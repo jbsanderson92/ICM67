@@ -1,0 +1,1417 @@
+{
+  "schema_version": 3,
+  "module": {
+    "module_id": "gmlan_tcm_pbus_7e2",
+    "code": "TCM",
+    "name": "Transmission Control Module",
+    "protocol": "GMLAN_ISOTP",
+    "bus": "PBUS_500K",
+    "obd_pins": [
+      6,
+      14
+    ],
+    "baud_rate": 500000,
+    "req_id": "0x7E2",
+    "resp_id": "0x7EA",
+    "uudt_id": "0x5EA",
+    "wakeup_id": "0x218",
+    "default_session": {
+      "service": "0x10",
+      "subfunction": "0x02"
+    },
+    "tester_present": {
+      "service": "0x3E",
+      "payload": "0x3E",
+      "interval_ms": 2500
+    },
+    "dtc_profile_id": "gmlan_powertrain_dtc_a9_14",
+    "eras": [
+      "NG93_FACELIFT_08_11",
+      "NG93_MOST_03_06",
+      "NG93_TRANSITION_07",
+      "SAAB95_CANDI"
+    ],
+    "year_ranges_seen": [
+      "2003-2003"
+    ]
+  },
+  "live_data_pids": [
+    {
+      "id": "did_gmlan_tcm_pbus_7e2_0x90",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Vehicle Identification Number (VIN)",
+      "service": "0x1A",
+      "did_or_pid": "0x90",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 136,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_tcm_pbus_7e2_0x97",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "System Name / Engine Type",
+      "service": "0x1A",
+      "did_or_pid": "0x97",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 128,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_tcm_pbus_7e2_0xc1",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Hardware Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xC1",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_tcm_pbus_7e2_0xcb",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "End Model Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xCB",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_tcm_pbus_7e2_0xc2",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Software Module Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xC2",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_tcm_pbus_7e2_0xcc",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Base Model Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xCC",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_tcm_pbus_7e2_0xdb",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Calibration Alpha Code",
+      "service": "0x1A",
+      "did_or_pid": "0xDB",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_tcm_pbus_7e2_0x99",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Programming Date",
+      "service": "0x1A",
+      "did_or_pid": "0x99",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "bcd_date"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_tcm_pbus_7e2_0x98",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Repair Shop / Tester Serial",
+      "service": "0x1A",
+      "did_or_pid": "0x98",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 80,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_tcm_pbus_7e2_0x9a",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Diagnostic Data / State",
+      "service": "0x1A",
+      "did_or_pid": "0x9A",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_tcm_pbus_7e2_0xb0",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECU GMLAN Diagnostic Address",
+      "service": "0x1A",
+      "did_or_pid": "0xB0",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "pid_gmlan_tcm_pbus_7e2_0x01_mil_req",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM MIL Request Status",
+      "service": "0x01",
+      "did_or_pid": "0x01",
+      "byte_offset": 0,
+      "bit_offset": 7,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "OFF",
+          "1": "REQUESTED"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "pid_gmlan_tcm_pbus_7e2_0x01_tcm_dtc_cnt",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM Emission DTC Count",
+      "service": "0x01",
+      "did_or_pid": "0x01",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 7,
+      "signed": false,
+      "formula": {
+        "type": "linear",
+        "a": 1,
+        "b": 0,
+        "c": 1,
+        "expression": "raw"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_tcm_pbus_7e2_0x79_sys_stat_79",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM System Status Byte ($79)",
+      "service": "0x1A",
+      "did_or_pid": "0x79",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_tcm_pbus_7e2_0x7b_cal_data_7b",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM Shift Calibration Block ($7B)",
+      "service": "0x1A",
+      "did_or_pid": "0x7B",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 80,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_tcm_pbus_7e2_0x7d_hw_var_7d",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM Hardware Variant ($7D)",
+      "service": "0x1A",
+      "did_or_pid": "0x7D",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_tcm_pbus_7e2_0xc3_aux_sw_c3",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM Aux Software Part Number ($C3)",
+      "service": "0x1A",
+      "did_or_pid": "0xC3",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_tcm_pbus_7e2_0xd1_sw_ver_d1",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM Software Version 1 ($D1)",
+      "service": "0x1A",
+      "did_or_pid": "0xD1",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_tcm_pbus_7e2_0xd2_sw_ver_d2",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM Software Version 2 ($D2)",
+      "service": "0x1A",
+      "did_or_pid": "0xD2",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_tcm_pbus_7e2_0xd3_sw_ver_d3",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM Software Version 3 ($D3)",
+      "service": "0x1A",
+      "did_or_pid": "0xD3",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_tcm_pbus_7e2_0xb9_b1_m01_tcm_brake_system",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM Brake System ($B9)",
+      "service": "0x1A",
+      "did_or_pid": "0xB9",
+      "byte_offset": 1,
+      "bit_offset": 0,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "ESP / TCS - ABS-M",
+          "1": "ESP+"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_tcm_pbus_7e2_0x92_supplier_id",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECU Supplier Code ($92)",
+      "service": "0x1A",
+      "did_or_pid": "0x92",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 72,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_tcm_pbus_7e2_0xb2_mfg_data",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "ECU Manufacturing Data ($B2)",
+      "service": "0x1A",
+      "did_or_pid": "0xB2",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 40,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_tcm_pbus_7e2_0xdc_base_alpha",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "Base Calibration Alpha Code ($DC)",
+      "service": "0x1A",
+      "did_or_pid": "0xDC",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    }
+  ],
+  "actuator_tests": [
+    {
+      "id": "act_ae_gmlan_tcm_pbus_7e2_01_aw55_sol_s1",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM AW55 Shift Solenoid S1",
+      "service": "0xAE",
+      "cpid": "0x01",
+      "param_len": 1,
+      "control_bytes_activate": "0x01",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_tcm_pbus_7e2_01_aw55_sol_s2",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM AW55 Shift Solenoid S2",
+      "service": "0xAE",
+      "cpid": "0x01",
+      "param_len": 1,
+      "control_bytes_activate": "0x02",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_tcm_pbus_7e2_01_aw55_sol_s3",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM AW55 Shift Solenoid S3",
+      "service": "0xAE",
+      "cpid": "0x01",
+      "param_len": 1,
+      "control_bytes_activate": "0x04",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_tcm_pbus_7e2_01_aw55_sol_s4",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM AW55 Shift Solenoid S4",
+      "service": "0xAE",
+      "cpid": "0x01",
+      "param_len": 1,
+      "control_bytes_activate": "0x08",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_tcm_pbus_7e2_01_aw55_sol_s5",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM AW55 Shift Solenoid S5",
+      "service": "0xAE",
+      "cpid": "0x01",
+      "param_len": 1,
+      "control_bytes_activate": "0x10",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_tcm_pbus_7e2_02_aw55_slt_500ma",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM AW55 Line Pressure SLT (500 mA)",
+      "service": "0xAE",
+      "cpid": "0x02",
+      "param_len": 1,
+      "control_bytes_activate": "0x32",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_tcm_pbus_7e2_03_aw55_slu_500ma",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM AW55 TCC Lock-Up SLU (500 mA)",
+      "service": "0xAE",
+      "cpid": "0x03",
+      "param_len": 1,
+      "control_bytes_activate": "0x32",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_tcm_pbus_7e2_04_aw55_sls_500ma",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM AW55 Shift Pressure SLS (500 mA)",
+      "service": "0xAE",
+      "cpid": "0x04",
+      "param_len": 1,
+      "control_bytes_activate": "0x32",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_tcm_pbus_7e2_08_rst_shift_adap",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM Reset Transmission Shift Adaptations",
+      "service": "0xAE",
+      "cpid": "0x08",
+      "param_len": 1,
+      "control_bytes_activate": "0x33",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": true,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_tcm_pbus_7e2_11_af40_slt_500ma",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM AF40-6 Line Pressure SLT (500 mA)",
+      "service": "0xAE",
+      "cpid": "0x11",
+      "param_len": 1,
+      "control_bytes_activate": "0x32",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_tcm_pbus_7e2_12_af40_slu_500ma",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM AF40-6 TCC Lock-Up SLU (500 mA)",
+      "service": "0xAE",
+      "cpid": "0x12",
+      "param_len": 1,
+      "control_bytes_activate": "0x32",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_tcm_pbus_7e2_13_af40_slc1_500ma",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM AF40-6 Clutch Solenoid SLC1 (500 mA)",
+      "service": "0xAE",
+      "cpid": "0x13",
+      "param_len": 1,
+      "control_bytes_activate": "0x32",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_tcm_pbus_7e2_14_af40_slc2_500ma",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM AF40-6 Clutch Solenoid SLC2 (500 mA)",
+      "service": "0xAE",
+      "cpid": "0x14",
+      "param_len": 1,
+      "control_bytes_activate": "0x32",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_tcm_pbus_7e2_15_af40_slc3_500ma",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM AF40-6 Clutch Solenoid SLC3 (500 mA)",
+      "service": "0xAE",
+      "cpid": "0x15",
+      "param_len": 1,
+      "control_bytes_activate": "0x32",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_tcm_pbus_7e2_16_af40_slb1_500ma",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM AF40-6 Brake Solenoid SLB1 (500 mA)",
+      "service": "0xAE",
+      "cpid": "0x16",
+      "param_len": 1,
+      "control_bytes_activate": "0x32",
+      "control_bytes_release": "0x00",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    }
+  ],
+  "configurations_3b": [
+    {
+      "id": "cfg_gmlan_tcm_pbus_7e2_did_b9_b1_m01_brake_system",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "name": "TCM Brake System",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0xB9",
+      "did_length_bytes": 2,
+      "byte_index": 1,
+      "bitmask": "0x01",
+      "bit_shift": 0,
+      "options": {
+        "ESP": "0x00",
+        "TCS - ABS-M": "0x00",
+        "ESP+": "0x01"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "ESP": "0x00",
+        "TCS - ABS-M": "0x00",
+        "ESP+": "0x01"
+      },
+      "value_to_label": {
+        "0x00": "ESP / TCS - ABS-M",
+        "0x01": "ESP+"
+      }
+    }
+  ],
+  "procedures": [
+    {
+      "id": "proc_ident_dtc_gmlan_tcm_pbus_7e2",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "diagnostics_and_dtc",
+      "title": "TCM Identification & Fault Code Scan",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x90",
+          "save_as": "vin"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0xCB",
+          "save_as": "part_num"
+        },
+        {
+          "op": "read_dtc",
+          "service": "0xA9",
+          "subfunction": "0x81",
+          "status_mask": "0xFF"
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_tcm_pbus_7e2_did_b9_b1_m01_brake_system",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure TCM Brake System",
+      "config_ref": "cfg_gmlan_tcm_pbus_7e2_did_b9_b1_m01_brake_system",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0xB9",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 1,
+          "bitmask": "0x01",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "ESP",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0xB9",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_tcm_pbus_7e2_01_aw55_sol_s1",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "TCM AW55 Shift Solenoid S1",
+      "actuator_ref": "act_ae_gmlan_tcm_pbus_7e2_01_aw55_sol_s1",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x01",
+          "control_bytes": "0x01"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_tcm_pbus_7e2_01_aw55_sol_s2",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "TCM AW55 Shift Solenoid S2",
+      "actuator_ref": "act_ae_gmlan_tcm_pbus_7e2_01_aw55_sol_s2",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x01",
+          "control_bytes": "0x02"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_tcm_pbus_7e2_01_aw55_sol_s3",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "TCM AW55 Shift Solenoid S3",
+      "actuator_ref": "act_ae_gmlan_tcm_pbus_7e2_01_aw55_sol_s3",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x01",
+          "control_bytes": "0x04"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_tcm_pbus_7e2_01_aw55_sol_s4",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "TCM AW55 Shift Solenoid S4",
+      "actuator_ref": "act_ae_gmlan_tcm_pbus_7e2_01_aw55_sol_s4",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x01",
+          "control_bytes": "0x08"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_tcm_pbus_7e2_01_aw55_sol_s5",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "TCM AW55 Shift Solenoid S5",
+      "actuator_ref": "act_ae_gmlan_tcm_pbus_7e2_01_aw55_sol_s5",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x01",
+          "control_bytes": "0x10"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_tcm_pbus_7e2_02_aw55_slt_500ma",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "TCM AW55 Line Pressure SLT (500 mA)",
+      "actuator_ref": "act_ae_gmlan_tcm_pbus_7e2_02_aw55_slt_500ma",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x02",
+          "control_bytes": "0x32"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_tcm_pbus_7e2_03_aw55_slu_500ma",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "TCM AW55 TCC Lock-Up SLU (500 mA)",
+      "actuator_ref": "act_ae_gmlan_tcm_pbus_7e2_03_aw55_slu_500ma",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x03",
+          "control_bytes": "0x32"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_tcm_pbus_7e2_04_aw55_sls_500ma",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "TCM AW55 Shift Pressure SLS (500 mA)",
+      "actuator_ref": "act_ae_gmlan_tcm_pbus_7e2_04_aw55_sls_500ma",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x04",
+          "control_bytes": "0x32"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_tcm_pbus_7e2_08_rst_shift_adap",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "TCM Reset Transmission Shift Adaptations",
+      "actuator_ref": "act_ae_gmlan_tcm_pbus_7e2_08_rst_shift_adap",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "security_access",
+          "level": "0x01"
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x08",
+          "control_bytes": "0x33"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_tcm_pbus_7e2_11_af40_slt_500ma",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "TCM AF40-6 Line Pressure SLT (500 mA)",
+      "actuator_ref": "act_ae_gmlan_tcm_pbus_7e2_11_af40_slt_500ma",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x11",
+          "control_bytes": "0x32"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_tcm_pbus_7e2_12_af40_slu_500ma",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "TCM AF40-6 TCC Lock-Up SLU (500 mA)",
+      "actuator_ref": "act_ae_gmlan_tcm_pbus_7e2_12_af40_slu_500ma",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x12",
+          "control_bytes": "0x32"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_tcm_pbus_7e2_13_af40_slc1_500ma",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "TCM AF40-6 Clutch Solenoid SLC1 (500 mA)",
+      "actuator_ref": "act_ae_gmlan_tcm_pbus_7e2_13_af40_slc1_500ma",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x13",
+          "control_bytes": "0x32"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_tcm_pbus_7e2_14_af40_slc2_500ma",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "TCM AF40-6 Clutch Solenoid SLC2 (500 mA)",
+      "actuator_ref": "act_ae_gmlan_tcm_pbus_7e2_14_af40_slc2_500ma",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x14",
+          "control_bytes": "0x32"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_tcm_pbus_7e2_15_af40_slc3_500ma",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "TCM AF40-6 Clutch Solenoid SLC3 (500 mA)",
+      "actuator_ref": "act_ae_gmlan_tcm_pbus_7e2_15_af40_slc3_500ma",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x15",
+          "control_bytes": "0x32"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_tcm_pbus_7e2_16_af40_slb1_500ma",
+      "module_id": "gmlan_tcm_pbus_7e2",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07",
+        "SAAB95_CANDI"
+      ],
+      "category": "actuator_test",
+      "title": "TCM AF40-6 Brake Solenoid SLB1 (500 mA)",
+      "actuator_ref": "act_ae_gmlan_tcm_pbus_7e2_16_af40_slb1_500ma",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x16",
+          "control_bytes": "0x32"
+        }
+      ]
+    }
+  ]
+}

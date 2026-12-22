@@ -1,3 +1,5 @@
+#include "../../build_profile.h"
+#if ICM_ENABLE_GPL_GAMES
 #include <stdlib.h>
 #include <string.h>
 #include "gnuboy.h"
@@ -63,6 +65,37 @@ void gnuboy_get_rtc(int *d, int *h, int *m, int *s, int *flags)
 	if (m) *m = cart.rtc.m;
 	if (s) *s = cart.rtc.s;
 	if (flags) *flags = cart.rtc.flags;
+}
+
+typedef struct {
+	uint16_t addr;
+	uint8_t  val;
+	uint8_t  enabled;
+} gb_cheat_slot_t;
+
+static gb_cheat_slot_t s_gb_cheats[GNUBOY_MAX_CHEATS];
+
+void gnuboy_clear_cheats(void)
+{
+	memset(s_gb_cheats, 0, sizeof(s_gb_cheats));
+}
+
+void gnuboy_set_cheat(int slot, bool enabled, uint16_t addr, uint8_t val)
+{
+	if (slot < 0 || slot >= GNUBOY_MAX_CHEATS) return;
+	s_gb_cheats[slot].addr    = addr;
+	s_gb_cheats[slot].val     = val;
+	s_gb_cheats[slot].enabled = enabled ? 1U : 0U;
+}
+
+static inline void gb_apply_vblank_cheats(void)
+{
+	for (int i = 0; i < GNUBOY_MAX_CHEATS; ++i) {
+		if (s_gb_cheats[i].enabled &&
+		    s_gb_cheats[i].addr >= 0xC000U && s_gb_cheats[i].addr <= 0xDFFFU) {
+			writeb(s_gb_cheats[i].addr, s_gb_cheats[i].val);
+		}
+	}
 }
 void gnuboy_set_rtc(int d, int h, int m, int s, int flags)
 {
@@ -167,6 +200,7 @@ void gnuboy_run(bool draw)
 	}
 
 	gb_hw_vblank();
+	gb_apply_vblank_cheats();
 
 	// Emulate vblank (145...0)
 	while (R_LY > 0) {
@@ -1005,3 +1039,5 @@ int gnuboy_load_state(const char *file)
 {
 	return do_save_load(file, false);
 }
+
+#endif

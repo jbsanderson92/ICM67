@@ -26,6 +26,12 @@ public:
 
     // 1 Hz poll: refreshes cached time & OSF status without ever transmitting 0x520
     bool poll1Hz(uint32_t nowMs);
+    // Forced immediate DS1339 re-read (boot sync / S3 on-demand RTC request), bypasses the 1 Hz limiter
+    bool refreshNow(uint32_t nowMs) {
+        if (!hwConfigured_) ensureConfigured();
+        lastPollMs_ = 0;
+        return poll1Hz(nowMs);
+    }
 
     // Called when I-Bus wakes after killswitch/sleep or 0x060 enters key-in/ign-on
     void notifyBusWake(uint32_t nowMs, bool keyOrIgnActive);

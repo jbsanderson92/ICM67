@@ -1,3 +1,5 @@
+#include "../../build_profile.h"
+#if ICM_ENABLE_GPL_GAMES
 #include <string.h>
 #include <stdlib.h>
 #include "gnuboy.h"
@@ -428,3 +430,5 @@ void gb_sound_write(byte r, byte b)
 		break;
 	}
 }
+
+#endif

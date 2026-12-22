@@ -201,6 +201,11 @@ void C6BridgeCanPort::endSession() {
 }
 
 bool C6BridgeCanPort::sendFrame(uint8_t busId, uint16_t canId, const uint8_t* data, uint8_t dlc, uint32_t ticket) {
+    return sendFrameEx(busId, canId, data, dlc, ticket, 0U);
+}
+
+bool C6BridgeCanPort::sendFrameEx(uint8_t busId, uint16_t canId, const uint8_t* data, uint8_t dlc,
+                                  uint32_t ticket, uint8_t extraFlags) {
     QueueHandle_t q = uartTxQ();
     if (!q) return false;
     if (busId == ICM_BUS_IBUS && (canId == 0x247U || canId == 0x101U)) {
@@ -208,7 +213,7 @@ bool C6BridgeCanPort::sendFrame(uint8_t busId, uint16_t canId, const uint8_t* da
     }
     IcmCanFramePayload f{};
     f.bus_id      = busId;
-    f.frame_flags = ICM_CAN_FLAG_SLCAN_INJ | ICM_CAN_FLAG_TX_ACK_REQ;
+    f.frame_flags = static_cast<uint8_t>(ICM_CAN_FLAG_SLCAN_INJ | ICM_CAN_FLAG_TX_ACK_REQ | extraFlags);
     f.can_id      = static_cast<uint16_t>(canId & 0x7FFU);
     f.ts_ms       = ticket;
     f.dlc         = (dlc > 8U) ? 8U : dlc;
@@ -294,11 +299,13 @@ bool IsoTpFlashTransport::begin(const FlashTransportConfig& cfg, FlashCanPort* p
     bitrateSwitched_ = false;
     tpEnabled_       = false;
     inMultiFrame_    = false;
+    lastRxDoneMs_    = 0;
     lastNrc_         = 0;
     lastPending_     = 0;
     lastBusyRetries_ = 0;
     txFrames_ = rxFrames_ = 0;
     rxDrops_         = 0;
+    busTrafficSeen_  = 0;
     txSent_          = 0;
     txAcked_         = 0;
     txAckFails_      = 0;
@@ -354,8 +361,18 @@ void IsoTpFlashTransport::end() {
 
 void IsoTpFlashTransport::onRxFrame(uint8_t busId, uint16_t canId, const uint8_t* data, uint8_t dlc) {
     if (!active_ || !rxQ_ || busId != cfg_.busId || !data) return;
+    busTrafficSeen_ = busTrafficSeen_ + 1U;
     if (canId != cfg_.rxId) {
-        noteForeignResponder(canId);
+        // Silently ignore sibling ECU replies to functional $28 (0x68), $20 (0x60), $3E (0x7E), and $A5 (0xE5) broadcasts.
+        const uint8_t sfLen = ((data[0] & 0xF0U) == 0x00U) ? (data[0] & 0x0FU) : 0U;
+        const bool isBroadcastReply =
+            (dlc >= 2U && sfLen >= 1U && sfLen <= 2U &&
+             (data[1] == 0x68U || data[1] == 0x60U || data[1] == 0x7EU || data[1] == 0xE5U)) ||
+            (dlc >= 4U && sfLen == 3U && data[1] == 0x7FU &&
+             (data[2] == 0x28U || data[2] == 0x20U || data[2] == 0x3EU || data[2] == 0xA5U));
+        if (!isBroadcastReply) {
+            noteForeignResponder(canId);
+        }
         return;
     }
     FlashCanFrame f{};
@@ -493,6 +510,20 @@ void IsoTpFlashTransport::sendFlowControl(uint8_t fs, uint8_t bs, uint8_t stmin)
     sendRaw(cfg_.txId, fc, 3U);
 }
 
+bool IsoTpFlashTransport::enforceP3ClientGap() {
+    if (lastRxDoneMs_ == 0U) return !abort_;
+    const uint32_t minP3Ms = (cfg_.busId == ICM_BUS_IBUS) ? 20UL : 12UL;
+    for (;;) {
+        if (abort_) return false;
+        const uint32_t elapsed = millis() - lastRxDoneMs_;
+        if (elapsed >= minP3Ms) return true;
+        if (port_) port_->idle();
+        if (waitHook_) waitHook_(waitHookCtx_);
+        const uint32_t rem = minP3Ms - elapsed;
+        vTaskDelay(pdMS_TO_TICKS(rem > 5UL ? 5UL : rem));
+    }
+}
+
 FlashReqResult IsoTpFlashTransport::sendPayload(const uint8_t* data, size_t len) {
     if (!active_) return FLASH_REQ_TX_FAIL;
     if (!data || len == 0U || len > FLASHER_ISOTP_MAX_PAYLOAD) return FLASH_REQ_PROTOCOL;
@@ -536,6 +567,8 @@ FlashReqResult IsoTpFlashTransport::sendPayload(const uint8_t* data, size_t len)
             const uint8_t pci = f.data[0] >> 4;
             if (pci == 0x0U && (f.data[0] & 0x0FU) >= 3U && f.data[1] == 0x7FU) {
                 lastNrc_ = f.data[3];   // ECU rejected the First Frame outright
+                const uint32_t rxMs = millis();
+                lastRxDoneMs_ = rxMs ? rxMs : 1UL;
                 result = FLASH_REQ_NRC;
                 break;
             }
@@ -555,8 +588,10 @@ FlashReqResult IsoTpFlashTransport::sendPayload(const uint8_t* data, size_t len)
         }
         if (result != FLASH_REQ_OK) break;
 
-        // ---- ConsecutiveFrames for this block ----
-        const uint32_t stUs = stminToUs(st);
+        // ---- ConsecutiveFrames for this block (Tech 2 + RS-232 CANdi inter-CF floor) ----
+        const uint32_t rawStUs = stminToUs(st);
+        const uint32_t minCfUs = (cfg_.busId == ICM_BUS_IBUS) ? 5000UL : 1500UL;
+        const uint32_t effStUs = (rawStUs >= minCfUs) ? rawStUs : minCfUs;
         uint16_t sentInBlock = 0;
         while (off < len && (bs == 0U || sentInBlock < bs)) {
             if (abort_) { result = FLASH_REQ_ABORTED; break; }
@@ -564,15 +599,16 @@ FlashReqResult IsoTpFlashTransport::sendPayload(const uint8_t* data, size_t len)
             cf[0] = static_cast<uint8_t>(0x20U | (sn & 0x0FU));
             const size_t n = (len - off) > 7U ? 7U : (len - off);
             memcpy(&cf[1], data + off, n);
-            bool ok;
-            if (stUs == 0U) {
-                ok = waitTxCredit(cfg_.txWindow, FLASHER_TX_ACK_TIMEOUT_MS);
-            } else {
-                // Previous frame must have reached the TWAI queue, then honour STmin (+1 ms bridge margin).
-                ok = waitTxCredit(1U, FLASHER_TX_ACK_TIMEOUT_MS);
-                if (ok) {
-                    if (stUs >= 1000UL) vTaskDelay(pdMS_TO_TICKS(stUs / 1000UL + 1UL));
-                    else delayMicroseconds(stUs);
+            // Previous frame must be ACKed by C6 TWAI, then enforce >= 1.5 ms (P-Bus) / >= 5.0 ms (I-Bus) inter-CF floor.
+            const bool ok = waitTxCredit(1U, FLASHER_TX_ACK_TIMEOUT_MS);
+            if (ok) {
+                const uint32_t tCfUs = micros();
+                if (effStUs >= 1000UL) {
+                    vTaskDelay(pdMS_TO_TICKS(effStUs / 1000UL));
+                }
+                const uint32_t elapsedUs = micros() - tCfUs;
+                if (elapsedUs < effStUs) {
+                    delayMicroseconds(effStUs - elapsedUs);
                 }
             }
             if (!ok || !sendRaw(cfg_.txId, cf, static_cast<uint8_t>(n + 1U))) { result = FLASH_REQ_TX_FAIL; break; }
@@ -600,6 +636,8 @@ FlashReqResult IsoTpFlashTransport::receivePayload(uint8_t* buf, size_t cap, siz
             if (n > cap) return FLASH_REQ_PROTOCOL;
             memcpy(buf, &f.data[1], n);
             outLen = n;
+            const uint32_t rxMs = millis();
+            lastRxDoneMs_ = rxMs ? rxMs : 1UL;
             return FLASH_REQ_OK;
         }
         if (pci != 0x1U) continue;   // stray CF/FC -> ignore
@@ -615,7 +653,7 @@ FlashReqResult IsoTpFlashTransport::receivePayload(uint8_t* buf, size_t cap, siz
         size_t  got = 6U;
         uint8_t expectSn = 1U;
         inMultiFrame_ = true;
-        sendFlowControl(0x0U, 0U, 0U);       // CTS, BS=0 (no further FC), STmin=0
+        sendFlowControl(0x0U, 0U, (cfg_.busId == ICM_BUS_IBUS) ? 5U : 2U);   // CTS, BS=0, STmin=2ms P-Bus / 5ms I-Bus
         while (got < total) {
             FlashCanFrame cf;
             if (!popFrame(cf, FLASHER_N_CR_TIMEOUT_MS)) {
@@ -636,6 +674,8 @@ FlashReqResult IsoTpFlashTransport::receivePayload(uint8_t* buf, size_t cap, siz
         }
         inMultiFrame_ = false;
         outLen = total;
+        const uint32_t rxMs = millis();
+        lastRxDoneMs_ = rxMs ? rxMs : 1UL;
         return FLASH_REQ_OK;
     }
 }
@@ -698,6 +738,7 @@ FlashReqResult IsoTpFlashTransport::request(const uint8_t* req, size_t reqLen, u
     // Never auto-retry SecurityAccess sendKey ($27 <even subfunction>).
     const bool allowBusyRetry = !(req[0] == 0x27U && reqLen >= 2U && (req[1] & 1U) == 0U);
     for (uint8_t retry = 0; ; retry++) {
+        if (!enforceP3ClientGap()) return FLASH_REQ_ABORTED;
         lastNrc_ = 0;
         flushRx();
         const FlashReqResult s = sendPayload(req, reqLen);
@@ -729,6 +770,7 @@ FlashReqResult IsoTpFlashTransport::requestFunctional(const uint8_t* req, uint8_
     lastBusyRetries_ = 0;
     if (!req || reqLen == 0U || !resp) return FLASH_REQ_PROTOCOL;
     for (uint8_t retry = 0; ; retry++) {
+        if (!enforceP3ClientGap()) return FLASH_REQ_ABORTED;
         lastNrc_ = 0;
         flushRx();
         if (!sendFunctional(req, reqLen)) return FLASH_REQ_TX_FAIL;
@@ -753,6 +795,7 @@ FlashReqResult IsoTpFlashTransport::requestFunctional(const uint8_t* req, uint8_
 }
 
 FlashReqResult IsoTpFlashTransport::sendOnly(const uint8_t* req, size_t reqLen) {
+    if (!enforceP3ClientGap()) return FLASH_REQ_ABORTED;
     lastNrc_ = 0;
     flushRx();
     return sendPayload(req, reqLen);
@@ -766,6 +809,41 @@ bool IsoTpFlashTransport::sendFunctional(const uint8_t* data, uint8_t len) {
     memcpy(&f[2], data, len);
     if (!waitTxCredit(cfg_.txWindow, FLASHER_TX_ACK_TIMEOUT_MS)) return false;
     return sendRaw(cfg_.funcId, f, static_cast<uint8_t>(len + 2U));
+}
+
+bool IsoTpFlashTransport::flushTx(uint32_t timeoutMs) {
+    if (!active_) return false;
+    return waitTxCredit(1U, timeoutMs);
+}
+
+void IsoTpFlashTransport::drainRx(uint32_t durationMs) {
+    const uint32_t t0 = millis();
+    FlashCanFrame drop{};
+    while ((millis() - t0) < durationMs) {
+        if (rxQ_) {
+            while (xQueueReceive(rxQ_, &drop, 0) == pdTRUE) {}
+        }
+        if (port_) port_->idle();
+        if (waitHook_) waitHook_(waitHookCtx_);
+        vTaskDelay(pdMS_TO_TICKS(kWaitSliceMs));
+    }
+    if (rxQ_) {
+        while (xQueueReceive(rxQ_, &drop, 0) == pdTRUE) {}
+    }
+}
+
+bool IsoTpFlashTransport::sendIbusHvWakeup() {
+    if (!active_ || !port_ || cfg_.busId != ICM_BUS_IBUS) return false;
+    if (!waitTxCredit(cfg_.txWindow, FLASHER_TX_ACK_TIMEOUT_MS)) return false;
+    const uint32_t ticket = kTicketBase | (static_cast<uint32_t>(epoch_) << 16) | (ticketSeq_++ & 0xFFFFUL);
+    txSent_ = txSent_ + 1U;
+    const uint8_t flags = static_cast<uint8_t>(ICM_CAN_FLAG_HV_WAKE | ICM_CAN_FLAG_HV_SKIP_IF_AWAKE);
+    if (!port_->sendFrameEx(ICM_BUS_IBUS, 0x100U, nullptr, 0U, ticket, flags)) {
+        txSent_ = txSent_ - 1U;
+        return false;
+    }
+    txFrames_++;
+    return waitTxCredit(1U, FLASHER_TX_ACK_TIMEOUT_MS);
 }
 
 FlashReqResult IsoTpFlashTransport::checkNoNegative(uint8_t sid, uint32_t windowMs) {
@@ -1287,11 +1365,13 @@ bool flasherRunTransportSelfTest(Print& out) {
               "$A5 01/03 tx-only + $20 (60) + $A2 (E2 00)", String());
     }
 
-    // 10. $27 CIM_M16C 0x0000 / 0x1234 -> 0xDB24 / no-retry on $35/$36/$37
+    // 10. $27 CIM_M16C (0x0365) 0x0000 / 0x1234 -> 0xDB24 / 0x1122 -> 0x3344 / sec_algo=0x0000 guard / no-retry on $35/$36/$37
     {
         FlashSecuritySpec spec{};
         strcpy(spec.algo, FLASHER_SEC_ALGO_CIM_M16C);
         spec.level = 0x01U;
+        spec.hasSecAlgo = true;
+        spec.secAlgo    = 0x0000U;   // Verify sec_algo=0x0000 never blocks CIM_M16C -> 0x0365
         uint8_t key[16];
         size_t klen = sizeof(key);
         String st;
@@ -1301,11 +1381,16 @@ bool flasherRunTransportSelfTest(Print& out) {
         const uint8_t sBench[2] = {0x12U, 0x34U};
         klen = sizeof(key);
         const FlashSecurityEvalStatus eBench = flasherEvaluateSecuritySeed(spec, 0x01U, sBench, 2, key, klen, nullptr, st);
+        uint8_t keyBench[2] = {key[0], key[1]};
+        const uint8_t sLive[2] = {0x11U, 0x22U};
+        klen = sizeof(key);
+        const FlashSecurityEvalStatus eLive = flasherEvaluateSecuritySeed(spec, 0x01U, sLive, 2, key, klen, nullptr, st);
         const bool evalOk = (eZero == FLASH_SEC_ALREADY_UNLOCKED) &&
-                            (eBench == FLASH_SEC_KEY_READY && klen == 2U && key[0] == 0xDBU && key[1] == 0x24U);
-        check(evalOk, "$27 CIM_M16C 0x0000 & 0x1234->DB24", String());
+                            (eBench == FLASH_SEC_KEY_READY && keyBench[0] == 0xDBU && keyBench[1] == 0x24U) &&
+                            (eLive == FLASH_SEC_KEY_READY && klen == 2U && key[0] == 0xF4U && key[1] == 0xA3U);
+        check(evalOk, "$27 CIM_M16C 0x0365 (0000 / 1234->DB24 / 931B->F4A3)", String());
 
-        const uint8_t keyReq[4] = {0x27U, 0x02U, 0xDBU, 0x24U};
+        const uint8_t keyReq[4] = {0x27U, 0x02U, 0x33U, 0x44U};
         static const uint8_t kSecNrcs[] = {0x35U, 0x36U, 0x37U};
         bool noRetryOk = true;
         for (uint8_t nrc : kSecNrcs) {

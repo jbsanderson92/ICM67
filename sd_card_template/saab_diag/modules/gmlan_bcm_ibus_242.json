@@ -1,0 +1,2769 @@
+{
+  "schema_version": 3,
+  "module": {
+    "module_id": "gmlan_bcm_ibus_242",
+    "code": "BCM",
+    "name": "Body Control Module",
+    "protocol": "GMLAN_ISOTP",
+    "bus": "IBUS_33K3",
+    "obd_pins": [
+      1
+    ],
+    "baud_rate": 33333,
+    "req_id": "0x242",
+    "resp_id": "0x642",
+    "uudt_id": "0x542",
+    "wakeup_id": "0x145",
+    "default_session": {
+      "service": "0x10",
+      "subfunction": "0x02"
+    },
+    "tester_present": {
+      "service": "0x3E",
+      "payload": "0x3E",
+      "interval_ms": 2500
+    },
+    "dtc_profile_id": "gmlan_body_dtc_a9_14",
+    "eras": [
+      "NG93_FACELIFT_08_11",
+      "NG93_MOST_03_06",
+      "NG93_TRANSITION_07"
+    ],
+    "year_ranges_seen": [
+      "2002-2002",
+      "2003-2003",
+      "2005-2005",
+      "2006-2006",
+      "2007-2007",
+      "2008-2009",
+      "2011-2011",
+      "2012-2012"
+    ]
+  },
+  "live_data_pids": [
+    {
+      "id": "did_gmlan_bcm_ibus_242_0x90",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Vehicle Identification Number (VIN)",
+      "service": "0x1A",
+      "did_or_pid": "0x90",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 136,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0x97",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "System Name / Engine Type",
+      "service": "0x1A",
+      "did_or_pid": "0x97",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 128,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0xc1",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Hardware Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xC1",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0xcb",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "End Model Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xCB",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0xc2",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Software Module Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xC2",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0xcc",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Base Model Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xCC",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0xdb",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Calibration Alpha Code",
+      "service": "0x1A",
+      "did_or_pid": "0xDB",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0x99",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Programming Date",
+      "service": "0x1A",
+      "did_or_pid": "0x99",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "bcd_date"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0x98",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Repair Shop / Tester Serial",
+      "service": "0x1A",
+      "did_or_pid": "0x98",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 80,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0x9a",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Diagnostic Data / State",
+      "service": "0x1A",
+      "did_or_pid": "0x9A",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0xb0",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ECU GMLAN Diagnostic Address",
+      "service": "0x1A",
+      "did_or_pid": "0xB0",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0x08_b0_m10_bcm_comfort_moveme",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Comfort Movement ($08)",
+      "service": "0x1A",
+      "did_or_pid": "0x08",
+      "byte_offset": 0,
+      "bit_offset": 4,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "No comfort opening or / Both comfort opening and",
+          "1": "Comfort opening only"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0x08_b0_m02_bcm_comfort_moveme",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Comfort Movement ($08)",
+      "service": "0x1A",
+      "did_or_pid": "0x08",
+      "byte_offset": 0,
+      "bit_offset": 1,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "No comfort opening or / Both comfort opening and",
+          "1": "Comfort opening only"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0x50_b0_mff_bcm_model_year",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Model Year ($50)",
+      "service": "0x1A",
+      "did_or_pid": "0x50",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "1": "2011",
+          "7": "2012"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0x06_b1_m18_bcm_body_style",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Body Style ($06)",
+      "service": "0x1A",
+      "did_or_pid": "0x06",
+      "byte_offset": 1,
+      "bit_offset": 3,
+      "bit_width": 2,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "Sedan",
+          "1": "Wagon"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0x07_b0_m20_bcm_body_style",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Body Style ($07)",
+      "service": "0x1A",
+      "did_or_pid": "0x07",
+      "byte_offset": 0,
+      "bit_offset": 5,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "Sedan",
+          "1": "Wagon"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0x07_b2_m80_bcm_body_style",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Body Style ($07)",
+      "service": "0x1A",
+      "did_or_pid": "0x07",
+      "byte_offset": 2,
+      "bit_offset": 7,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "Sedan",
+          "1": "Wagon"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0xba_b2_m08_bcm_body_style",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Body Style ($BA)",
+      "service": "0x1A",
+      "did_or_pid": "0xBA",
+      "byte_offset": 2,
+      "bit_offset": 3,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "Sedan",
+          "1": "Wagon"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0xba_b3_m04_bcm_radio",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Radio ($BA)",
+      "service": "0x1A",
+      "did_or_pid": "0xBA",
+      "byte_offset": 3,
+      "bit_offset": 2,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "EU",
+          "1": "Japan"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0xba_b0_m01_bcm_fuel_type",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Fuel Type ($BA)",
+      "service": "0x1A",
+      "did_or_pid": "0xBA",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "Diesel",
+          "1": "Petrol"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0x01_b1_mc0_bcm_seat_belt_init",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Seat Belt Initial Audible Warning ($01)",
+      "service": "0x1A",
+      "did_or_pid": "0x01",
+      "byte_offset": 1,
+      "bit_offset": 6,
+      "bit_width": 2,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "Without / With",
+          "1": "Japan, MY2009->"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0x07_b0_m02_bcm_market",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Market ($07)",
+      "service": "0x1A",
+      "did_or_pid": "0x07",
+      "byte_offset": 0,
+      "bit_offset": 1,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "EU / US",
+          "1": "GB / CA"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0xba_b3_m08_bcm_no_of_loudspea",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM No of loudspeakers ($BA)",
+      "service": "0x1A",
+      "did_or_pid": "0xBA",
+      "byte_offset": 3,
+      "bit_offset": 3,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "7 / 4",
+          "1": "9"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0xba_b3_m20_bcm_telephone",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Telephone ($BA)",
+      "service": "0x1A",
+      "did_or_pid": "0xBA",
+      "byte_offset": 3,
+      "bit_offset": 5,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "Prepared without Microphone",
+          "1": "Prepared with Microphone"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0xba_b3_m10_bcm_telephone",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Telephone ($BA)",
+      "service": "0x1A",
+      "did_or_pid": "0xBA",
+      "byte_offset": 3,
+      "bit_offset": 4,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "OnStar / Prepared without Microphone",
+          "1": "Prepared with Microphone"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0x07_b2_m02_bcm_trunk_switch_i",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Trunk Switch in Driver Door ($07)",
+      "service": "0x1A",
+      "did_or_pid": "0x07",
+      "byte_offset": 2,
+      "bit_offset": 1,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "Without",
+          "1": "With"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0x92_supplier_id",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ECU Supplier Code ($92)",
+      "service": "0x1A",
+      "did_or_pid": "0x92",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 72,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0xb2_mfg_data",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ECU Manufacturing Data ($B2)",
+      "service": "0x1A",
+      "did_or_pid": "0xB2",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 40,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0xd1_sw_ver_d1",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ECU Software Version ($D1)",
+      "service": "0x1A",
+      "did_or_pid": "0xD1",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_bcm_ibus_242_0xdc_base_alpha",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Base Calibration Alpha Code ($DC)",
+      "service": "0x1A",
+      "did_or_pid": "0xDC",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    }
+  ],
+  "actuator_tests": [
+    {
+      "id": "act_ae_gmlan_bcm_ibus_242_02_alarm_led",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Alarm / Immobilizer Status LED",
+      "service": "0xAE",
+      "cpid": "0x02",
+      "param_len": 1,
+      "control_bytes_activate": "0x7F",
+      "control_bytes_release": "0xFF",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_bcm_ibus_242_02_alarm_siren",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Anti-Theft Alarm Siren Test",
+      "service": "0xAE",
+      "cpid": "0x02",
+      "param_len": 1,
+      "control_bytes_activate": "0xBF",
+      "control_bytes_release": "0xFF",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_bcm_ibus_242_02_ultrasonic_pwr",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Ultrasonic Intrusion Sensor Feed",
+      "service": "0xAE",
+      "cpid": "0x02",
+      "param_len": 1,
+      "control_bytes_activate": "0xDF",
+      "control_bytes_release": "0xFF",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_bcm_ibus_242_04_hazard_sw_led",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Hazard Warning Switch LED",
+      "service": "0xAE",
+      "cpid": "0x04",
+      "param_len": 1,
+      "control_bytes_activate": "0x7F",
+      "control_bytes_release": "0xFF",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_bcm_ibus_242_04_demist_sw_led",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Rear Demist Switch LED",
+      "service": "0xAE",
+      "cpid": "0x04",
+      "param_len": 1,
+      "control_bytes_activate": "0x9F",
+      "control_bytes_release": "0xFF",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_bcm_ibus_242_05_courtesy_lamps",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Interior Courtesy Lamps ON",
+      "service": "0xAE",
+      "cpid": "0x05",
+      "param_len": 1,
+      "control_bytes_activate": "0x00",
+      "control_bytes_release": "0xFF",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_bcm_ibus_242_05_panel_bulb_pwm",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Panel Backlight Bulb PWM",
+      "service": "0xAE",
+      "cpid": "0x05",
+      "param_len": 1,
+      "control_bytes_activate": "0x7F",
+      "control_bytes_release": "0xFF",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_bcm_ibus_242_05_panel_led_pwm",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Panel Backlight LED PWM",
+      "service": "0xAE",
+      "cpid": "0x05",
+      "param_len": 1,
+      "control_bytes_activate": "0xBF",
+      "control_bytes_release": "0xFF",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_bcm_ibus_242_06_fuel_lid_lock",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Fuel Filler Flap Lock",
+      "service": "0xAE",
+      "cpid": "0x06",
+      "param_len": 1,
+      "control_bytes_activate": "0x7F",
+      "control_bytes_release": "0xFF",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_bcm_ibus_242_06_fuel_lid_unlock",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Fuel Filler Flap Unlock",
+      "service": "0xAE",
+      "cpid": "0x06",
+      "param_len": 1,
+      "control_bytes_activate": "0xBF",
+      "control_bytes_release": "0xFF",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    }
+  ],
+  "configurations_3b": [
+    {
+      "id": "cfg_gmlan_bcm_ibus_242_did_08_b0_m10_comfort_movement",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Comfort Movement",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 1,
+      "byte_index": 0,
+      "bitmask": "0x10",
+      "bit_shift": 4,
+      "options": {
+        "No comfort opening or": "0x00",
+        "Both comfort opening and": "0x00",
+        "Comfort opening only": "0x10"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "No comfort opening or": "0x00",
+        "Both comfort opening and": "0x00",
+        "Comfort opening only": "0x10"
+      },
+      "value_to_label": {
+        "0x00": "No comfort opening or / Both comfort opening and",
+        "0x10": "Comfort opening only"
+      }
+    },
+    {
+      "id": "cfg_gmlan_bcm_ibus_242_did_08_b0_m02_comfort_movement",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Comfort Movement",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x08",
+      "did_length_bytes": 1,
+      "byte_index": 0,
+      "bitmask": "0x02",
+      "bit_shift": 1,
+      "options": {
+        "No comfort opening or": "0x00",
+        "Both comfort opening and": "0x00",
+        "Comfort opening only": "0x02"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "No comfort opening or": "0x00",
+        "Both comfort opening and": "0x00",
+        "Comfort opening only": "0x02"
+      },
+      "value_to_label": {
+        "0x00": "No comfort opening or / Both comfort opening and",
+        "0x02": "Comfort opening only"
+      }
+    },
+    {
+      "id": "cfg_gmlan_bcm_ibus_242_did_50_b0_mff_model_year",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Model Year",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x50",
+      "did_length_bytes": 1,
+      "byte_index": 0,
+      "bitmask": "0xFF",
+      "bit_shift": 0,
+      "options": {
+        "2011": "0x01",
+        "2012": "0x07"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "2011": "0x01",
+        "2012": "0x07"
+      },
+      "value_to_label": {
+        "0x01": "2011",
+        "0x07": "2012"
+      }
+    },
+    {
+      "id": "cfg_gmlan_bcm_ibus_242_did_06_b1_m18_body_style",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Body Style",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x06",
+      "did_length_bytes": 3,
+      "byte_index": 1,
+      "bitmask": "0x18",
+      "bit_shift": 3,
+      "options": {
+        "Sedan": "0x00",
+        "Wagon": "0x08"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Sedan": "0x00",
+        "Wagon": "0x08"
+      },
+      "value_to_label": {
+        "0x00": "Sedan",
+        "0x08": "Wagon"
+      }
+    },
+    {
+      "id": "cfg_gmlan_bcm_ibus_242_did_07_b0_m20_body_style",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Body Style",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x07",
+      "did_length_bytes": 3,
+      "byte_index": 0,
+      "bitmask": "0x20",
+      "bit_shift": 5,
+      "options": {
+        "Sedan": "0x00",
+        "Wagon": "0x20"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Sedan": "0x00",
+        "Wagon": "0x20"
+      },
+      "value_to_label": {
+        "0x00": "Sedan",
+        "0x20": "Wagon"
+      }
+    },
+    {
+      "id": "cfg_gmlan_bcm_ibus_242_did_07_b2_m80_body_style",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Body Style",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x07",
+      "did_length_bytes": 3,
+      "byte_index": 2,
+      "bitmask": "0x80",
+      "bit_shift": 7,
+      "options": {
+        "Sedan": "0x00",
+        "Wagon": "0x80"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Sedan": "0x00",
+        "Wagon": "0x80"
+      },
+      "value_to_label": {
+        "0x00": "Sedan",
+        "0x80": "Wagon"
+      }
+    },
+    {
+      "id": "cfg_gmlan_bcm_ibus_242_did_ba_b2_m08_body_style",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Body Style",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0xBA",
+      "did_length_bytes": 5,
+      "byte_index": 2,
+      "bitmask": "0x08",
+      "bit_shift": 3,
+      "options": {
+        "Sedan": "0x00",
+        "Wagon": "0x08"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Sedan": "0x00",
+        "Wagon": "0x08"
+      },
+      "value_to_label": {
+        "0x00": "Sedan",
+        "0x08": "Wagon"
+      }
+    },
+    {
+      "id": "cfg_gmlan_bcm_ibus_242_did_ba_b3_m04_radio",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Radio",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0xBA",
+      "did_length_bytes": 5,
+      "byte_index": 3,
+      "bitmask": "0x04",
+      "bit_shift": 2,
+      "options": {
+        "EU": "0x00",
+        "Japan": "0x04"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "EU": "0x00",
+        "Japan": "0x04"
+      },
+      "value_to_label": {
+        "0x00": "EU",
+        "0x04": "Japan"
+      }
+    },
+    {
+      "id": "cfg_gmlan_bcm_ibus_242_did_ba_b0_m01_fuel_type",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Fuel Type",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0xBA",
+      "did_length_bytes": 5,
+      "byte_index": 0,
+      "bitmask": "0x01",
+      "bit_shift": 0,
+      "options": {
+        "Diesel": "0x00",
+        "Petrol": "0x01"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Diesel": "0x00",
+        "Petrol": "0x01"
+      },
+      "value_to_label": {
+        "0x00": "Diesel",
+        "0x01": "Petrol"
+      }
+    },
+    {
+      "id": "cfg_gmlan_bcm_ibus_242_did_01_b1_mc0_seat_belt_initial_",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Seat Belt Initial Audible Warning",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x01",
+      "did_length_bytes": 2,
+      "byte_index": 1,
+      "bitmask": "0xC0",
+      "bit_shift": 6,
+      "options": {
+        "Without": "0x00",
+        "With": "0x00",
+        "Japan, MY2009->": "0x40"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Without": "0x00",
+        "With": "0x00",
+        "Japan, MY2009->": "0x40"
+      },
+      "value_to_label": {
+        "0x00": "Without / With",
+        "0x40": "Japan, MY2009->"
+      }
+    },
+    {
+      "id": "cfg_gmlan_bcm_ibus_242_did_01_b1_mc0_market",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Market",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x01",
+      "did_length_bytes": 2,
+      "byte_index": 1,
+      "bitmask": "0xC0",
+      "bit_shift": 6,
+      "options": {
+        "GB": "0x00",
+        "PA": "0x00",
+        "EU": "0x40",
+        "US": "0x40",
+        "AU": "0x80",
+        "CA": "0x80",
+        "LA": "0xC0"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "GB": "0x00",
+        "PA": "0x00",
+        "EU": "0x40",
+        "US": "0x40",
+        "AU": "0x80",
+        "CA": "0x80",
+        "LA": "0xC0"
+      },
+      "value_to_label": {
+        "0x00": "GB / PA",
+        "0x40": "EU / US",
+        "0x80": "AU / CA",
+        "0xC0": "LA"
+      }
+    },
+    {
+      "id": "cfg_gmlan_bcm_ibus_242_did_07_b0_m20_market",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Market",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x07",
+      "did_length_bytes": 3,
+      "byte_index": 0,
+      "bitmask": "0x20",
+      "bit_shift": 5,
+      "options": {
+        "EU": "0x00",
+        "GB": "0x20",
+        "US": "0x20",
+        "CA": "0x20"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "EU": "0x00",
+        "GB": "0x20",
+        "US": "0x20",
+        "CA": "0x20"
+      },
+      "value_to_label": {
+        "0x00": "EU",
+        "0x20": "GB / US / CA"
+      }
+    },
+    {
+      "id": "cfg_gmlan_bcm_ibus_242_did_07_b0_m02_market",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Market",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x07",
+      "did_length_bytes": 3,
+      "byte_index": 0,
+      "bitmask": "0x02",
+      "bit_shift": 1,
+      "options": {
+        "EU": "0x00",
+        "US": "0x00",
+        "GB": "0x02",
+        "CA": "0x02"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "EU": "0x00",
+        "US": "0x00",
+        "GB": "0x02",
+        "CA": "0x02"
+      },
+      "value_to_label": {
+        "0x00": "EU / US",
+        "0x02": "GB / CA"
+      }
+    },
+    {
+      "id": "cfg_gmlan_bcm_ibus_242_did_07_b2_m80_market",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Market",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x07",
+      "did_length_bytes": 3,
+      "byte_index": 2,
+      "bitmask": "0x80",
+      "bit_shift": 7,
+      "options": {
+        "US": "0x00",
+        "EU": "0x00",
+        "CA": "0x80",
+        "GB": "0x80"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "US": "0x00",
+        "EU": "0x00",
+        "CA": "0x80",
+        "GB": "0x80"
+      },
+      "value_to_label": {
+        "0x00": "US / EU",
+        "0x80": "CA / GB"
+      }
+    },
+    {
+      "id": "cfg_gmlan_bcm_ibus_242_did_50_b0_mff_market",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Market",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x50",
+      "did_length_bytes": 1,
+      "byte_index": 0,
+      "bitmask": "0xFF",
+      "bit_shift": 0,
+      "options": {
+        "EU": "0x00",
+        "US": "0x00",
+        "GB": "0x01",
+        "CA": "0x01",
+        "ME": "0x02",
+        "AU": "0x03",
+        "PA": "0x04",
+        "LA": "0x05"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "EU": "0x00",
+        "US": "0x00",
+        "GB": "0x01",
+        "CA": "0x01",
+        "ME": "0x02",
+        "AU": "0x03",
+        "PA": "0x04",
+        "LA": "0x05"
+      },
+      "value_to_label": {
+        "0x00": "EU / US",
+        "0x01": "GB / CA",
+        "0x02": "ME",
+        "0x03": "AU",
+        "0x04": "PA",
+        "0x05": "LA"
+      }
+    },
+    {
+      "id": "cfg_gmlan_bcm_ibus_242_did_ba_b3_m04_market",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Market",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0xBA",
+      "did_length_bytes": 5,
+      "byte_index": 3,
+      "bitmask": "0x04",
+      "bit_shift": 2,
+      "options": {
+        "EU": "0x00",
+        "ME": "0x04",
+        "GB": "0x04"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "EU": "0x00",
+        "ME": "0x04",
+        "GB": "0x04"
+      },
+      "value_to_label": {
+        "0x00": "EU",
+        "0x04": "ME / GB"
+      }
+    },
+    {
+      "id": "cfg_gmlan_bcm_ibus_242_did_ba_b3_m08_no_of_loudspeakers",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM No of loudspeakers",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0xBA",
+      "did_length_bytes": 5,
+      "byte_index": 3,
+      "bitmask": "0x08",
+      "bit_shift": 3,
+      "options": {
+        "7": "0x00",
+        "4": "0x00",
+        "9": "0x08"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "7": "0x00",
+        "4": "0x00",
+        "9": "0x08"
+      },
+      "value_to_label": {
+        "0x00": "7 / 4",
+        "0x08": "9"
+      }
+    },
+    {
+      "id": "cfg_gmlan_bcm_ibus_242_did_ba_b3_m20_telephone",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Telephone",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0xBA",
+      "did_length_bytes": 5,
+      "byte_index": 3,
+      "bitmask": "0x20",
+      "bit_shift": 5,
+      "options": {
+        "Prepared without Microphone": "0x00",
+        "Prepared with Microphone": "0x20"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Prepared without Microphone": "0x00",
+        "Prepared with Microphone": "0x20"
+      },
+      "value_to_label": {
+        "0x00": "Prepared without Microphone",
+        "0x20": "Prepared with Microphone"
+      }
+    },
+    {
+      "id": "cfg_gmlan_bcm_ibus_242_did_ba_b3_m10_telephone",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Telephone",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0xBA",
+      "did_length_bytes": 5,
+      "byte_index": 3,
+      "bitmask": "0x10",
+      "bit_shift": 4,
+      "options": {
+        "OnStar": "0x00",
+        "Prepared without Microphone": "0x00",
+        "Prepared with Microphone": "0x10"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "OnStar": "0x00",
+        "Prepared without Microphone": "0x00",
+        "Prepared with Microphone": "0x10"
+      },
+      "value_to_label": {
+        "0x00": "OnStar / Prepared without Microphone",
+        "0x10": "Prepared with Microphone"
+      }
+    },
+    {
+      "id": "cfg_gmlan_bcm_ibus_242_did_07_b2_m02_trunk_switch_in_dr",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "BCM Trunk Switch in Driver Door",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x07",
+      "did_length_bytes": 3,
+      "byte_index": 2,
+      "bitmask": "0x02",
+      "bit_shift": 1,
+      "options": {
+        "Without": "0x00",
+        "With": "0x02"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Without": "0x00",
+        "With": "0x02"
+      },
+      "value_to_label": {
+        "0x00": "Without",
+        "0x02": "With"
+      }
+    }
+  ],
+  "procedures": [
+    {
+      "id": "proc_ident_dtc_gmlan_bcm_ibus_242",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "diagnostics_and_dtc",
+      "title": "BCM Identification & Fault Code Scan",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x90",
+          "save_as": "vin"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0xCB",
+          "save_as": "part_num"
+        },
+        {
+          "op": "read_dtc",
+          "service": "0xA9",
+          "subfunction": "0x81",
+          "status_mask": "0xFF"
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_bcm_ibus_242_did_08_b0_m10_comfort_movement",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure BCM Comfort Movement",
+      "config_ref": "cfg_gmlan_bcm_ibus_242_did_08_b0_m10_comfort_movement",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 0,
+          "bitmask": "0x10",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "No comfort opening or",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_bcm_ibus_242_did_08_b0_m02_comfort_movement",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure BCM Comfort Movement",
+      "config_ref": "cfg_gmlan_bcm_ibus_242_did_08_b0_m02_comfort_movement",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x08",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 0,
+          "bitmask": "0x02",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "No comfort opening or",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x08",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_bcm_ibus_242_did_50_b0_mff_model_year",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure BCM Model Year",
+      "config_ref": "cfg_gmlan_bcm_ibus_242_did_50_b0_mff_model_year",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x50",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 0,
+          "bitmask": "0xFF",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "2011",
+          "default_hex": "0x01"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x50",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_bcm_ibus_242_did_06_b1_m18_body_style",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure BCM Body Style",
+      "config_ref": "cfg_gmlan_bcm_ibus_242_did_06_b1_m18_body_style",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x06",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 1,
+          "bitmask": "0x18",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Sedan",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x06",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_bcm_ibus_242_did_07_b0_m20_body_style",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure BCM Body Style",
+      "config_ref": "cfg_gmlan_bcm_ibus_242_did_07_b0_m20_body_style",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x07",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 0,
+          "bitmask": "0x20",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Sedan",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x07",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_bcm_ibus_242_did_07_b2_m80_body_style",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure BCM Body Style",
+      "config_ref": "cfg_gmlan_bcm_ibus_242_did_07_b2_m80_body_style",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x07",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 2,
+          "bitmask": "0x80",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Sedan",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x07",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_bcm_ibus_242_did_ba_b2_m08_body_style",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure BCM Body Style",
+      "config_ref": "cfg_gmlan_bcm_ibus_242_did_ba_b2_m08_body_style",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0xBA",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 2,
+          "bitmask": "0x08",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Sedan",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0xBA",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_bcm_ibus_242_did_ba_b3_m04_radio",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure BCM Radio",
+      "config_ref": "cfg_gmlan_bcm_ibus_242_did_ba_b3_m04_radio",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0xBA",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 3,
+          "bitmask": "0x04",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "EU",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0xBA",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_bcm_ibus_242_did_ba_b0_m01_fuel_type",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure BCM Fuel Type",
+      "config_ref": "cfg_gmlan_bcm_ibus_242_did_ba_b0_m01_fuel_type",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0xBA",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 0,
+          "bitmask": "0x01",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Diesel",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0xBA",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_bcm_ibus_242_did_01_b1_mc0_seat_belt_initial_",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure BCM Seat Belt Initial Audible Warning",
+      "config_ref": "cfg_gmlan_bcm_ibus_242_did_01_b1_mc0_seat_belt_initial_",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x01",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 1,
+          "bitmask": "0xC0",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Without",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x01",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_bcm_ibus_242_did_01_b1_mc0_market",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure BCM Market",
+      "config_ref": "cfg_gmlan_bcm_ibus_242_did_01_b1_mc0_market",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x01",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 1,
+          "bitmask": "0xC0",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "GB",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x01",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_bcm_ibus_242_did_07_b0_m20_market",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure BCM Market",
+      "config_ref": "cfg_gmlan_bcm_ibus_242_did_07_b0_m20_market",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x07",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 0,
+          "bitmask": "0x20",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "EU",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x07",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_bcm_ibus_242_did_07_b0_m02_market",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure BCM Market",
+      "config_ref": "cfg_gmlan_bcm_ibus_242_did_07_b0_m02_market",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x07",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 0,
+          "bitmask": "0x02",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "EU",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x07",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_bcm_ibus_242_did_07_b2_m80_market",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure BCM Market",
+      "config_ref": "cfg_gmlan_bcm_ibus_242_did_07_b2_m80_market",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x07",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 2,
+          "bitmask": "0x80",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "US",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x07",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_bcm_ibus_242_did_50_b0_mff_market",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure BCM Market",
+      "config_ref": "cfg_gmlan_bcm_ibus_242_did_50_b0_mff_market",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x50",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 0,
+          "bitmask": "0xFF",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "EU",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x50",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_bcm_ibus_242_did_ba_b3_m04_market",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure BCM Market",
+      "config_ref": "cfg_gmlan_bcm_ibus_242_did_ba_b3_m04_market",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0xBA",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 3,
+          "bitmask": "0x04",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "EU",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0xBA",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_bcm_ibus_242_did_ba_b3_m08_no_of_loudspeakers",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure BCM No of loudspeakers",
+      "config_ref": "cfg_gmlan_bcm_ibus_242_did_ba_b3_m08_no_of_loudspeakers",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0xBA",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 3,
+          "bitmask": "0x08",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "7",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0xBA",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_bcm_ibus_242_did_ba_b3_m20_telephone",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure BCM Telephone",
+      "config_ref": "cfg_gmlan_bcm_ibus_242_did_ba_b3_m20_telephone",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0xBA",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 3,
+          "bitmask": "0x20",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Prepared without Microphone",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0xBA",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_bcm_ibus_242_did_ba_b3_m10_telephone",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure BCM Telephone",
+      "config_ref": "cfg_gmlan_bcm_ibus_242_did_ba_b3_m10_telephone",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0xBA",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 3,
+          "bitmask": "0x10",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "OnStar",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0xBA",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_bcm_ibus_242_did_07_b2_m02_trunk_switch_in_dr",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure BCM Trunk Switch in Driver Door",
+      "config_ref": "cfg_gmlan_bcm_ibus_242_did_07_b2_m02_trunk_switch_in_dr",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x07",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 2,
+          "bitmask": "0x02",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Without",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x07",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_bcm_ibus_242_02_alarm_led",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "BCM Alarm / Immobilizer Status LED",
+      "actuator_ref": "act_ae_gmlan_bcm_ibus_242_02_alarm_led",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x02",
+          "control_bytes": "0x7F"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_bcm_ibus_242_02_alarm_siren",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "BCM Anti-Theft Alarm Siren Test",
+      "actuator_ref": "act_ae_gmlan_bcm_ibus_242_02_alarm_siren",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x02",
+          "control_bytes": "0xBF"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_bcm_ibus_242_02_ultrasonic_pwr",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "BCM Ultrasonic Intrusion Sensor Feed",
+      "actuator_ref": "act_ae_gmlan_bcm_ibus_242_02_ultrasonic_pwr",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x02",
+          "control_bytes": "0xDF"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_bcm_ibus_242_04_hazard_sw_led",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "BCM Hazard Warning Switch LED",
+      "actuator_ref": "act_ae_gmlan_bcm_ibus_242_04_hazard_sw_led",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x04",
+          "control_bytes": "0x7F"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_bcm_ibus_242_04_demist_sw_led",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "BCM Rear Demist Switch LED",
+      "actuator_ref": "act_ae_gmlan_bcm_ibus_242_04_demist_sw_led",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x04",
+          "control_bytes": "0x9F"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_bcm_ibus_242_05_courtesy_lamps",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "BCM Interior Courtesy Lamps ON",
+      "actuator_ref": "act_ae_gmlan_bcm_ibus_242_05_courtesy_lamps",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x05",
+          "control_bytes": "0x00"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_bcm_ibus_242_05_panel_bulb_pwm",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "BCM Panel Backlight Bulb PWM",
+      "actuator_ref": "act_ae_gmlan_bcm_ibus_242_05_panel_bulb_pwm",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x05",
+          "control_bytes": "0x7F"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_bcm_ibus_242_05_panel_led_pwm",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "BCM Panel Backlight LED PWM",
+      "actuator_ref": "act_ae_gmlan_bcm_ibus_242_05_panel_led_pwm",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x05",
+          "control_bytes": "0xBF"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_bcm_ibus_242_06_fuel_lid_lock",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "BCM Fuel Filler Flap Lock",
+      "actuator_ref": "act_ae_gmlan_bcm_ibus_242_06_fuel_lid_lock",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x06",
+          "control_bytes": "0x7F"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_bcm_ibus_242_06_fuel_lid_unlock",
+      "module_id": "gmlan_bcm_ibus_242",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "BCM Fuel Filler Flap Unlock",
+      "actuator_ref": "act_ae_gmlan_bcm_ibus_242_06_fuel_lid_unlock",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x06",
+          "control_bytes": "0xBF"
+        }
+      ]
+    }
+  ]
+}

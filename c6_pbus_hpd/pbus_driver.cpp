@@ -84,6 +84,9 @@ bool PBusDriver::installTwaiDriver(bool listenOnly) {
         listenOnly ? TWAI_MODE_LISTEN_ONLY : TWAI_MODE_NORMAL);
     g.rx_queue_len = 256;
     g.tx_queue_len = 32;
+    // Honest link-state alerts (consumed non-blocking in poll(); no callbacks / no extra tasks)
+    g.alerts_enabled = TWAI_ALERT_TX_FAILED | TWAI_ALERT_ERR_PASS | TWAI_ALERT_ERR_ACTIVE |
+                       TWAI_ALERT_BUS_OFF | TWAI_ALERT_BUS_RECOVERED;
 
     twai_timing_config_t t = TWAI_TIMING_CONFIG_500KBITS();
 #if SOC_TWAI_CLK_SUPPORT_XTAL
@@ -101,6 +104,7 @@ bool PBusDriver::installTwaiDriver(bool listenOnly) {
     twaiReady_  = (twai_start() == ESP_OK);
     listenOnly_ = listenOnly;
     busOff_     = false;
+    errPassive_ = false;
     twaiState_  = twaiReady_ ? static_cast<uint8_t>(TWAI_STATE_RUNNING) : 0xFFU;
     return twaiReady_;
 }
@@ -118,15 +122,9 @@ void PBusDriver::setListenOnly(bool listenOnly) {
 }
 
 void PBusDriver::loadBusModeNvs() {
-    debugMode_  = DEFAULT_DEBUG_BUS_MODE;
-    busTxFlags_ = DEFAULT_BUS_TX_FLAGS;
-    if (prefs_.begin("icm2_p1", true)) {
-        debugMode_  = prefs_.getUChar("dbg", DEFAULT_DEBUG_BUS_MODE);
-        busTxFlags_ = prefs_.getUChar("txf", DEFAULT_BUS_TX_FLAGS);
-        prefs_.end();
-    }
-    if (debugMode_ > ICM_DBG_MODE_MAX) debugMode_ = DEFAULT_DEBUG_BUS_MODE;
-    busTxFlags_ &= 0x7FU;
+    // Diagnostic-safe boot default: ALWAYS start in PASSIVE (zero P-Bus TX on boot)
+    debugMode_  = ICM_DBG_ON_PASSIVE;
+    busTxFlags_ = 0x00U;
 }
 
 void PBusDriver::saveBusModeNvs() {
@@ -241,10 +239,8 @@ void PBusDriver::applyBusModeConfig(uint8_t dbgMode, uint8_t txFlags, uint32_t n
         saveBusModeNvs();
     }
 
-    // Keep P-Bus TWAI in TWAI_MODE_NORMAL with strict software TX gating so user-initiated GoCAN works in all modes
-    if (debugMode_ != ICM_DBG_OFF && debugMode_ != ICM_DBG_ON_FAKE) {
-        stopCrankNow(nowMs, false);
-    }
+    // Keep P-Bus TWAI in TWAI_MODE_NORMAL with strict software TX gating so user-initiated GoCAN & Push-Start work in all modes
+    (void)nowMs;
     if ((busTxFlags_ & ICM_BUSTX_T8_CARD7_POLL) == 0U) {
         t8State_ = T8_POLL_IDLE;
     }
@@ -294,6 +290,12 @@ bool PBusDriver::begin(IcmRouter* router) {
     twaiState_         = 0xFFU;
     twaiBusErr_        = 0U;
     prevHealthy_       = false;
+    lastExternalRxMs_  = 0U;
+    hasExternalRx_     = false;
+    wokeFromSleepEdge_ = false;
+    uartSleepActive_   = false;
+    lastTxAttemptMs_   = 0U;
+    lastTxAbortMs_     = 0U;
     for (uint8_t i = 0; i < 4U; i++) {
         lastRxIds_[i] = 0xFFFFU;
     }
@@ -309,9 +311,22 @@ bool PBusDriver::begin(IcmRouter* router) {
     lastS3HbMs_                = 0U;
     lastPowerStateMs_          = 0U;
     last110ValidMs_            = 0U;
-    haveCim140_                = false;
-    lastCim140Ms_              = 0U;
-    crankCtr140_               = 0U;
+    lastRpmValidMs_            = 0U;
+    last280ValidMs_            = 0U;
+    last320ValidMs_            = 0U;
+    zeroSpeedSinceMs_          = 0U;
+    memset(lastRx380_, 0, sizeof(lastRx380_));
+    haveRx380_                 = false;
+    lastRx380Ms_               = 0U;
+    memset(crankBase380_, 0, sizeof(crankBase380_));
+    crankCnt380_               = 0U;
+    engineRanThisIgnCycle_     = false;
+    cimMuted28_                = false;
+    crankPhase_                = CRANK_PHASE_IDLE;
+    crankRearmRem_             = 0U;
+    crankReleaseStep_          = 0U;
+    crankNextStepMs_           = 0U;
+    lastCim3ETxMs_             = 0U;
     crankActive_               = false;
     requireStopBeforeNextHold_ = false;
     forceTelemEmit_            = false;
@@ -319,8 +334,6 @@ bool PBusDriver::begin(IcmRouter* router) {
     lastCrankCmdMs_            = 0U;
     crankHoldTtlMs_            = PUSH_START_CMD_TTL_MS;
     crankCooldownUntilMs_      = 0U;
-    lastCrank140TxMs_          = 0U;
-    lastCrank488TxMs_          = 0U;
     havePowerState_            = false;
     synthActive_               = false;
     synthBatchCount_           = ICM_CAN_BATCH_MAX_RECORDS;
@@ -368,15 +381,29 @@ void PBusDriver::setFlashSafeMode(bool en, uint32_t nowMs) {
     if (en == flashSafeMode_) {
         return;
     }
-    flashSafeMode_ = en;
     if (en) {
-        stopCrankNow(nowMs, false);
+        if (crankActive_ || cimMuted28_) {
+            stopCrankNow(nowMs, false);
+#if PUSH_START_PBUS_CRANK_ENABLE
+            // Enqueue remaining RUN + 2x $20 release frames into TWAI TX FIFO before latching flashSafeMode_
+            if (cimMuted28_) {
+                sendCrank380Frame(0x02U);
+                sendCim245Cmd(0x20U);
+                sendCim245Cmd(0x20U);
+                cimMuted28_       = false;
+                crankPhase_       = CRANK_PHASE_IDLE;
+                crankReleaseStep_ = 0U;
+            }
+#endif
+        }
+        flashSafeMode_ = true;
         scanner_.abort();
         synthActive_ = false;
         t8State_     = T8_POLL_IDLE;
         setListenOnly(false);
         diag_.setPermissions(false, false);
     } else {
+        flashSafeMode_ = false;
         const bool allowObus = (busTxFlags_ & ICM_BUSTX_VIRTUAL_OBUS) != 0U;
         diag_.setPermissions(allowObus, allowObus);
         syncDiagMarriageState();
@@ -428,6 +455,29 @@ void PBusDriver::handleBitrateCmd(const IcmCanBitratePayload& req) {
     }
 }
 
+void PBusDriver::abortStalePendingTx(uint32_t nowMs) {
+    if (!twaiReady_) return;
+    (void)twai_clear_transmit_queue();
+    twai_status_info_t st{};
+    if (twai_get_status_info(&st) != ESP_OK) return;
+    if (st.state == TWAI_STATE_BUS_OFF) {
+        busOff_ = true;
+        (void)twai_initiate_recovery();
+        return;
+    }
+    if (st.state == TWAI_STATE_STOPPED) {
+        (void)twai_start();
+        return;
+    }
+    if (st.state == TWAI_STATE_RUNNING && st.msgs_to_tx > 0U && !listenOnly_ &&
+        !hasExternalActivityWithin(nowMs, 500UL) &&
+        (lastTxAbortMs_ == 0U || icm_elapsed_ms(nowMs, lastTxAbortMs_) >= 20UL)) {
+        lastTxAbortMs_ = nowMs;
+        (void)twai_stop();
+        (void)twai_start();
+    }
+}
+
 bool PBusDriver::ensureTwaiRunning() {
     if (!twaiReady_) return false;
     twai_status_info_t st{};
@@ -435,10 +485,25 @@ bool PBusDriver::ensureTwaiRunning() {
         return false;
     }
     if (st.state == TWAI_STATE_BUS_OFF) {
-        twai_initiate_recovery();
-        twai_get_status_info(&st);
-    } else if (st.state == TWAI_STATE_STOPPED) {
-        twai_start();
+        (void)twai_clear_transmit_queue();
+        (void)twai_initiate_recovery();
+        twaiState_  = static_cast<uint8_t>(st.state);
+        twaiTxErr_  = (st.tx_error_counter > 255U) ? 255U : static_cast<uint8_t>(st.tx_error_counter);
+        twaiRxErr_  = (st.rx_error_counter > 255U) ? 255U : static_cast<uint8_t>(st.rx_error_counter);
+        twaiBusErr_ = st.bus_error_count;
+        busOff_     = true;
+        return false;
+    }
+    if (st.state == TWAI_STATE_RECOVERING) {
+        twaiState_  = static_cast<uint8_t>(st.state);
+        twaiTxErr_  = (st.tx_error_counter > 255U) ? 255U : static_cast<uint8_t>(st.tx_error_counter);
+        twaiRxErr_  = (st.rx_error_counter > 255U) ? 255U : static_cast<uint8_t>(st.rx_error_counter);
+        twaiBusErr_ = st.bus_error_count;
+        busOff_     = true;
+        return false;
+    }
+    if (st.state == TWAI_STATE_STOPPED) {
+        (void)twai_start();
         twai_get_status_info(&st);
     }
     twaiState_  = static_cast<uint8_t>(st.state);
@@ -532,7 +597,7 @@ bool PBusDriver::isFlasherDiagRespId(uint16_t id) const {
 void PBusDriver::learnInjectedTxId(uint16_t canId) {
     if (canId >= 0x7E0U && canId <= 0x7E7U) {
         learnedRespId_ = static_cast<uint16_t>(canId + 8U);
-        learnedUudtId_ = 0U;
+        learnedUudtId_ = static_cast<uint16_t>(canId - 0x1F8U);   // 0x7E0..0x7E7 -> 0x5E8..0x5EF
     } else if (canId >= 0x200U && canId <= 0x3FFU) {
         learnedRespId_ = static_cast<uint16_t>(canId + 0x400U);   // e.g. 0x245 -> 0x645
         learnedUudtId_ = static_cast<uint16_t>(canId + 0x300U);   // e.g. 0x245 -> 0x545
@@ -551,19 +616,42 @@ void PBusDriver::forwardDiagFrame(uint16_t canId, const uint8_t* data, uint8_t d
         memcpy(f.data, data, f.dlc);
     }
     if (!router_->send(ICM_NODE_S3_MASTER, ICM_MSG_CAN_FRAME, ICM_FLAG_HIGH_PRIO, &f, sizeof(f))) {
-        dropCount_++;
+        // Flush queued HIGH_PRIO packets into UART TX FIFO so back-to-back 500k UUDT $A9 bursts never drop frames
+        router_->serviceTx();
+        if (!router_->send(ICM_NODE_S3_MASTER, ICM_MSG_CAN_FRAME, ICM_FLAG_HIGH_PRIO, &f, sizeof(f))) {
+            dropCount_++;
+            return;
+        }
     }
+    router_->serviceTx();
 }
 
 bool PBusDriver::waitTxDrained(uint32_t timeoutMs) {
     // Real TWAI completion: msgs_to_tx counts queued + in-flight frames; it only reaches 0 once the
     // frame was ACKed on the bus. A missing ACK (no node awake) keeps it pending -> report failure.
+    if (timeoutMs > 5U) timeoutMs = 5U;
     const uint32_t t0 = millis();
     twai_status_info_t st{};
     for (;;) {
         if (twai_get_status_info(&st) != ESP_OK) return false;
         if (st.msgs_to_tx == 0U) return st.state == TWAI_STATE_RUNNING;
-        if ((millis() - t0) >= timeoutMs) return false;
+        if (st.state != TWAI_STATE_RUNNING || st.tx_error_counter >= 128U) {
+            const uint32_t failMs = millis();
+            errPassive_    = (st.tx_error_counter >= 128U);
+            txFailPending_ = true;
+            lastTxFailMs_  = failMs;
+            abortStalePendingTx(failMs);
+            return false;
+        }
+        if ((millis() - t0) >= timeoutMs) {
+            const uint32_t failMs = millis();
+            txFailPending_ = true;
+            lastTxFailMs_  = failMs;
+            if (!hasExternalActivityWithin(failMs, 500UL)) {
+                abortStalePendingTx(failMs);
+            }
+            return false;
+        }
         delayMicroseconds(100);
     }
 }
@@ -663,12 +751,27 @@ void PBusDriver::decodePBusFrame(const twai_message_t& msg, uint32_t nowMs) {
                 }
                 telem_.rpm      = newRpm;
                 lastRpmValidMs_ = nowMs;
-                if (telem_.rpm > PUSH_START_RPM_CUTOFF && crankActive_) {
-                    stopCrankNow(nowMs, true);
+                if (telem_.rpm >= PUSH_START_RPM_CUTOFF) {
+                    engineRanThisIgnCycle_ = true;
+                    if (crankActive_) {
+                        stopCrankNow(nowMs, true);
+                    }
                 }
                 if (dlc >= 5U && (last280ValidMs_ == 0U || icm_elapsed_ms(nowMs, last280ValidMs_) > 300UL)) {
                     const uint16_t spd10 = static_cast<uint16_t>((static_cast<uint16_t>(d[3]) << 8) | d[4]);
-                    if (spd10 <= 2736U) telem_.speed_kph10 = spd10;
+                    if (spd10 <= 2736U) {
+                        telem_.speed_kph10 = spd10;
+                        if (spd10 == 0U) {
+                            if (zeroSpeedSinceMs_ == 0U) {
+                                zeroSpeedSinceMs_ = (nowMs == 0U) ? 1U : nowMs;
+                            }
+                        } else {
+                            zeroSpeedSinceMs_ = 0U;
+                            if (crankActive_) {
+                                stopCrankNow(nowMs, false);
+                            }
+                        }
+                    }
                 }
             }
             break;
@@ -683,8 +786,15 @@ void PBusDriver::decodePBusFrame(const twai_message_t& msg, uint32_t nowMs) {
                     telem_.rpm      = r;
                     last110ValidMs_ = nowMs;
                     lastRpmValidMs_ = nowMs;
-                    if (crankActive_ && telem_.rpm > PUSH_START_RPM_CUTOFF) {
-                        stopCrankNow(nowMs, true);
+                    if (telem_.speed_kph10 == 0U && zeroSpeedSinceMs_ == 0U &&
+                        (last280ValidMs_ == 0U || icm_elapsed_ms(nowMs, last280ValidMs_) > 500UL)) {
+                        zeroSpeedSinceMs_ = (nowMs == 0U) ? 1U : nowMs;
+                    }
+                    if (telem_.rpm >= PUSH_START_RPM_CUTOFF) {
+                        engineRanThisIgnCycle_ = true;
+                        if (crankActive_) {
+                            stopCrankNow(nowMs, true);
+                        }
                     }
                 }
             }
@@ -696,18 +806,7 @@ void PBusDriver::decodePBusFrame(const twai_message_t& msg, uint32_t nowMs) {
         case 0x120U: // T8 torque frame (not boost)
             break;
 
-        case 0x140U: // CIM Ignition & Crank Auth (cache rolling counter/payload for PUSH START)
-            if (dlc == 8U) {
-                memcpy(rawCim140_, d, 8U);
-                haveCim140_   = true;
-                lastCim140Ms_ = nowMs;
-                crankCtr140_  = d[0] & 0x03U;
-#if PUSH_START_PBUS_CRANK_ENABLE
-                if (crankActive_) {
-                    sendCrank140Frame(true, nowMs);
-                }
-#endif
-            }
+        case 0x140U: // ESP/TCS Engine Torque Intervention (never spoofed for cranking)
             break;
 
         case 0x280U: // ESP 4x 15-bit wheel speeds (average valid wheels -> 0.1 km/h)
@@ -729,6 +828,16 @@ void PBusDriver::decodePBusFrame(const twai_message_t& msg, uint32_t nowMs) {
                     if (avg <= 2736U) {
                         telem_.speed_kph10 = avg;
                         last280ValidMs_    = nowMs;
+                        if (avg == 0U) {
+                            if (zeroSpeedSinceMs_ == 0U) {
+                                zeroSpeedSinceMs_ = (nowMs == 0U) ? 1U : nowMs;
+                            }
+                        } else {
+                            zeroSpeedSinceMs_ = 0U;
+                            if (crankActive_) {
+                                stopCrankNow(nowMs, false);
+                            }
+                        }
                     }
                 }
             }
@@ -772,12 +881,28 @@ void PBusDriver::decodePBusFrame(const twai_message_t& msg, uint32_t nowMs) {
             }
             if (dlc >= 6U) {
                 telem_.gear_prndm = static_cast<uint8_t>((d[5] >> 2) & 0x3FU);
+                last320ValidMs_   = (nowMs == 0U) ? 1U : nowMs;
+                if (crankActive_ && !isAutoGearParkedOrNeutral(nowMs)) {
+                    stopCrankNow(nowMs, false);
+                }
             }
             break;
 
-        case 0x380U:
+        case 0x380U: // CIM P-Bus SystemPowerMode (b1[1:0]), 2-bit rolling counter (b0[7:6]) & column switches
             if (dlc >= 8U) {
+                memcpy(lastRx380_, d, 8U);
+                haveRx380_       = true;
+                lastRx380Ms_     = (nowMs == 0U) ? 1U : nowMs;
                 telem_.esp_flags = d[7];
+                if (crankPhase_ == CRANK_PHASE_IDLE) {
+                    crankCnt380_ = static_cast<uint8_t>((d[0] >> 6) & 0x03U);
+                }
+                if ((d[1] & 0x03U) < 2U) {
+                    engineRanThisIgnCycle_ = false;
+                    if (crankActive_) {
+                        stopCrankNow(nowMs, false);
+                    }
+                }
             }
             break;
 
@@ -823,10 +948,17 @@ void PBusDriver::poll(uint32_t nowMs) {
 
     twai_message_t msg{};
     while (twai_receive(&msg, 0) == ESP_OK) {
-        if (!msg.extd) {
+        // Strictly ignore extended IDs and self-reception echoes so own TX / alerts NEVER reset bus activity timers
+        if (!msg.extd && !msg.self) {
+            if (uartSleepActive_) {
+                wokeFromSleepEdge_ = true;
+            }
             rxFrames_++;
-            lastRxMs_ = nowMs;
-            const uint16_t id  = static_cast<uint16_t>(msg.identifier & 0x7FFU);
+            lastRxMs_         = nowMs;
+            lastExternalRxMs_ = nowMs;
+            hasExternalRx_    = true;
+            txFailPending_    = false;   // a real external frame proves the bus is alive/ACKing
+            const uint16_t id = static_cast<uint16_t>(msg.identifier & 0x7FFU);
             lastRxIds_[3] = lastRxIds_[2];
             lastRxIds_[2] = lastRxIds_[1];
             lastRxIds_[1] = lastRxIds_[0];
@@ -835,9 +967,9 @@ void PBusDriver::poll(uint32_t nowMs) {
                 prevHealthy_    = true;
                 forceTelemEmit_ = true;
             }
-            const uint8_t  dlc = (msg.data_length_code > 8U) ? 8U : msg.data_length_code;
-            if (flashSafeMode_ && isFlasherDiagRespId(id)) {
-                forwardDiagFrame(id, msg.data, dlc, nowMs);   // dedicated low-latency flasher RX path
+            const uint8_t dlc = (msg.data_length_code > 8U) ? 8U : msg.data_length_code;
+            if ((flashSafeMode_ || learnedRespId_ != 0U) && isFlasherDiagRespId(id)) {
+                forwardDiagFrame(id, msg.data, dlc, nowMs);   // dedicated low-latency flasher/Tech 2/SaabDiagVM RX path
             } else {
                 appendLogBatch(id, msg.data, dlc, false, nowMs);
             }
@@ -850,6 +982,8 @@ void PBusDriver::poll(uint32_t nowMs) {
         flushLogBatch();
     }
 
+    serviceTwaiAlerts(nowMs);
+
     if ((nowMs - lastStatusMs_) >= 100UL) {
         lastStatusMs_ = nowMs;
         twai_status_info_t st{};
@@ -860,10 +994,18 @@ void PBusDriver::poll(uint32_t nowMs) {
             twaiRxErr_  = (st.rx_error_counter > 255U) ? 255U : static_cast<uint8_t>(st.rx_error_counter);
             twaiBusErr_ = st.bus_error_count;
             busOff_     = (st.state == TWAI_STATE_BUS_OFF);
+            errPassive_ = (st.tx_error_counter >= 128U) || (st.rx_error_counter >= 128U);
             if (st.state == TWAI_STATE_BUS_OFF && prevState != TWAI_STATE_BUS_OFF) {
-                twai_initiate_recovery();
+                (void)twai_clear_transmit_queue();
+                (void)twai_initiate_recovery();
             } else if (st.state == TWAI_STATE_STOPPED) {
-                twai_start();
+                (void)twai_start();
+            } else if (st.msgs_to_tx > 0U && (st.tx_error_counter >= 128U || errPassive_) &&
+                       !hasExternalActivityWithin(nowMs, 500UL) &&
+                       (lastTxAttemptMs_ == 0U || icm_elapsed_ms(nowMs, lastTxAttemptMs_) >= 15UL)) {
+                txFailPending_ = true;
+                lastTxFailMs_  = nowMs;
+                abortStalePendingTx(nowMs);
             }
         }
         if (prevHealthy_ && !isHealthy(nowMs)) {
@@ -873,17 +1015,26 @@ void PBusDriver::poll(uint32_t nowMs) {
     }
 }
 
-bool PBusDriver::transmit(uint16_t canId, const uint8_t* data, uint8_t dlc, bool selfTx, bool logToStream, uint32_t timeoutMs) {
+bool PBusDriver::transmit(uint16_t canId, const uint8_t* data, uint8_t dlc, bool selfTx, bool logToStream, uint32_t timeoutMs, bool userCrankTx) {
     if (!twaiReady_ || listenOnly_) return false;
-    if (isTxInhibited()) {   // DEBUG: ON - PASSIVE -> strictly zero frames on P-Bus
+    if (userCrankTx) {
+        if (flashSafeMode_) {
+            inhibitedTx_++;
+            return false;
+        }
+    } else if (selfTx && isTxInhibited()) {   // DEBUG: ON - PASSIVE -> strictly zero emulator frames on P-Bus
         inhibitedTx_++;
         return false;
     }
-    if (flashSafeMode_ && !selfTx) {
+    if (!selfTx && !userCrankTx) {
         learnInjectedTxId(canId);
     }
     if (busOff_ || twaiState_ != TWAI_STATE_RUNNING) {
         if (!ensureTwaiRunning()) return false;
+    }
+    const uint32_t nowMs = millis();
+    if ((errPassive_ || twaiTxErr_ >= 128U) && !hasExternalActivityWithin(nowMs, 500UL)) {
+        abortStalePendingTx(nowMs);
     }
     twai_message_t tx{};
     tx.identifier       = canId & 0x7FFU;
@@ -891,14 +1042,19 @@ bool PBusDriver::transmit(uint16_t canId, const uint8_t* data, uint8_t dlc, bool
     if (tx.data_length_code > 0U && data != nullptr) {
         memcpy(tx.data, data, tx.data_length_code);
     }
-    const TickType_t ticks = (timeoutMs > 0U) ? pdMS_TO_TICKS(timeoutMs) : 0;
+    const uint32_t clampedMs = (timeoutMs > 2U) ? 2U : timeoutMs;
+    const TickType_t ticks   = (clampedMs > 0U) ? pdMS_TO_TICKS(clampedMs) : 0;
     if (twai_transmit(&tx, ticks) != ESP_OK) {
         dropCount_++;
+        txFailPending_ = true;
+        lastTxFailMs_  = nowMs;
+        abortStalePendingTx(nowMs);
         return false;
     }
+    lastTxAttemptMs_ = nowMs;
     txFrames_++;
     if (logToStream) {
-        appendLogBatch(static_cast<uint16_t>(tx.identifier), tx.data, tx.data_length_code, selfTx, millis());
+        appendLogBatch(static_cast<uint16_t>(tx.identifier), tx.data, tx.data_length_code, selfTx, nowMs);
     }
     return true;
 }
@@ -907,30 +1063,37 @@ void PBusDriver::notifyS3Heartbeat(uint32_t nowMs) {
     lastS3HbMs_ = nowMs;
 }
 
-void PBusDriver::sendCrank140Frame(bool crankReq, uint32_t nowMs) {
+bool PBusDriver::isAutoGearParkedOrNeutral(uint32_t nowMs) const {
+    const bool autoGearValid = (last320ValidMs_ != 0U) &&
+                               (icm_elapsed_ms(nowMs, last320ValidMs_) <= 1000UL) &&
+                               (telem_.gear_prndm != 0U);
+    if (!autoGearValid) return true;
+    return (telem_.gear_prndm == 1U) || (telem_.gear_prndm == 3U); // 1 = Park, 3 = Neutral
+}
+
+bool PBusDriver::sendCim245Cmd(uint8_t sid) {
 #if PUSH_START_PBUS_CRANK_ENABLE
-    if (!twaiReady_) return;
-    uint8_t tx140[8] = { 0xC0U, 0x03U, 0x20U, 0xFCU, 0xE0U, 0x00U, 0x00U, 0x00U };
-    if (haveCim140_ && (nowMs - lastCim140Ms_) <= 500UL) {
-        memcpy(tx140, rawCim140_, 8U);
-    }
-    crankCtr140_ = static_cast<uint8_t>((crankCtr140_ + 1U) & 0x03U);
-    const uint8_t b0Hi = (tx140[0] & 0xC0U) ? (tx140[0] & 0xFCU) : 0xC0U;
-    tx140[0] = static_cast<uint8_t>(b0Hi | crankCtr140_);
-    if (crankReq) {
-        const uint8_t baseB1 = (tx140[1] == 0U) ? 0x03U : tx140[1];
-        tx140[1] = static_cast<uint8_t>(baseB1 | PUSH_START_140_CRANK_MASK);
-    } else {
-        tx140[1] = static_cast<uint8_t>(tx140[1] & static_cast<uint8_t>(~PUSH_START_140_CRANK_MASK));
-    }
-    const uint8_t sum = static_cast<uint8_t>(tx140[0] + tx140[1] + tx140[2] + tx140[3] +
-                                             tx140[5] + tx140[6] + tx140[7]);
-    tx140[4] = static_cast<uint8_t>(0xBFU - sum);
-    transmit(0x140U, tx140, 8U, true, false);
-    lastCrank140TxMs_ = nowMs;
+    // Strictly physical CIM P-Bus 0x245 (NEVER functional 0x101) & 1-byte GMW3110 PCI=0x01 (NO subfunction byte!)
+    const uint8_t f[8] = { 0x01U, sid, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U };
+    return transmit(0x245U, f, 8U, true, true, 0U, /*userCrankTx=*/true);
 #else
-    (void)crankReq;
-    (void)nowMs;
+    (void)sid;
+    return false;
+#endif
+}
+
+bool PBusDriver::sendCrank380Frame(uint8_t sysPwrMode) {
+#if PUSH_START_PBUS_CRANK_ENABLE
+    if (!twaiReady_) return false;
+    crankCnt380_ = static_cast<uint8_t>((crankCnt380_ + 1U) & 0x03U);
+    uint8_t tx380[8];
+    memcpy(tx380, crankBase380_, 8U);
+    tx380[0] = static_cast<uint8_t>((crankBase380_[0] & 0x3FU) | (crankCnt380_ << 6));
+    tx380[1] = static_cast<uint8_t>((crankBase380_[1] & 0xFCU) | (sysPwrMode & 0x03U));
+    return transmit(0x380U, tx380, 8U, true, false, 0U, /*userCrankTx=*/true);
+#else
+    (void)sysPwrMode;
+    return false;
 #endif
 }
 
@@ -941,13 +1104,28 @@ void PBusDriver::stopCrankNow(uint32_t nowMs, bool enterCooldown) {
     if (crankActive_) {
         crankActive_    = false;
         forceTelemEmit_ = true;
-        sendCrank140Frame(false, nowMs);
     }
     if (enterCooldown) {
         crankCooldownUntilMs_      = nowMs + PUSH_START_COOLDOWN_MS;
         requireStopBeforeNextHold_ = true;
         forceTelemEmit_            = true;
     }
+#if PUSH_START_PBUS_CRANK_ENABLE
+    if (cimMuted28_ && crankPhase_ != CRANK_PHASE_RELEASE) {
+        // Guaranteed Clean Release: 2x 0x380 RUN (20 ms apart), then 2x 0x245 [01 20 ...] (20 ms apart)
+        sendCrank380Frame(0x02U);
+        crankPhase_       = CRANK_PHASE_RELEASE;
+        crankReleaseStep_ = 1U;
+        crankNextStepMs_  = nowMs + 20UL;
+    } else if (!cimMuted28_) {
+        crankPhase_       = CRANK_PHASE_IDLE;
+        crankReleaseStep_ = 0U;
+    }
+#else
+    crankPhase_       = CRANK_PHASE_IDLE;
+    crankReleaseStep_ = 0U;
+    cimMuted28_       = false;
+#endif
 }
 
 void PBusDriver::serviceCrankActuation(uint32_t nowMs) {
@@ -958,15 +1136,48 @@ void PBusDriver::serviceCrankActuation(uint32_t nowMs) {
 #endif
 
 #if PUSH_START_PBUS_CRANK_ENABLE
-    if (haveChallenge_ && (lastCrank488TxMs_ == 0U || (nowMs - lastCrank488TxMs_) >= 250UL)) {
-        uint8_t respFrame[8] = { IMMO_RESP_PREFIX_4B, 0, 0, 0, 0 };
-        memcpy(&respFrame[4], lastExpectedResp4_, 4U);
-        transmit(0x488U, respFrame, 8U, true, true);
-        lastCrank488TxMs_ = nowMs;
+    if (cimMuted28_ && (nowMs - lastCim3ETxMs_) >= 1800UL) {
+        sendCim245Cmd(0x3EU);
+        lastCim3ETxMs_ = nowMs;
     }
-    if (lastCrank140TxMs_ == 0U || (nowMs - lastCrank140TxMs_) >= 20UL) {
-        sendCrank140Frame(true, nowMs);
+
+    if (static_cast<int32_t>(nowMs - crankNextStepMs_) < 0) {
+        return;
     }
+
+    if (crankPhase_ == CRANK_PHASE_WAIT_AFTER_28) {
+        if (crankRearmRem_ > 0U) {
+            // Stall Re-Arm frame 1/3: SystemPowerMode = 1 (ACC)
+            sendCrank380Frame(0x01U);
+            crankRearmRem_   = 2U;
+            crankPhase_      = CRANK_PHASE_REARM;
+            crankNextStepMs_ = nowMs + 20UL;
+        } else {
+            // First 0x380 CRANK frame (10 ms after 0x245 $28)
+            sendCrank380Frame(0x03U);
+            crankPhase_      = CRANK_PHASE_ASSERT;
+            crankNextStepMs_ = nowMs + 20UL;
+        }
+    } else if (crankPhase_ == CRANK_PHASE_REARM) {
+        if (crankRearmRem_ == 2U) {
+            // Stall Re-Arm frame 2/3: SystemPowerMode = 1 (ACC)
+            sendCrank380Frame(0x01U);
+            crankRearmRem_   = 1U;
+            crankNextStepMs_ = nowMs + 20UL;
+        } else {
+            // Stall Re-Arm frame 3/3: SystemPowerMode = 2 (RUN) -> T8 anti-repeat $18(a5) re-armed
+            sendCrank380Frame(0x02U);
+            crankRearmRem_          = 0U;
+            engineRanThisIgnCycle_  = false;
+            crankPhase_             = CRANK_PHASE_ASSERT;
+            crankNextStepMs_        = nowMs + 20UL;
+        }
+    } else if (crankPhase_ == CRANK_PHASE_ASSERT) {
+        sendCrank380Frame(0x03U);
+        crankNextStepMs_ = nowMs + 20UL;
+    }
+#else
+    (void)nowMs;
 #endif
 }
 
@@ -977,38 +1188,70 @@ void PBusDriver::handleCrankCmd(const IcmCrankCmdPayload& cmd, uint32_t nowMs) {
         return;
     }
     if (cmd.action != ICM_CRANK_HOLD) return;
-    if (requireStopBeforeNextHold_) return;
+    if (requireStopBeforeNextHold_) {
+        if (!crankActive_ && crankPhase_ == CRANK_PHASE_IDLE &&
+            lastCrankCmdMs_ != 0U && icm_elapsed_ms(nowMs, lastCrankCmdMs_) > 500UL) {
+            requireStopBeforeNextHold_ = false;
+        } else {
+            return;
+        }
+    }
 
     lastCrankCmdMs_ = nowMs;
     crankHoldTtlMs_ = (cmd.hold_ttl_ms >= 100U && cmd.hold_ttl_ms <= 400U)
                           ? cmd.hold_ttl_ms
                           : static_cast<uint16_t>(PUSH_START_CMD_TTL_MS);
 
-    if (crankActive_) {
+    if (crankActive_ || crankPhase_ != CRANK_PHASE_IDLE) {
         return;
     }
 
-    const bool pushEnabled  = !listenOnly_ && (debugMode_ == ICM_DBG_OFF || debugMode_ == ICM_DBG_ON_FAKE) &&
-                              !flashSafeMode_ && ((specialFlags_ & ICM_SPEC_PUSH_START) != 0U);
-    const bool keyOnFresh   = (powerMode_ >= ICM_PWR_IGN_ON) && (lastPowerStateMs_ != 0U) &&
-                              (icm_elapsed_ms(nowMs, lastPowerStateMs_) <= 1800UL);
-    const bool s3LinkFresh  = (lastS3HbMs_ != 0U) && (icm_elapsed_ms(nowMs, lastS3HbMs_) <= 1200UL);
-    const bool pbus110Fresh = isHealthy(nowMs) && (last110ValidMs_ != 0U) &&
-                              (icm_elapsed_ms(nowMs, last110ValidMs_) <= 500UL);
-    const bool rpmZero      = (telem_.rpm == 0U);
-    const bool cooldownDone = (crankCooldownUntilMs_ == 0U) ||
-                              (static_cast<int32_t>(nowMs - crankCooldownUntilMs_) >= 0);
+    const bool pushEnabled   = !listenOnly_ && !flashSafeMode_ && ((specialFlags_ & ICM_SPEC_PUSH_START) != 0U);
+    const bool keyOnFresh    = (powerMode_ >= ICM_PWR_IGN_ON) && (lastPowerStateMs_ != 0U) &&
+                               (icm_elapsed_ms(nowMs, lastPowerStateMs_) <= 2200UL);
+    const bool s3LinkFresh   = (lastS3HbMs_ != 0U) && (icm_elapsed_ms(nowMs, lastS3HbMs_) <= 1500UL);
+    const bool rx380FreshRun = haveRx380_ && (lastRx380Ms_ != 0U) &&
+                               (icm_elapsed_ms(nowMs, lastRx380Ms_) < 500UL) &&
+                               ((lastRx380_[1] & 0x03U) >= 2U);
+    const bool pbus110Fresh  = isHealthy(nowMs) && (last110ValidMs_ != 0U) &&
+                               (icm_elapsed_ms(nowMs, last110ValidMs_) <= 500UL);
+    const bool speedZeroHeld = (telem_.speed_kph10 == 0U) && (zeroSpeedSinceMs_ != 0U) &&
+                               (icm_elapsed_ms(nowMs, zeroSpeedSinceMs_) >= 500UL);
+    const bool rpmZero       = (telem_.rpm == 0U);
+    const bool gearParkedOk  = isAutoGearParkedOrNeutral(nowMs);
+    const bool cooldownDone  = (crankCooldownUntilMs_ == 0U) ||
+                               (static_cast<int32_t>(nowMs - crankCooldownUntilMs_) >= 0);
 
-    if (!pushEnabled || !keyOnFresh || !s3LinkFresh || !pbus110Fresh || !rpmZero || !cooldownDone) {
+    if (!pushEnabled || !keyOnFresh || !s3LinkFresh || !rx380FreshRun ||
+        !pbus110Fresh || !speedZeroHeld || !rpmZero || !gearParkedOk || !cooldownDone) {
         return;
     }
 
+    memcpy(crankBase380_, lastRx380_, 8U);
+    crankCnt380_      = static_cast<uint8_t>((lastRx380_[0] >> 6) & 0x03U);
     crankActive_      = true;
     crankStartMs_     = nowMs;
-    lastCrank140TxMs_ = 0U;
-    lastCrank488TxMs_ = 0U;
     forceTelemEmit_   = true;
-    serviceCrankActuation(nowMs);
+
+#ifdef PIN_OPT_C6_1_STARTER_RELAY
+    digitalWrite(PIN_OPT_C6_1_STARTER_RELAY, HIGH);
+#endif
+
+#if PUSH_START_PBUS_CRANK_ENABLE
+    if (!sendCim245Cmd(0x28U)) {
+        crankActive_ = false;
+#ifdef PIN_OPT_C6_1_STARTER_RELAY
+        digitalWrite(PIN_OPT_C6_1_STARTER_RELAY, LOW);
+#endif
+        return;
+    }
+    cimMuted28_       = true;
+    lastCim3ETxMs_    = nowMs;
+    crankRearmRem_    = engineRanThisIgnCycle_ ? 3U : 0U;
+    crankReleaseStep_ = 0U;
+    crankPhase_       = CRANK_PHASE_WAIT_AFTER_28;
+    crankNextStepMs_  = nowMs + 10UL;
+#endif
 }
 
 void PBusDriver::serviceCrank(uint32_t nowMs) {
@@ -1019,23 +1262,56 @@ void PBusDriver::serviceCrank(uint32_t nowMs) {
 #ifdef PIN_OPT_C6_1_STARTER_RELAY
         digitalWrite(PIN_OPT_C6_1_STARTER_RELAY, LOW);
 #endif
+        if (crankPhase_ == CRANK_PHASE_RELEASE) {
+#if PUSH_START_PBUS_CRANK_ENABLE
+            if (flashSafeMode_) {
+                crankPhase_       = CRANK_PHASE_IDLE;
+                crankReleaseStep_ = 0U;
+                cimMuted28_       = false;
+                return;
+            }
+            if (static_cast<int32_t>(nowMs - crankNextStepMs_) >= 0) {
+                if (crankReleaseStep_ == 1U) {
+                    sendCrank380Frame(0x02U);
+                    crankReleaseStep_ = 2U;
+                    crankNextStepMs_  = nowMs + 20UL;
+                } else if (crankReleaseStep_ == 2U) {
+                    sendCim245Cmd(0x20U);
+                    crankReleaseStep_ = 3U;
+                    crankNextStepMs_  = nowMs + 20UL;
+                } else {
+                    sendCim245Cmd(0x20U);
+                    crankReleaseStep_ = 0U;
+                    crankPhase_       = CRANK_PHASE_IDLE;
+                    cimMuted28_       = false;
+                }
+            }
+#else
+            crankPhase_       = CRANK_PHASE_IDLE;
+            crankReleaseStep_ = 0U;
+            cimMuted28_       = false;
+#endif
+        }
         return;
     }
 
-    const bool pushEnabled  = !listenOnly_ && (debugMode_ == ICM_DBG_OFF || debugMode_ == ICM_DBG_ON_FAKE) &&
-                              !flashSafeMode_ && ((specialFlags_ & ICM_SPEC_PUSH_START) != 0U);
+    const bool pushEnabled  = !listenOnly_ && !flashSafeMode_ && ((specialFlags_ & ICM_SPEC_PUSH_START) != 0U);
     const bool keyOnFresh   = (powerMode_ >= ICM_PWR_IGN_ON) && (lastPowerStateMs_ != 0U) &&
-                              (icm_elapsed_ms(nowMs, lastPowerStateMs_) <= 1800UL);
-    const bool s3LinkFresh  = (lastS3HbMs_ != 0U) && (icm_elapsed_ms(nowMs, lastS3HbMs_) <= 1200UL);
+                              (icm_elapsed_ms(nowMs, lastPowerStateMs_) <= 2200UL);
+    const bool s3LinkFresh  = (lastS3HbMs_ != 0U) && (icm_elapsed_ms(nowMs, lastS3HbMs_) <= 1500UL);
     const bool holdAlive    = (icm_elapsed_ms(nowMs, lastCrankCmdMs_) <= crankHoldTtlMs_);
     const bool pbus110Fresh = isHealthy(nowMs) && (last110ValidMs_ != 0U) &&
                               (icm_elapsed_ms(nowMs, last110ValidMs_) <= 500UL);
+    const bool parkedStill  = (telem_.speed_kph10 == 0U) && isAutoGearParkedOrNeutral(nowMs);
 
-    if (!pushEnabled || !keyOnFresh || !s3LinkFresh || !holdAlive || !pbus110Fresh) {
+    if (!pushEnabled || !keyOnFresh || !s3LinkFresh || !holdAlive || !pbus110Fresh || !parkedStill) {
         stopCrankNow(nowMs, false);
         return;
     }
-    if (telem_.rpm > PUSH_START_RPM_CUTOFF || (nowMs - crankStartMs_) >= PUSH_START_MAX_CRANK_MS) {
+    if (telem_.rpm >= PUSH_START_RPM_CUTOFF || (nowMs - crankStartMs_) >= PUSH_START_MAX_CRANK_MS) {
+        if (telem_.rpm >= PUSH_START_RPM_CUTOFF) {
+            engineRanThisIgnCycle_ = true;
+        }
         stopCrankNow(nowMs, true);
         return;
     }
@@ -1047,9 +1323,10 @@ void PBusDriver::onUartPacket(const IcmPacketHeader& hdr, const uint8_t* payload
     const uint32_t nowMs = millis();
     switch (hdr.msg_type) {
         case ICM_MSG_HEARTBEAT:
-            if (hdr.src_node == ICM_NODE_S3_MASTER && hdr.payload_len == sizeof(IcmHeartbeatPayload)) {
+            // Accept legacy 25-byte and current 26-byte (link_flags) heartbeats
+            if (hdr.src_node == ICM_NODE_S3_MASTER && hdr.payload_len >= 5U) {
                 IcmHeartbeatPayload hb{};
-                memcpy(&hb, payload, sizeof(hb));
+                memcpy(&hb, payload, (hdr.payload_len < sizeof(hb)) ? hdr.payload_len : sizeof(hb));
                 notifyS3Heartbeat(nowMs);
                 setRawCanStreamEnabled((hb.status_flags & ICM_HB_FLG_STREAM_PBUS) != 0U, nowMs);
                 setFlashSafeMode((hb.status_flags & ICM_HB_FLG_FLASH_SAFE) != 0U, nowMs);
@@ -1075,8 +1352,11 @@ void PBusDriver::onUartPacket(const IcmPacketHeader& hdr, const uint8_t* payload
                 havePowerState_   = true;
                 powerMode_        = p.power_mode;
                 lastPowerStateMs_ = nowMs;
-                if (powerMode_ < ICM_PWR_IGN_ON && crankActive_) {
-                    stopCrankNow(nowMs, false);
+                if (powerMode_ < ICM_PWR_IGN_ON) {
+                    engineRanThisIgnCycle_ = false;
+                    if (crankActive_) {
+                        stopCrankNow(nowMs, false);
+                    }
                 }
                 if (powerMode_ == ICM_PWR_SLEEP_OFF) {
                     scanner_.abort();
@@ -1105,9 +1385,10 @@ void PBusDriver::onUartPacket(const IcmPacketHeader& hdr, const uint8_t* payload
             break;
 
         case ICM_MSG_SPECIAL_CFG:
-            if (hdr.payload_len == sizeof(IcmSpecialCfgPayload)) {
+            // Legacy 4-byte payload or current 5-byte payload (blink_count is consumed by C6_2 only)
+            if (hdr.payload_len >= 4U) {
                 IcmSpecialCfgPayload cfg{};
-                memcpy(&cfg, payload, sizeof(cfg));
+                memcpy(&cfg, payload, (hdr.payload_len < sizeof(cfg)) ? hdr.payload_len : sizeof(cfg));
                 specialFlags_ = cfg.special_flags;
                 if ((cfg.bus_tx_flags & ICM_BUSTX_CFG_VALID) != 0U) {
                     applyBusModeConfig(cfg.debug_mode, cfg.bus_tx_flags, nowMs);
@@ -1190,13 +1471,13 @@ void PBusDriver::onUartPacket(const IcmPacketHeader& hdr, const uint8_t* payload
                     if (isInj && listenOnly_) {
                         setListenOnly(false);
                     }
-                    const bool txQueued = transmit(f.can_id, f.data, f.dlc, false, !isInj, isInj ? 15U : 0U);
+                    const bool txQueued = transmit(f.can_id, f.data, f.dlc, false, !isInj, isInj ? 2U : 0U);
                     // SD flasher tickets (0xF1xxxxxx) get the REAL bus completion status (frame ACKed),
                     // not just "accepted into the TWAI queue". Tech 2 tickets keep their legacy semantics.
                     const bool flasherTicket = ((f.ts_ms & 0xFF000000UL) == 0xF1000000UL);
                     const bool txOk = (txQueued && flashSafeMode_ && flasherTicket &&
                                        (f.frame_flags & ICM_CAN_FLAG_TX_ACK_REQ) != 0U)
-                                          ? waitTxDrained(12U)
+                                          ? waitTxDrained(3U)
                                           : txQueued;
                     if ((f.frame_flags & ICM_CAN_FLAG_TX_ACK_REQ) != 0U && router_) {
                         IcmCanTxAckPayload ack{};
@@ -1235,8 +1516,8 @@ void PBusDriver::onUartPacket(const IcmPacketHeader& hdr, const uint8_t* payload
 
 void PBusDriver::serviceSynthBurst(uint32_t nowMs) {
     if (!synthActive_ || !router_) return;
-    if (flashSafeMode_ || static_cast<int32_t>(nowMs - synthEndMs_) >= 0) {
-        synthActive_ = false;
+    if (flashSafeMode_ || uartSleepActive_ || static_cast<int32_t>(nowMs - synthEndMs_) >= 0) {
+        synthActive_ = false;   // never stream synthetic batches into a coordinated-sleep (quiet) UART
         return;
     }
     if (synthLastTxMs_ != 0U && (nowMs - synthLastTxMs_) < synthIntervalMs_) {
@@ -1267,7 +1548,7 @@ void PBusDriver::serviceSynthBurst(uint32_t nowMs) {
 }
 
 void PBusDriver::emitT8LiveIfNeeded(uint32_t nowMs, bool force) {
-    if (!router_) return;
+    if (!router_ || uartSleepActive_) return;   // coordinated sleep: COBS UART stays silent
     if (!force && !t8LiveDirty_ && (nowMs - lastT8EmitMs_) < 200UL) return;
     lastT8EmitMs_ = nowMs;
     t8LiveDirty_  = false;
@@ -1419,10 +1700,14 @@ void PBusDriver::servicePeriodic740(uint32_t nowMs) {
     if (!twaiReady_ || listenOnly_ || flashSafeMode_) return;
     if ((debugMode_ != ICM_DBG_OFF && debugMode_ != ICM_DBG_ON_FAKE) ||
         (busTxFlags_ & ICM_BUSTX_ICM2_PERIODIC) == 0U) return;
+    if (havePowerState_ && powerMode_ < ICM_PWR_IGN_ON) {
+        last740TxMs_ = 0U;
+        return; // Halt periodic 0x740 immediately when ignition (0x060) turns OFF
+    }
     if (diag_.isNormalCommDisabled(nowMs)) return;
 
-    // Only transmit 0x740 while P-Bus is actively awake (valid RX within last 1000 ms)
-    const bool busActive = (rxFrames_ > 0U) && (lastRxMs_ != 0U) && (icm_elapsed_ms(nowMs, lastRxMs_) <= 1000UL);
+    // Only transmit 0x740 while P-Bus is actively awake (valid external RX within last 1000 ms)
+    const bool busActive = hasExternalRx_ && (icm_elapsed_ms(nowMs, lastExternalRxMs_) <= 1000UL);
     if (!busActive) {
         last740TxMs_ = 0U;
         return;
@@ -1554,6 +1839,13 @@ void PBusDriver::tick(uint32_t nowMs) {
     }
 
     const bool healthy      = isHealthy(nowMs);
+    if (!healthy) {
+        zeroSpeedSinceMs_ = 0U;
+    }
+    if (last320ValidMs_ != 0U && icm_elapsed_ms(nowMs, last320ValidMs_) > 1500UL) {
+        telem_.gear_prndm = 0U;
+        last320ValidMs_   = 0U;
+    }
     if (telem_.rpm > 0U && lastRpmValidMs_ != 0U && icm_elapsed_ms(nowMs, lastRpmValidMs_) > 600UL) {
         telem_.rpm      = 0U;
         forceTelemEmit_ = true;
@@ -1569,7 +1861,7 @@ void PBusDriver::tick(uint32_t nowMs) {
                               ((busTxFlags_ & ICM_BUSTX_T8_CARD7_POLL) != 0U) &&
                               healthy && uiModeFresh &&
                               ((uiBusModeFlags_ & ICM_UIBUS_POLL_T8_CARD7) != 0U) &&
-                              allowObdPoll && !crankActive_ && !flashSafeMode_ &&
+                              allowObdPoll && !crankActive_ && (crankPhase_ == CRANK_PHASE_IDLE) && !flashSafeMode_ &&
                               !scanner_.isBusy() && !diag_.isNormalCommDisabled(nowMs) && !testerBusy;
     serviceT8Card7Poll(nowMs, card7Allowed);
 
@@ -1595,12 +1887,15 @@ void PBusDriver::tick(uint32_t nowMs) {
     // otherwise throttle to 0 Hz so UART stays completely quiet while still maintaining 2 Hz Heartbeat health.
     const uint32_t lastPeerRxMs = router_ ? router_->lastPortARxMs() : 0U;
     const bool peerOnline   = (lastPeerRxMs > 0U) && (icm_elapsed_ms(nowMs, lastPeerRxMs) <= 3500UL);
-    const bool needSummary  = crankActive_ ||
+    const bool needSummary  = crankActive_ || (crankPhase_ != CRANK_PHASE_IDLE) ||
                               (uiModeFresh && ((uiBusModeFlags_ & ICM_UIBUS_NEED_PBUS_SUMMARY) != 0U));
     // Speed/RPM feed for the SID + Speed Warn must never fall back to a frozen snapshot: keep a 4 Hz
     // UART-only (zero CAN TX) summary while the P-Bus is alive even when the UI does not need 18 Hz.
     const uint32_t telemPeriodMs = needSummary ? (peerOnline ? 55UL : 500UL) : 250UL;
     const bool periodicDue  = (needSummary || healthy) && (icm_elapsed_ms(nowMs, lastTelemMs_) >= telemPeriodMs);
+    if (uartSleepActive_) {
+        return; // Coordinated 3-MCU bus sleep active: keep COBS UART link completely silent
+    }
     if (router_ && (forceTelemEmit_ || periodicDue)) {
         lastTelemMs_    = nowMs;
         forceTelemEmit_ = false;
@@ -1628,7 +1923,70 @@ void PBusDriver::tick(uint32_t nowMs) {
 }
 
 bool PBusDriver::isHealthy(uint32_t nowMs) const {
-    return twaiReady_ && !busOff_ && rxFrames_ > 0U && (icm_elapsed_ms(nowMs, lastRxMs_) <= 2500UL);
+    return twaiReady_ && !busOff_ && hasExternalRx_ && (icm_elapsed_ms(nowMs, lastExternalRxMs_) <= 2500UL);
+}
+
+void PBusDriver::serviceTwaiAlerts(uint32_t nowMs) {
+    if (!twaiReady_) return;
+    uint32_t alerts = 0U;
+    if (twai_read_alerts(&alerts, 0) != ESP_OK || alerts == 0U) return;
+    if ((alerts & TWAI_ALERT_TX_FAILED) != 0U) {
+        txFailPending_ = true;      // frame aborted without bus ACK (single-shot / bus-off abort)
+        lastTxFailMs_  = nowMs;
+    }
+    if ((alerts & TWAI_ALERT_ERR_PASS) != 0U) {
+        errPassive_    = true;
+        txFailPending_ = true;
+        lastTxFailMs_  = nowMs;
+        if (!hasExternalActivityWithin(nowMs, 500UL)) {
+            abortStalePendingTx(nowMs);
+        }
+    }
+    if ((alerts & TWAI_ALERT_ERR_ACTIVE) != 0U) errPassive_ = false;
+    if ((alerts & TWAI_ALERT_BUS_OFF) != 0U) {
+        busOff_        = true;
+        txFailPending_ = true;
+        lastTxFailMs_  = nowMs;
+        (void)twai_clear_transmit_queue();
+        (void)twai_initiate_recovery();
+    }
+    if ((alerts & TWAI_ALERT_BUS_RECOVERED) != 0U) {
+        (void)twai_start();
+        busOff_     = false;
+        errPassive_ = false;
+    }
+}
+
+uint8_t PBusDriver::linkFlags(uint32_t nowMs) const {
+    uint8_t f = static_cast<uint8_t>(ICM_HB_LINK_VALID);
+    if (hasExternalRx_) {
+        f |= static_cast<uint8_t>(ICM_HB_LINK_EXT_SEEN);
+        if (icm_elapsed_ms(nowMs, lastExternalRxMs_) <= ICM_LINK_LIVE_WINDOW_MS) {
+            f |= static_cast<uint8_t>(ICM_HB_LINK_EXT_LIVE);
+        }
+    }
+    if (txFailPending_ && icm_elapsed_ms(nowMs, lastTxFailMs_) <= ICM_LINK_LIVE_WINDOW_MS) {
+        f |= static_cast<uint8_t>(ICM_HB_LINK_TX_FAIL);
+    }
+    if (errPassive_ || twaiTxErr_ >= 128U || twaiRxErr_ >= 128U) {
+        f |= static_cast<uint8_t>(ICM_HB_LINK_ERR_PASSIVE);
+    }
+    if (busOff_ || twaiState_ == static_cast<uint8_t>(TWAI_STATE_BUS_OFF) ||
+        twaiState_ == static_cast<uint8_t>(TWAI_STATE_RECOVERING)) {
+        f |= static_cast<uint8_t>(ICM_HB_LINK_BUS_OFF);
+    }
+    if (uartSleepActive_) {
+        f |= static_cast<uint8_t>(ICM_HB_LINK_SLEEP);
+    }
+    return f;
+}
+
+bool PBusDriver::hasExternalActivityWithin(uint32_t nowMs, uint32_t windowMs) const {
+    return twaiReady_ && !busOff_ && hasExternalRx_ && (icm_elapsed_ms(nowMs, lastExternalRxMs_) <= windowMs);
+}
+
+uint32_t PBusDriver::externalSilenceMs(uint32_t nowMs) const {
+    return hasExternalRx_ ? icm_elapsed_ms(nowMs, lastExternalRxMs_) : nowMs;
 }
 
 void PBusDriver::fillBusDiag(IcmBusDiagPayload& out) const {

@@ -1,0 +1,2038 @@
+{
+  "schema_version": 3,
+  "module": {
+    "module_id": "gmlan_rec_ibus_249",
+    "code": "REC",
+    "name": "Rear Electrical Center",
+    "protocol": "GMLAN_ISOTP",
+    "bus": "IBUS_33K3",
+    "obd_pins": [
+      1
+    ],
+    "baud_rate": 33333,
+    "req_id": "0x249",
+    "resp_id": "0x649",
+    "uudt_id": "0x549",
+    "wakeup_id": "0x143",
+    "default_session": {
+      "service": "0x10",
+      "subfunction": "0x02"
+    },
+    "tester_present": {
+      "service": "0x3E",
+      "payload": "0x3E",
+      "interval_ms": 2500
+    },
+    "dtc_profile_id": "gmlan_body_dtc_a9_14",
+    "eras": [
+      "NG93_FACELIFT_08_11",
+      "NG93_MOST_03_06",
+      "NG93_TRANSITION_07"
+    ],
+    "year_ranges_seen": [
+      "2003-2003",
+      "2004-2004",
+      "2005-2005"
+    ]
+  },
+  "live_data_pids": [
+    {
+      "id": "did_gmlan_rec_ibus_249_0x90",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Vehicle Identification Number (VIN)",
+      "service": "0x1A",
+      "did_or_pid": "0x90",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 136,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0x97",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "System Name / Engine Type",
+      "service": "0x1A",
+      "did_or_pid": "0x97",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 128,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0xc1",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Hardware Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xC1",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0xcb",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "End Model Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xCB",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0xc2",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Software Module Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xC2",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0xcc",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Base Model Part Number",
+      "service": "0x1A",
+      "did_or_pid": "0xCC",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "part_num"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0xdb",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Calibration Alpha Code",
+      "service": "0x1A",
+      "did_or_pid": "0xDB",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0x99",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Programming Date",
+      "service": "0x1A",
+      "did_or_pid": "0x99",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "bcd_date"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0x98",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Repair Shop / Tester Serial",
+      "service": "0x1A",
+      "did_or_pid": "0x98",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 80,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0x9a",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Diagnostic Data / State",
+      "service": "0x1A",
+      "did_or_pid": "0x9A",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0xb0",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ECU GMLAN Diagnostic Address",
+      "service": "0x1A",
+      "did_or_pid": "0xB0",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0x1f_pwr_state_1f",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Power & Sleep State ($1F)",
+      "service": "0x1A",
+      "did_or_pid": "0x1F",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0x43_rear_io_43",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Rear IO & Relay Status ($43)",
+      "service": "0x1A",
+      "did_or_pid": "0x43",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 24,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0x41_lamp_cfg_41",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Rear Lamp PWM & Fault Mask ($41)",
+      "service": "0x1A",
+      "did_or_pid": "0x41",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 120,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0x45_rly_cfg_45",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Rear Relay Configuration ($45)",
+      "service": "0x1A",
+      "did_or_pid": "0x45",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 24,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0x46_trl_cfg_46",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Trailer & Lamp Duty Config ($46)",
+      "service": "0x1A",
+      "did_or_pid": "0x46",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 48,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0x40_body_cfg_40",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Body Config Raw Block ($40)",
+      "service": "0x1A",
+      "did_or_pid": "0x40",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0x79_diag_stat_79",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Diagnostic Status ($79)",
+      "service": "0x1A",
+      "did_or_pid": "0x79",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0x7a_hw_var_7a",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Hardware Variant ($7A)",
+      "service": "0x1A",
+      "did_or_pid": "0x7A",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0x7b_cfg_flg_7b",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Config Status Flag ($7B)",
+      "service": "0x1A",
+      "did_or_pid": "0x7B",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 8,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0x7c_boot_id_7c",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Bootloader ID ($7C)",
+      "service": "0x1A",
+      "did_or_pid": "0x7C",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0x7d_cal_id_7d",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Calibration ID ($7D)",
+      "service": "0x1A",
+      "did_or_pid": "0x7D",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 32,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0x40_b0_m01_rec_driver_seat_co",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Driver Seat Control ($40)",
+      "service": "0x1A",
+      "did_or_pid": "0x40",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "Electrical With Memory / Electrical",
+          "1": "Manual"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0x40_b0_m20_rec_engine_denomin",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Engine denomination ($40)",
+      "service": "0x1A",
+      "did_or_pid": "0x40",
+      "byte_offset": 0,
+      "bit_offset": 5,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "B207E, 1.8t / Z19DT, 1.9TiD (8v 120hp)",
+          "1": "B207L, 2.0t / Z19DTH, 1.9TiD (16v 150hp)"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0x40_b1_m80_rec_daylight_drivi",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Daylight Driving Lights ($40)",
+      "service": "0x1A",
+      "did_or_pid": "0x40",
+      "byte_offset": 1,
+      "bit_offset": 7,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "Without",
+          "1": "Alternative 2"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0x40_b1_m40_rec_daylight_drivi",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Daylight Driving Lights ($40)",
+      "service": "0x1A",
+      "did_or_pid": "0x40",
+      "byte_offset": 1,
+      "bit_offset": 6,
+      "bit_width": 1,
+      "signed": false,
+      "formula": {
+        "type": "enum",
+        "states": {
+          "0": "Without",
+          "1": "Alternative 2"
+        }
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0x92_supplier_id",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ECU Supplier Code ($92)",
+      "service": "0x1A",
+      "did_or_pid": "0x92",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 72,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0xb2_mfg_data",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ECU Manufacturing Data ($B2)",
+      "service": "0x1A",
+      "did_or_pid": "0xB2",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 40,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0xd1_sw_ver_d1",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "ECU Software Version ($D1)",
+      "service": "0x1A",
+      "did_or_pid": "0xD1",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "hex"
+      },
+      "unit": ""
+    },
+    {
+      "id": "did_gmlan_rec_ibus_249_0xdc_base_alpha",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "Base Calibration Alpha Code ($DC)",
+      "service": "0x1A",
+      "did_or_pid": "0xDC",
+      "byte_offset": 0,
+      "bit_offset": 0,
+      "bit_width": 16,
+      "signed": false,
+      "formula": {
+        "type": "ascii_or_hex"
+      },
+      "unit": ""
+    }
+  ],
+  "actuator_tests": [
+    {
+      "id": "act_ae_gmlan_rec_ibus_249_02_tail_lamp_l",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Tail Lamp Left",
+      "service": "0xAE",
+      "cpid": "0x02",
+      "param_len": 4,
+      "control_bytes_activate": "0x20002000",
+      "control_bytes_release": "0x00000000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_rec_ibus_249_02_tail_lamp_r",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Tail Lamp Right",
+      "service": "0xAE",
+      "cpid": "0x02",
+      "param_len": 4,
+      "control_bytes_activate": "0x10001000",
+      "control_bytes_release": "0x00000000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_rec_ibus_249_02_brake_tail_l",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Brake / Tail Lamp Left",
+      "service": "0xAE",
+      "cpid": "0x02",
+      "param_len": 4,
+      "control_bytes_activate": "0x08000800",
+      "control_bytes_release": "0x00000000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_rec_ibus_249_02_brake_tail_r",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Brake / Tail Lamp Right",
+      "service": "0xAE",
+      "cpid": "0x02",
+      "param_len": 4,
+      "control_bytes_activate": "0x04000400",
+      "control_bytes_release": "0x00000000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_rec_ibus_249_02_chmsl_brake",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Center High-Mount Brake Lamp",
+      "service": "0xAE",
+      "cpid": "0x02",
+      "param_len": 4,
+      "control_bytes_activate": "0x02000200",
+      "control_bytes_release": "0x00000000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_rec_ibus_249_02_turn_sig_lr",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Turn Signal Left Rear",
+      "service": "0xAE",
+      "cpid": "0x02",
+      "param_len": 4,
+      "control_bytes_activate": "0x01000100",
+      "control_bytes_release": "0x00000000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_rec_ibus_249_02_turn_sig_rr",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Turn Signal Right Rear",
+      "service": "0xAE",
+      "cpid": "0x02",
+      "param_len": 4,
+      "control_bytes_activate": "0x00800080",
+      "control_bytes_release": "0x00000000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_rec_ibus_249_02_rev_lamp_l",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Reverse Lamp Left",
+      "service": "0xAE",
+      "cpid": "0x02",
+      "param_len": 4,
+      "control_bytes_activate": "0x00400040",
+      "control_bytes_release": "0x00000000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_rec_ibus_249_02_rev_lamp_r",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Reverse Lamp Right",
+      "service": "0xAE",
+      "cpid": "0x02",
+      "param_len": 4,
+      "control_bytes_activate": "0x00200020",
+      "control_bytes_release": "0x00000000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_rec_ibus_249_02_rear_fog_lamp",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Rear Fog Lamp",
+      "service": "0xAE",
+      "cpid": "0x02",
+      "param_len": 4,
+      "control_bytes_activate": "0x00100010",
+      "control_bytes_release": "0x00000000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_rec_ibus_249_02_license_lamp",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC License Plate Lamps",
+      "service": "0xAE",
+      "cpid": "0x02",
+      "param_len": 4,
+      "control_bytes_activate": "0x00040004",
+      "control_bytes_release": "0x00000000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_rec_ibus_249_03_trunk_release",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Trunk Lid Release Solenoid",
+      "service": "0xAE",
+      "cpid": "0x03",
+      "param_len": 2,
+      "control_bytes_activate": "0x8080",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_rec_ibus_249_03_trunk_cargo_lamp",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Trunk Cargo Compartment Lamp",
+      "service": "0xAE",
+      "cpid": "0x03",
+      "param_len": 2,
+      "control_bytes_activate": "0x0808",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_rec_ibus_249_03_seat_adj_relay",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Power Seat Enable Relay",
+      "service": "0xAE",
+      "cpid": "0x03",
+      "param_len": 2,
+      "control_bytes_activate": "0x0404",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_rec_ibus_249_03_rear_defog_rly",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Rear Window Defogger Relay",
+      "service": "0xAE",
+      "cpid": "0x03",
+      "param_len": 2,
+      "control_bytes_activate": "0x0202",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_rec_ibus_249_06_trl_tail_l",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Trailer Tail Lamp Left",
+      "service": "0xAE",
+      "cpid": "0x06",
+      "param_len": 2,
+      "control_bytes_activate": "0x8080",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_rec_ibus_249_06_trl_tail_r",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Trailer Tail Lamp Right",
+      "service": "0xAE",
+      "cpid": "0x06",
+      "param_len": 2,
+      "control_bytes_activate": "0x4040",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_rec_ibus_249_06_trl_brake",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Trailer Brake Lamps",
+      "service": "0xAE",
+      "cpid": "0x06",
+      "param_len": 2,
+      "control_bytes_activate": "0x2020",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_rec_ibus_249_06_trl_turn_l",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Trailer Turn Signal Left",
+      "service": "0xAE",
+      "cpid": "0x06",
+      "param_len": 2,
+      "control_bytes_activate": "0x1010",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_rec_ibus_249_06_trl_turn_r",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Trailer Turn Signal Right",
+      "service": "0xAE",
+      "cpid": "0x06",
+      "param_len": 2,
+      "control_bytes_activate": "0x0808",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_rec_ibus_249_06_trl_rear_fog",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Trailer Rear Fog Lamp",
+      "service": "0xAE",
+      "cpid": "0x06",
+      "param_len": 2,
+      "control_bytes_activate": "0x0404",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    },
+    {
+      "id": "act_ae_gmlan_rec_ibus_249_06_trl_reverse",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Trailer Reverse Lamp",
+      "service": "0xAE",
+      "cpid": "0x06",
+      "param_len": 2,
+      "control_bytes_activate": "0x0202",
+      "control_bytes_release": "0x0000",
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "keep_alive_3e_ms": 2000
+    }
+  ],
+  "configurations_3b": [
+    {
+      "id": "cfg_gmlan_rec_ibus_249_did_40_b0_m01_driver_seat_contro",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Driver Seat Control",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x40",
+      "did_length_bytes": 3,
+      "byte_index": 0,
+      "bitmask": "0x01",
+      "bit_shift": 0,
+      "options": {
+        "Electrical With Memory": "0x00",
+        "Electrical": "0x00",
+        "Manual": "0x01"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Electrical With Memory": "0x00",
+        "Electrical": "0x00",
+        "Manual": "0x01"
+      },
+      "value_to_label": {
+        "0x00": "Electrical With Memory / Electrical",
+        "0x01": "Manual"
+      }
+    },
+    {
+      "id": "cfg_gmlan_rec_ibus_249_did_40_b0_m20_engine_denominatio",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Engine denomination",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x40",
+      "did_length_bytes": 3,
+      "byte_index": 0,
+      "bitmask": "0x20",
+      "bit_shift": 5,
+      "options": {
+        "B207E, 1.8t": "0x00",
+        "Z19DT, 1.9TiD (8v 120hp)": "0x00",
+        "B207L, 2.0t": "0x20",
+        "Z19DTH, 1.9TiD (16v 150hp)": "0x20"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "B207E, 1.8t": "0x00",
+        "Z19DT, 1.9TiD (8v 120hp)": "0x00",
+        "B207L, 2.0t": "0x20",
+        "Z19DTH, 1.9TiD (16v 150hp)": "0x20"
+      },
+      "value_to_label": {
+        "0x00": "B207E, 1.8t / Z19DT, 1.9TiD (8v 120hp)",
+        "0x20": "B207L, 2.0t / Z19DTH, 1.9TiD (16v 150hp)"
+      }
+    },
+    {
+      "id": "cfg_gmlan_rec_ibus_249_did_40_b1_m80_daylight_driving_l",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Daylight Driving Lights",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x40",
+      "did_length_bytes": 3,
+      "byte_index": 1,
+      "bitmask": "0x80",
+      "bit_shift": 7,
+      "options": {
+        "Without": "0x00",
+        "Alternative 2": "0x80"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Without": "0x00",
+        "Alternative 2": "0x80"
+      },
+      "value_to_label": {
+        "0x00": "Without",
+        "0x80": "Alternative 2"
+      }
+    },
+    {
+      "id": "cfg_gmlan_rec_ibus_249_did_40_b1_m40_daylight_driving_l",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "name": "REC Daylight Driving Lights",
+      "read_service": "0x1A",
+      "write_service": "0x3B",
+      "did": "0x40",
+      "did_length_bytes": 3,
+      "byte_index": 1,
+      "bitmask": "0x40",
+      "bit_shift": 6,
+      "options": {
+        "Without": "0x00",
+        "Alternative 2": "0x40"
+      },
+      "requires_session": "0x10:0x02",
+      "requires_security_27": false,
+      "verified": true,
+      "read_only_preview": false,
+      "source_table": "saabeoln.ext::THALIS(T1->T2->T8->T7->T6)",
+      "options_masked": {
+        "Without": "0x00",
+        "Alternative 2": "0x40"
+      },
+      "value_to_label": {
+        "0x00": "Without",
+        "0x40": "Alternative 2"
+      }
+    }
+  ],
+  "procedures": [
+    {
+      "id": "proc_ident_dtc_gmlan_rec_ibus_249",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "diagnostics_and_dtc",
+      "title": "REC Identification & Fault Code Scan",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x90",
+          "save_as": "vin"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0xCB",
+          "save_as": "part_num"
+        },
+        {
+          "op": "read_dtc",
+          "service": "0xA9",
+          "subfunction": "0x81",
+          "status_mask": "0xFF"
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_rec_ibus_249_did_40_b0_m01_driver_seat_contro",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure REC Driver Seat Control",
+      "config_ref": "cfg_gmlan_rec_ibus_249_did_40_b0_m01_driver_seat_contro",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x40",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 0,
+          "bitmask": "0x01",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Electrical With Memory",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x40",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_rec_ibus_249_did_40_b0_m20_engine_denominatio",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure REC Engine denomination",
+      "config_ref": "cfg_gmlan_rec_ibus_249_did_40_b0_m20_engine_denominatio",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x40",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 0,
+          "bitmask": "0x20",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "B207E, 1.8t",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x40",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_rec_ibus_249_did_40_b1_m80_daylight_driving_l",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure REC Daylight Driving Lights",
+      "config_ref": "cfg_gmlan_rec_ibus_249_did_40_b1_m80_daylight_driving_l",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x40",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 1,
+          "bitmask": "0x80",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Without",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x40",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_cfg_gmlan_rec_ibus_249_did_40_b1_m40_daylight_driving_l",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "configuration_3b",
+      "title": "Configure REC Daylight Driving Lights",
+      "config_ref": "cfg_gmlan_rec_ibus_249_did_40_b1_m40_daylight_driving_l",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "read_did",
+          "service": "0x1A",
+          "did": "0x40",
+          "save_as": "cfg_buf"
+        },
+        {
+          "op": "modify_bits",
+          "buffer": "cfg_buf",
+          "byte_index": 1,
+          "bitmask": "0x40",
+          "set_value": "$ SELECTED_OPTION_VALUE",
+          "default_option": "Without",
+          "default_hex": "0x00"
+        },
+        {
+          "op": "write_did",
+          "service": "0x3B",
+          "did": "0x40",
+          "buffer": "cfg_buf",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_rec_ibus_249_02_tail_lamp_l",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "REC Tail Lamp Left",
+      "actuator_ref": "act_ae_gmlan_rec_ibus_249_02_tail_lamp_l",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x02",
+          "control_bytes": "0x20002000"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_rec_ibus_249_02_tail_lamp_r",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "REC Tail Lamp Right",
+      "actuator_ref": "act_ae_gmlan_rec_ibus_249_02_tail_lamp_r",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x02",
+          "control_bytes": "0x10001000"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_rec_ibus_249_02_brake_tail_l",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "REC Brake / Tail Lamp Left",
+      "actuator_ref": "act_ae_gmlan_rec_ibus_249_02_brake_tail_l",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x02",
+          "control_bytes": "0x08000800"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_rec_ibus_249_02_brake_tail_r",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "REC Brake / Tail Lamp Right",
+      "actuator_ref": "act_ae_gmlan_rec_ibus_249_02_brake_tail_r",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x02",
+          "control_bytes": "0x04000400"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_rec_ibus_249_02_chmsl_brake",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "REC Center High-Mount Brake Lamp",
+      "actuator_ref": "act_ae_gmlan_rec_ibus_249_02_chmsl_brake",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x02",
+          "control_bytes": "0x02000200"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_rec_ibus_249_02_turn_sig_lr",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "REC Turn Signal Left Rear",
+      "actuator_ref": "act_ae_gmlan_rec_ibus_249_02_turn_sig_lr",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x02",
+          "control_bytes": "0x01000100"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_rec_ibus_249_02_turn_sig_rr",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "REC Turn Signal Right Rear",
+      "actuator_ref": "act_ae_gmlan_rec_ibus_249_02_turn_sig_rr",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x02",
+          "control_bytes": "0x00800080"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_rec_ibus_249_02_rev_lamp_l",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "REC Reverse Lamp Left",
+      "actuator_ref": "act_ae_gmlan_rec_ibus_249_02_rev_lamp_l",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x02",
+          "control_bytes": "0x00400040"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_rec_ibus_249_02_rev_lamp_r",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "REC Reverse Lamp Right",
+      "actuator_ref": "act_ae_gmlan_rec_ibus_249_02_rev_lamp_r",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x02",
+          "control_bytes": "0x00200020"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_rec_ibus_249_02_rear_fog_lamp",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "REC Rear Fog Lamp",
+      "actuator_ref": "act_ae_gmlan_rec_ibus_249_02_rear_fog_lamp",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x02",
+          "control_bytes": "0x00100010"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_rec_ibus_249_02_license_lamp",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "REC License Plate Lamps",
+      "actuator_ref": "act_ae_gmlan_rec_ibus_249_02_license_lamp",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x02",
+          "control_bytes": "0x00040004"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_rec_ibus_249_03_trunk_release",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "REC Trunk Lid Release Solenoid",
+      "actuator_ref": "act_ae_gmlan_rec_ibus_249_03_trunk_release",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x03",
+          "control_bytes": "0x8080"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_rec_ibus_249_03_trunk_cargo_lamp",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "REC Trunk Cargo Compartment Lamp",
+      "actuator_ref": "act_ae_gmlan_rec_ibus_249_03_trunk_cargo_lamp",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x03",
+          "control_bytes": "0x0808"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_rec_ibus_249_03_seat_adj_relay",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "REC Power Seat Enable Relay",
+      "actuator_ref": "act_ae_gmlan_rec_ibus_249_03_seat_adj_relay",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x03",
+          "control_bytes": "0x0404"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_rec_ibus_249_03_rear_defog_rly",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "REC Rear Window Defogger Relay",
+      "actuator_ref": "act_ae_gmlan_rec_ibus_249_03_rear_defog_rly",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x03",
+          "control_bytes": "0x0202"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_rec_ibus_249_06_trl_tail_l",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "REC Trailer Tail Lamp Left",
+      "actuator_ref": "act_ae_gmlan_rec_ibus_249_06_trl_tail_l",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x06",
+          "control_bytes": "0x8080"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_rec_ibus_249_06_trl_tail_r",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "REC Trailer Tail Lamp Right",
+      "actuator_ref": "act_ae_gmlan_rec_ibus_249_06_trl_tail_r",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x06",
+          "control_bytes": "0x4040"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_rec_ibus_249_06_trl_brake",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "REC Trailer Brake Lamps",
+      "actuator_ref": "act_ae_gmlan_rec_ibus_249_06_trl_brake",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x06",
+          "control_bytes": "0x2020"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_rec_ibus_249_06_trl_turn_l",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "REC Trailer Turn Signal Left",
+      "actuator_ref": "act_ae_gmlan_rec_ibus_249_06_trl_turn_l",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x06",
+          "control_bytes": "0x1010"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_rec_ibus_249_06_trl_turn_r",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "REC Trailer Turn Signal Right",
+      "actuator_ref": "act_ae_gmlan_rec_ibus_249_06_trl_turn_r",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x06",
+          "control_bytes": "0x0808"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_rec_ibus_249_06_trl_rear_fog",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "REC Trailer Rear Fog Lamp",
+      "actuator_ref": "act_ae_gmlan_rec_ibus_249_06_trl_rear_fog",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x06",
+          "control_bytes": "0x0404"
+        }
+      ]
+    },
+    {
+      "id": "proc_act_ae_gmlan_rec_ibus_249_06_trl_reverse",
+      "module_id": "gmlan_rec_ibus_249",
+      "eras": [
+        "NG93_FACELIFT_08_11",
+        "NG93_MOST_03_06",
+        "NG93_TRANSITION_07"
+      ],
+      "category": "actuator_test",
+      "title": "REC Trailer Reverse Lamp",
+      "actuator_ref": "act_ae_gmlan_rec_ibus_249_06_trl_reverse",
+      "steps": [
+        {
+          "op": "session",
+          "service": "0x10",
+          "subfunction": "0x02"
+        },
+        {
+          "op": "tester_present",
+          "interval_ms": 2000
+        },
+        {
+          "op": "actuator",
+          "service": "0xAE",
+          "cpid": "0x06",
+          "control_bytes": "0x0202"
+        }
+      ]
+    }
+  ]
+}

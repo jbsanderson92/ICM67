@@ -18,6 +18,9 @@ std::atomic<int16_t> g_sliderXMin{0};
 std::atomic<int16_t> g_sliderYTop{0};
 std::atomic<int16_t> g_sliderYBot{0};
 std::atomic<bool>    g_screenBlanked{false};
+std::atomic<bool>    g_shutoffTransActive{false};
+std::atomic<bool>    g_shutoffCancelReq{false};
+std::atomic<bool>    g_forceSwallowTouch{false};
 std::atomic<bool>    g_wakeLockoutActive{false};
 std::atomic<bool>    g_physLeftHeld{false};
 std::atomic<bool>    g_physRightHeld{false};
@@ -231,6 +234,26 @@ void setTouchScreenBlanked(bool blanked) {
     }
 }
 
+void setTouchShutoffTransitionActive(bool active) {
+    g_shutoffTransActive.store(active, std::memory_order_release);
+    if (active) {
+        g_wakeLockoutActive.store(true, std::memory_order_release);
+    }
+}
+
+bool isTouchShutoffCancelRequested() {
+    return g_shutoffCancelReq.load(std::memory_order_acquire);
+}
+
+void clearTouchShutoffCancelRequest() {
+    g_shutoffCancelReq.store(false, std::memory_order_release);
+}
+
+void armTouchWakeSwallow() {
+    g_forceSwallowTouch.store(true, std::memory_order_release);
+    g_wakeLockoutActive.store(true, std::memory_order_release);
+}
+
 bool isTouchWakeLockoutActive() {
     return g_wakeLockoutActive.load(std::memory_order_acquire);
 }
@@ -302,8 +325,12 @@ void taskInputTouch(void* param) {
                                      ;
 
         const bool blankedNow = g_screenBlanked.load(std::memory_order_acquire);
-        if (anyBtnPressEdge && blankedNow) {
-            // First physical button press wakes screen ONLY and swallows BACK/ENTER/hold
+        const bool shutoffNow = g_shutoffTransActive.load(std::memory_order_acquire);
+        if (anyBtnPressEdge && (blankedNow || shutoffNow)) {
+            // First physical button press wakes/cancels screen shutoff ONLY and swallows BACK/ENTER/hold
+            if (shutoffNow) {
+                g_shutoffCancelReq.store(true, std::memory_order_release);
+            }
             g_screenBlanked.store(false, std::memory_order_release);
             g_touchSt.swallowBtnUntilRel = true;
             g_touchSt.leftWakeSwallowed  = true;
@@ -379,7 +406,21 @@ void taskInputTouch(void* param) {
         int16_t tx = 0;
         int16_t ty = 0;
         const uint8_t touchCount = g_displayHw.getTouchPoints(tx, ty);
-        const bool curBlank = g_screenBlanked.load(std::memory_order_acquire);
+        const bool curBlank   = g_screenBlanked.load(std::memory_order_acquire);
+        const bool curShutoff = g_shutoffTransActive.load(std::memory_order_acquire);
+        if (g_forceSwallowTouch.exchange(false, std::memory_order_acq_rel)) {
+            if (touchCount > 0U || g_touchSt.down) {
+                g_touchSt.swallowTouchUntilLift = true;
+                g_touchSt.down                  = false;
+                g_touchSt.draggingV             = false;
+                g_touchSt.swipedRight           = false;
+                g_touchSt.swipedLeft            = false;
+                g_touchSt.startInCarousel       = false;
+                g_touchSt.carouselFired         = false;
+                g_touchSt.inSliderDrag          = false;
+                g_touchSt.axisLock              = 0;
+            }
+        }
         const bool curGrace = (g_touchSt.postWakeGraceUntilMs != 0U) &&
                               (static_cast<int32_t>(nowMs - g_touchSt.postWakeGraceUntilMs) < 0);
 
@@ -389,7 +430,10 @@ void taskInputTouch(void* param) {
             g_touchSt.curX           = tx;
             g_touchSt.curY           = ty;
 
-            if (curBlank) {
+            if (curShutoff || curBlank) {
+                const bool prevCancel = curShutoff
+                                            ? g_shutoffCancelReq.exchange(true, std::memory_order_acq_rel)
+                                            : false;
                 g_screenBlanked.store(false, std::memory_order_release);
                 g_touchSt.swallowTouchUntilLift = true;
                 g_touchSt.down                  = false;
@@ -400,7 +444,9 @@ void taskInputTouch(void* param) {
                 g_touchSt.carouselFired         = false;
                 g_touchSt.inSliderDrag          = false;
                 g_touchSt.axisLock              = 0;
-                pushNavEv(NAV_WAKE_ONLY);
+                if (curBlank || !prevCancel) {
+                    pushNavEv(NAV_WAKE_ONLY);
+                }
             } else if (g_touchSt.swallowTouchUntilLift || g_touchSt.swallowBtnUntilRel || curGrace) {
                 g_touchSt.swallowTouchUntilLift = true;
                 g_touchSt.down                  = false;
@@ -542,6 +588,7 @@ void taskInputTouch(void* param) {
         }
 
         const bool lockoutNow = g_screenBlanked.load(std::memory_order_acquire) ||
+                                g_shutoffTransActive.load(std::memory_order_acquire) ||
                                 g_touchSt.swallowTouchUntilLift ||
                                 g_touchSt.swallowBtnUntilRel ||
                                 (g_touchSt.postWakeGraceUntilMs != 0U &&

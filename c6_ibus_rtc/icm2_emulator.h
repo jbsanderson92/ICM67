@@ -25,6 +25,9 @@ public:
     void tick(uint32_t nowMs);
 
     bool isBusAwake() const { return busAwake_; }
+    bool isBusyForSleep() const { return winActive_ || scanner_.isBusy() || flashSafeMode_; }
+    void setUartSleepActive(bool sleeping) { uartSleepActive_ = sleeping; }
+    bool isUartSleepActive() const { return uartSleepActive_; }
     bool isMarried() const { return (debugMode_ == ICM_DBG_ON_FAKE) ? true : married_; }
     uint8_t powerMode() const { return powerMode_; }
     const char* vin() const { return vinBuf_; }
@@ -61,14 +64,33 @@ private:
         return isFullBusMode() && ((busTxFlags_ & ICM_BUSTX_ICM2_PERIODIC) != 0U);
     }
     bool isIbusDiagAllowed() const { return (busTxFlags_ & ICM_BUSTX_VIRTUAL_OBUS) != 0U; }
-    bool isMarriageTxAllowed() const { return (busTxFlags_ & ICM_BUSTX_MARRIAGE_045) != 0U; }
+    // 0x045 is an ICM2 head-unit identity frame: never in Passive (factory ICM2 may still be fitted)
+    bool isMarriageTxAllowed() const { return !isPassiveMode() && (busTxFlags_ & ICM_BUSTX_MARRIAGE_045) != 0U; }
     bool isIcm2PeriodicTxAllowed() const { return isSidcControllerTxAllowed(); }
     bool isHvWakeAllowed() const { return (busTxFlags_ & ICM_BUSTX_HV_WAKE_100) != 0U && !isPassiveMode(); }
     bool isPassiveMode() const { return debugMode_ == ICM_DBG_ON_PASSIVE; }
     // 0x310 is the ONLY periodic frame in "ON - ESP Button"; full clone modes add 0x627/0x460/0x740/0x135/0x670
     bool is310TxAllowed() const { return !isPassiveMode() && isSidcControllerTxAllowed(); }
-    // Comfort Turn / Extra lighting may run in any non-passive mode (OFF, ESP Button, FAKE)
-    bool isSpecialLightingAllowed() const { return !isPassiveMode(); }
+    bool isPassiveEspBtnAllowed() const { return (busTxFlags_ & ICM_BUSTX_ESP_BTN_PASSIVE) != 0U; }
+    bool isEspBtnTxAllowed() const { return isPassiveMode() ? isPassiveEspBtnAllowed() : (is310TxAllowed() || isPassiveEspBtnAllowed()); }
+    bool isAnyExtraLampEnabled() const {
+        return (specialFlags_ & (ICM_SPEC_EXTRA_MASTER | ICM_SPEC_EXTRA_FRONT_FOG |
+                                 ICM_SPEC_EXTRA_REAR_FOG | ICM_SPEC_EXTRA_REAR_BRAKE |
+                                 ICM_SPEC_EXTRA_REAR_REVERSE)) != 0U;
+    }
+    // Role-based TX gating: Blinkers (Comfort Turn / Extra lighting / CHMSL 3-blink) runs when Master Blinkers
+    // is enabled AND at least one comfort or extra lamp flag is active, plus lightingBaseTxAllowed() safety gates.
+    bool isSpecialLightingAllowed() const {
+        if ((busTxFlags_ & ICM_BUSTX_BLINKERS_MASTER) == 0U) return false;
+        return (specialFlags_ & (ICM_SPEC_COMFORT_BLINKERS | ICM_SPEC_EXTRA_MASTER |
+                                 ICM_SPEC_EXTRA_FRONT_FOG | ICM_SPEC_EXTRA_REAR_FOG |
+                                 ICM_SPEC_EXTRA_REAR_BRAKE | ICM_SPEC_EXTRA_REAR_REVERSE |
+                                 ICM_SPEC_CHMSL_3BLINK)) != 0U;
+    }
+    // GMLAN $28 DisableNormalCommunication tracker (functional 0x101 or physical 0x247), independent of
+    // the disabled C6 diag responder. Cleared by $20 / $29 or a 15 s diagnostic-silence timeout.
+    bool isCommMuted28Now() const { return diag_.isCommMuted28() || diagMute28_; }
+    void noteDiagRequest(uint16_t canId, const uint8_t* data, uint8_t dlc, uint32_t nowMs);
     bool lightingBaseTxAllowed() const;
     static bool mirrorFresh(uint32_t lastRxMs, uint32_t nowMs, uint32_t maxAgeMs) {
         return lastRxMs != 0U && (nowMs - lastRxMs) <= maxAgeMs;
@@ -79,6 +101,7 @@ private:
     void transmitFake045Now(uint32_t nowMs);
     void handleDashButtonCmd(const IcmDashButtonPayload& cmd, uint32_t nowMs);
     void handleCustom310Cmd(const IcmCustom310Payload& cmd, uint32_t nowMs);
+    bool txEsp310PulseNow(uint32_t nowMs);
     bool tx310Now(uint32_t nowMs);
     bool tx460Now(uint32_t nowMs);
     bool tx740Now(uint32_t nowMs);
@@ -94,6 +117,14 @@ private:
     void updateUnifiedBlinkPhase(uint8_t dir211, bool phaseOn, uint16_t halfMs, uint32_t nowMs);
     void sendComfort211(uint8_t dir, bool phaseOn, uint32_t nowMs);
     void stopComfort(uint32_t nowMs, bool sendOff);
+    uint8_t  comfortTargetBlinks(uint32_t nowMs) const; // Base 3..5 (+2 >55 MPH when Highway Auto +2 ON)
+    uint32_t comfortTapMaxMs() const;                   // 250 / 350 / 450 ms
+    bool     comfortOppositeCancelOn() const { return (comfortBlinkCount_ & ICM_BLINK_OPT_NO_OPP_CANCEL) == 0U; }
+    bool     comfortHighwayPlus2On() const   { return (comfortBlinkCount_ & ICM_BLINK_OPT_HIGHWAY_PLUS2) != 0U; }
+    bool     comfortHazLatchAbortOn() const  { return (comfortBlinkCount_ & ICM_BLINK_OPT_NO_HAZ_ABORT) == 0U; }
+    bool     extraFogLowSpeedOnly() const    { return (comfortBlinkCount_ & ICM_BLINK_OPT_FOG_ALL_SPEEDS) == 0U; }
+    uint32_t comfortHardTimeoutMs() const;              // 3500 ms for 3 flashes, +1200 ms per extra flash
+    uint32_t comfortMirrorMaxAgeMs() const;             // 0x211 RMW mirror age for the running sequence
     void serviceComfortAndLighting(uint32_t nowMs);
     void syncExtra300(uint32_t nowMs, bool fromRx300);
     void syncExtra370(uint32_t nowMs, bool fromRx370);
@@ -152,6 +183,8 @@ private:
     bool     headlights370On_  = false;
     bool     espUserHeld_       = false;
     bool     espOffActiveOnBus_ = false;
+    uint8_t  espStartInd210_    = 0xFFU;
+    bool     espToggledBy210_   = false;
     uint32_t espMinHoldUntilMs_ = 0U;
     uint32_t espHardCapUntilMs_ = 0U;
     uint32_t espReinforceTxAtMs_= 0U;
@@ -188,6 +221,18 @@ private:
     bool     unitCfgExplicit_  = false;  // 0x310 b0[5:4] = 0x00 (idle) until the UI pushes a unit config
     uint8_t  custom310Image_[8]{0x00, 0x00, 0x00, 0x42, 0x40, 0x00, 0x00, 0x00};
     bool     hasCustom310_     = false;
+    uint8_t  raw310_[8]{0x00, 0x00, 0x00, 0x42, 0x40, 0x00, 0x00, 0x00};
+    uint8_t  raw310Dlc_        = 8U;
+    uint32_t last310RxMs_      = 0U;
+    bool     have310_          = false;
+
+    // Closed-loop ACC status mirror (0x400, 0x545, 0x575) forwarded rate-limited to S3 AccAutoManager
+    uint8_t  lastAcc400_[3]{};
+    uint8_t  lastAcc545_[8]{};
+    uint8_t  lastAcc575_       = 0xFFU;
+    uint32_t lastAcc400FwdMs_  = 0U;
+    uint32_t lastAcc545FwdMs_  = 0U;
+    uint32_t lastAcc575FwdMs_  = 0U;
 
     bool     dirty460_         = true;
     bool     dirty310_         = true;
@@ -287,7 +332,9 @@ private:
     bool     fogTimeoutLatched_   = false;
     uint32_t comfortStartMs_      = 0U;
 
-    // Comfort Blinkers (0x290 stalk tap -> 0x211 3-cycle extension)
+    // Comfort Blinkers (0x290 stalk tap -> 0x211 N-cycle extension, N = comfortTargetBlinks())
+    uint8_t  comfortBlinkCount_   = 0U; // Packed comfort flashes + tap window + blinker option flags
+    uint8_t  comfortActiveTarget_ = 3U; // Latched flash target for the running comfort sequence
     uint8_t  stalkPressDir_       = 0U; // 0=none, 1=left, 2=right
     uint32_t stalkPressStartMs_   = 0U;
     uint8_t  stalkBcmBlinks_      = 0U;
@@ -323,6 +370,11 @@ private:
     uint8_t  chmslLastStep_       = 0xFFU;
     uint32_t brakeReleasedMs_     = 0U;
     uint8_t  lastPbusCrankSt_     = 0U;
+
+    // GMLAN $28 normal-communication mute (pauses MORE BLINKS + 0x045 during diag sessions)
+    bool     diagMute28_          = false;
+    uint32_t diagMute28LastMs_    = 0U;
+    bool     uartSleepActive_     = false;
 };
 
 #endif // C6_IBUS_RTC_ICM2_EMULATOR_H
